@@ -3,7 +3,9 @@
 Macht die Arbeit laufender Claude-Code-Sessions als animierte Szene sichtbar,
 sicher genug für einen öffentlichen Twitch-Stream.
 
-Status: Ereignis-Kern (M1) fertig, Renderer (M2) als Nächstes.
+Status: Ereignis-Kern (M1) und Renderer im Gilden-Look (M2) fertig, Live-Betrieb (M3) als Nächstes.
+
+Szene ansehen: `npm run web`, dann `http://127.0.0.1:4781/?source=demo` (erfundene Session) oder ohne Parameter gegen `ccstream run` bzw. `ccstream replay`.
 
 - [Konzept und Plan](docs/konzept.md)
 - [Review des Konzepts](docs/review.md)

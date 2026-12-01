@@ -15,6 +15,8 @@ export interface LiveOptions {
   json: boolean;
   delay?: number;
   speed: number;
+  /** replay: recording gaps longer than this many seconds are cut to it. */
+  maxGap?: number;
   file?: string;
 }
 
@@ -141,6 +143,25 @@ export function readRecording(file: string): StreamEvent[] {
   return events;
 }
 
+/**
+ * When each event of a recording is due, in ms after the start. Events are
+ * ordered by their timestamp first (a recording made with --from-start lists
+ * file after file). Gaps longer than `maxGapSeconds` are cut to that length.
+ */
+export function replaySchedule(events: readonly StreamEvent[], speed: number, maxGapSeconds?: number): { at: number; event: StreamEvent }[] {
+  const sorted = events.map((event, i) => ({ event, i })).sort((a, b) => a.event.ts - b.event.ts || a.i - b.i);
+  const cap = maxGapSeconds === undefined ? Infinity : maxGapSeconds * 1000;
+  const out: { at: number; event: StreamEvent }[] = [];
+  let clock = 0;
+  let last: number | undefined;
+  for (const { event } of sorted) {
+    if (last !== undefined) clock += Math.min(event.ts - last, cap);
+    last = event.ts;
+    out.push({ at: clock / speed, event });
+  }
+  return out;
+}
+
 export async function runReplay(loaded: LoadedConfig, opts: LiveOptions): Promise<number> {
   if (!opts.file) throw new Error("replay needs a file");
   if (!(opts.speed > 0)) throw new Error("--speed must be a positive number");
@@ -160,14 +181,15 @@ export async function runReplay(loaded: LoadedConfig, opts: LiveOptions): Promis
   const schedule = (): void => {
     if (scheduled) return;
     scheduled = true;
-    const t0 = events[0]?.ts ?? 0;
-    for (const e of events) {
-      const at = ((typeof (e as { ts?: number }).ts === "number" ? (e as { ts: number }).ts : t0) - t0) / opts.speed;
-      timers.push(setTimeout(() => gate.push(e), Math.max(0, at)));
+    for (const { at, event } of replaySchedule(events, opts.speed, opts.maxGap)) {
+      timers.push(setTimeout(() => gate.push(event), at));
     }
   };
   gate.onRelease((e) => {
-    if (e.type === "gate.resumed") schedule();
+    if (e.type !== "gate.resumed") return;
+    // Like the live pipeline: a snapshot follows every resume.
+    server.send(snapshot());
+    schedule();
   });
   await server.start();
   await gate.start();

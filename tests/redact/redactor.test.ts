@@ -78,7 +78,7 @@ describe("Redactor", () => {
   it("thinking and compaction", () => {
     const { r } = make();
     const t = r.push({ ...o(1), kind: "assistant", model: "claude-opus-4", thinkingMs: 1200 });
-    expect(t.map((e) => e.type)).toEqual(["session.started", "thinking"]);
+    expect(t.map((e) => e.type)).toEqual(["session.started", "agent.spawned", "thinking"]);
     expect(r.push({ ...o(2), kind: "assistant", model: null, thinkingMs: null })).toEqual([]);
     expect(r.push({ ...o(3), kind: "compacted" })[0]?.type).toBe("context.compacted");
   });
@@ -116,5 +116,14 @@ describe("Redactor", () => {
     // blocklist hits the project id in every event: all dropped.
     expect(r.push({ ...o(1), kind: "compacted" })).toEqual([]);
     expect(raised).toContain("scanner-hit");
+  });
+
+  it("announces the lead's model once it is known, and again when it changes", () => {
+    const { r } = make();
+    r.push({ ...o(1), kind: "seen", cwd: ROOT, version: "1" });
+    const first = r.push({ ...o(2), kind: "assistant", model: "claude-opus-4", thinkingMs: null });
+    expect(first).toEqual([{ type: "agent.spawned", ts: 2, project: "proj", session: "s1", agent: "lead", model: "opus", kind: "lead", depth: 0 }]);
+    expect(r.push({ ...o(3), kind: "assistant", model: "claude-opus-4", thinkingMs: null })).toEqual([]);
+    expect(types(r.push({ ...o(4), kind: "assistant", model: "claude-sonnet-4", thinkingMs: null }))).toEqual(["agent.spawned"]);
   });
 });

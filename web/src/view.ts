@@ -1,0 +1,212 @@
+/**
+ * The contract between the stage (what happens) and the painters (how it
+ * looks). Owned by the lead; change it only on purpose.
+ *
+ * A FrameView is a plain value. Painters must be pure: the same FrameView
+ * gives the same picture. No Date.now(), no unseeded Math.random() in a
+ * painter; use `FrameView.t` and the `phase` / `age` fields.
+ *
+ * All coordinates are logical pixels on the 640×360 canvas (see layout.ts).
+ * A figure's (x, y) is the point between its feet.
+ */
+import type { AgentKind, ModelFamily, ToolKind } from "../../src/events.ts";
+
+export type StationId =
+  | "door" // left arch: agents arrive and leave here
+  | "library" // read, search
+  | "board" // quest board: orders and goals
+  | "desk" // guild master's desk: delegate, message, reports
+  | "table" // long table: idle agents sit here; "other" tools
+  | "forge" // write
+  | "kitchen" // run, build, container (alchemy kitchen)
+  | "yard" // test (training dummy)
+  | "tower" // web (raven window, crystal ball)
+  | "gate"; // git, commits, PRs (cart and chest)
+
+/** What a figure holds. Follows the current work, not the model. */
+export type ItemId =
+  | "book" // read
+  | "lens" // search
+  | "hammer" // write
+  | "sword" // test
+  | "flask" // run
+  | "wrench" // build
+  | "crate" // container
+  | "spyglass" // web
+  | "parcel" // git
+  | "scroll" // delegate, message, a fresh assignment
+  | "quill"; // other
+
+export type Pose =
+  | "stand"
+  | "walk"
+  | "work" // uses the item at a station
+  | "sit" // idle at the table
+  | "think" // hand on chin; the bubble is drawn by the overlay painter
+  | "carry" // walks while holding the item up (scroll, parcel)
+  | "cheer" // CI green, PR merged
+  | "meditate"; // lead during context compaction
+
+export interface FigureLook {
+  /** Tunic colour. */
+  model: ModelFamily;
+  /** Hat. "lead" is the guild master, a figure of its own. */
+  kind: AgentKind;
+  /** 0..7, derived from the agent number: skin, hair, small hat variation. */
+  variant: number;
+}
+
+export type Bubble =
+  | { kind: "think" }
+  /** A tracked file name from the public repository. Never free text. */
+  | { kind: "file"; text: string }
+  | { kind: "ok" }
+  | { kind: "fail" };
+
+export interface ActorView {
+  /** Stable key, `${session}/${agent}`. Not shown. */
+  id: string;
+  /** Name tag, e.g. "sonnet-3"; for the lead its model, e.g. "Fable". */
+  label: string;
+  lead: boolean;
+  look: FigureLook;
+  x: number;
+  y: number;
+  facing: -1 | 1;
+  pose: Pose;
+  /** 0..1, loops while the pose lasts. Drives the animation frame. */
+  phase: number;
+  item: ItemId | null;
+  bubble: Bubble | null;
+  /** 0..1, fades figures in and out at the door. */
+  alpha: number;
+}
+
+/** One-shot happenings. `age` is seconds since the effect began. */
+export type EffectView =
+  /** CI green: banners unroll, confetti. Lasts 4 s. */
+  | { kind: "fanfare"; age: number }
+  /** CI red: the alarm bell swings, a red tint pulses. Lasts 4 s. */
+  | { kind: "alarm"; age: number }
+  /** PR merged: the chest at the gate opens, a result card rises. Lasts 6 s. */
+  | { kind: "chest"; age: number; label: string }
+  /** Commits pushed or PR opened: the cart rolls out through the gate. Lasts 5 s. */
+  | { kind: "cart"; age: number; label: string }
+  /** A human gave an order: a sealed scroll flies from the door to the board. Lasts 2 s. */
+  | { kind: "order"; age: number }
+  /** A message: a paper bird flies an arc from sender to recipient. Lasts 1.5 s. */
+  | { kind: "courier"; age: number; fromX: number; fromY: number; toX: number; toY: number }
+  /** A puff where a figure appeared or left. Lasts 0.6 s. */
+  | { kind: "poof"; age: number; x: number; y: number };
+
+export const EFFECT_SECONDS: Record<EffectView["kind"], number> = {
+  fanfare: 4,
+  alarm: 4,
+  chest: 6,
+  cart: 5,
+  order: 2,
+  courier: 1.5,
+  poof: 0.6,
+};
+
+export interface StationView {
+  /** Figures working at the station right now (drawn ones). */
+  active: number;
+  /** Agents that belong here but are not drawn. Shown as "+N" on the sign. */
+  overflow: number;
+}
+
+export interface HallView {
+  /** Theme from the config, e.g. "forge". Unknown themes fall back to "forge". */
+  theme: string;
+  stations: Record<StationId, StationView>;
+  /** PRs merged since the renderer started. The wall shows up to 12 trophies. */
+  trophies: number;
+  /** Order notes pinned to the board, 0..6. */
+  notes: number;
+  /** Session idle: torches low, the fire glows. */
+  idle: boolean;
+}
+
+export type LinkStatus = "live" | "demo" | "paused" | "offline";
+
+export interface TickerLine {
+  /** "HH:MM" */
+  time: string;
+  text: string;
+  tone: "plain" | "good" | "bad";
+}
+
+export interface HudView {
+  /** Project label and goals: text from the config file. */
+  title: string;
+  goals: { text: string; due?: string }[];
+  status: LinkStatus;
+  /** Newest first, at most 3. */
+  ticker: TickerLine[];
+  /** Exactly 4 entries. */
+  counters: { label: string; value: number }[];
+  /** Agents that are present but not drawn. */
+  crowd: number;
+}
+
+export interface FrameView {
+  /** Seconds since the stage started. Drives ambient animation (fire, torches). */
+  t: number;
+  hall: HallView;
+  /** Unsorted. The compositor sorts by y. */
+  actors: ActorView[];
+  effects: EffectView[];
+  hud: HudView;
+}
+
+/** Which item belongs to which kind of work. */
+export const ITEM_FOR_TOOL: Record<ToolKind, ItemId> = {
+  read: "book",
+  search: "lens",
+  write: "hammer",
+  test: "sword",
+  run: "flask",
+  build: "wrench",
+  container: "crate",
+  web: "spyglass",
+  git: "parcel",
+  delegate: "scroll",
+  message: "scroll",
+  other: "quill",
+};
+
+export const STATION_FOR_TOOL: Record<ToolKind, StationId> = {
+  read: "library",
+  search: "library",
+  write: "forge",
+  test: "yard",
+  run: "kitchen",
+  build: "kitchen",
+  container: "kitchen",
+  web: "tower",
+  git: "gate",
+  delegate: "desk",
+  message: "desk",
+  other: "table",
+};
+
+/**
+ * Painter entry points. Each art module exports exactly these names; the
+ * compositor (web/src/main.ts) calls them in this order on every frame:
+ *
+ *   world layer (640×360, scaled up without smoothing):
+ *     drawHallBack(ctx, hall, t)            web/src/hall/hall.ts
+ *     drawFigure(ctx, actor)  for each, by y web/src/art/figures.ts
+ *     drawHallFront(ctx, hall, t)           web/src/hall/hall.ts
+ *     drawEffects(ctx, effects, hall, t)    web/src/hall/effects.ts
+ *   overlay layer (output resolution, crisp text; coordinates × scale):
+ *     drawOverlays(ctx, actors, hall, scale) web/src/hud/overlays.ts  (name tags, bubbles, station signs)
+ *     drawHud(ctx, hud, t, scale)            web/src/hud/hud.ts       (title, ticker, counters, pause curtain)
+ */
+export type Ctx = CanvasRenderingContext2D;
+export type DrawFigure = (ctx: Ctx, actor: ActorView) => void;
+export type DrawHall = (ctx: Ctx, hall: HallView, t: number) => void;
+export type DrawEffects = (ctx: Ctx, effects: readonly EffectView[], hall: HallView, t: number) => void;
+export type DrawOverlays = (ctx: Ctx, actors: readonly ActorView[], hall: HallView, scale: number) => void;
+export type DrawHud = (ctx: Ctx, hud: HudView, t: number, scale: number) => void;

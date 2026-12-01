@@ -7,12 +7,12 @@ import * as live from "./live.ts";
 const USAGE = `usage: ccstream [--config <file>] <command>
 commands: sessions | show <id> | hide <id> | status | pause | resume | panic | compose | check
           run | tail [--from-start] [--json] [--delay <s>] | record <file> [--from-start]
-          replay <file> [--speed <n>]`;
+          replay <file> [--speed <n>] [--max-gap <s>] [--delay <s>]`;
 
 export function main(argv: string[]): number | Promise<number> {
   let parsed;
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { config: { type: "string", default: "./stream.config.yaml" }, help: { type: "boolean", short: "h" }, "from-start": { type: "boolean" }, json: { type: "boolean" }, delay: { type: "string" }, speed: { type: "string" } } });
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { config: { type: "string", default: "./stream.config.yaml" }, help: { type: "boolean", short: "h" }, "from-start": { type: "boolean" }, json: { type: "boolean" }, delay: { type: "string" }, speed: { type: "string" }, "max-gap": { type: "string" } } });
   } catch (e) {
     console.error((e as Error).message);
     return 1;
@@ -39,6 +39,7 @@ export function main(argv: string[]): number | Promise<number> {
           json: values.json === true,
           speed: num(values.speed, "--speed") ?? 1,
           ...(num(values.delay, "--delay") !== undefined ? { delay: num(values.delay, "--delay") as number } : {}),
+          ...(num(values["max-gap"], "--max-gap") !== undefined ? { maxGap: num(values["max-gap"], "--max-gap") as number } : {}),
           ...(arg !== undefined ? { file: arg } : {}),
         };
         if (cmd === "run") return await live.runRun(l, opts);

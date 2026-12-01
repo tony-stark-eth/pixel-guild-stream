@@ -1,0 +1,188 @@
+/**
+ * Text that belongs to the world, drawn on the text layer: station signs,
+ * name tags and speech bubbles. Pure in its arguments.
+ */
+import { C } from "../art/palette.ts";
+import { STATIONS, W } from "../layout.ts";
+import type { ActorView, Ctx, DrawOverlays, StationId } from "../view.ts";
+import { X } from "../hall/colors.ts";
+import { FONT_PIXEL } from "./fonts.ts";
+import { box, fitText } from "./hud.ts";
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const hits = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+const fpx = (px720: number, s: number): number => Math.round((px720 * s) / 2);
+
+// ── station signs ───────────────────────────────────────────────────────────
+
+function drawSign(ctx: Ctx, s: number, id: StationId, overflow: number): void {
+  const st = STATIONS[id];
+  if (!st.sign) return;
+  ctx.font = `700 ${fpx(13, s)}px ${FONT_PIXEL}`;
+  const tw = Math.ceil(ctx.measureText(st.sign).width / s);
+  const extra = overflow > 0 ? `+${overflow}` : "";
+  const ew = extra ? Math.ceil(ctx.measureText(extra).width / s) + 5 : 0;
+  const w = tw + 12 + ew;
+  const h = 12;
+  const x = Math.round(st.signX - w / 2);
+  const y = st.signY;
+  // chains
+  for (const cx of [x + 4, x + w - 5]) {
+    for (let k = 0; k < 4; k++) box(ctx, s, cx + (k % 2) * 0.5, y - 8 + k * 2, 1, 1.5, k % 2 ? C.steelDark : C.iron);
+    box(ctx, s, cx - 0.5, y - 9, 2, 1, C.iron);
+  }
+  box(ctx, s, x + 1.5, y + 1.5, w, h, "rgba(10,6,14,0.45)");
+  box(ctx, s, x, y, w, h, C.woodDark);
+  box(ctx, s, x, y, w, 1, C.woodLight);
+  box(ctx, s, x, y + h - 1, w, 1, C.woodDeep);
+  box(ctx, s, x, y, 1, h, C.wood);
+  box(ctx, s, x + w - 1, y, 1, h, C.woodDeep);
+  box(ctx, s, x + 2, y + 2, w - 4, 0.5, C.goldDark);
+  box(ctx, s, x + 2, y + h - 2.5, w - 4, 0.5, C.goldDark);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = C.ink;
+  ctx.fillText(st.sign, (x + 6) * s + 1, (y + h / 2) * s + 2);
+  ctx.fillStyle = C.parchmentLight;
+  ctx.fillText(st.sign, (x + 6) * s, (y + h / 2) * s + 1);
+  if (extra) {
+    const ex = x + 6 + tw + 3;
+    box(ctx, s, ex, y + 2.5, ew - 1, h - 5, C.red);
+    box(ctx, s, ex, y + 2.5, ew - 1, 0.5, "#d0544c");
+    ctx.fillStyle = X.white;
+    ctx.fillText(extra, (ex + 2) * s, (y + h / 2) * s + 1);
+  }
+}
+
+// ── bubbles ─────────────────────────────────────────────────────────────────
+
+function bubbleFrame(ctx: Ctx, s: number, r: Rect, fill: string, edge: string, tailX: number): void {
+  box(ctx, s, r.x + 1, r.y + 1.5, r.w, r.h, "rgba(10,6,14,0.4)");
+  box(ctx, s, r.x + 1, r.y, r.w - 2, r.h, edge);
+  box(ctx, s, r.x, r.y + 1, r.w, r.h - 2, edge);
+  box(ctx, s, r.x + 1, r.y + 1, r.w - 2, r.h - 2, fill);
+  // tail
+  box(ctx, s, tailX - 1.5, r.y + r.h - 1, 3, 1, fill);
+  box(ctx, s, tailX - 2, r.y + r.h, 4, 1, edge);
+  box(ctx, s, tailX - 1, r.y + r.h, 2, 1, fill);
+  box(ctx, s, tailX - 1, r.y + r.h + 1, 2, 1, edge);
+}
+
+function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: Rect[]): void {
+  const b = a.bubble;
+  if (!b) return;
+  let w = 15;
+  const h = 11;
+  let text = "";
+  if (b.kind === "file") {
+    const name = b.text.split("/").pop() ?? b.text;
+    ctx.font = `400 ${fpx(13, s)}px ${FONT_PIXEL}`;
+    text = fitText(ctx, name, 110 * s);
+    w = Math.ceil(ctx.measureText(text).width / s) + 9;
+  }
+  const r: Rect = { x: Math.round(Math.min(W - w - 2, Math.max(2, a.x - w / 2))), y: bottom - h - 3, w, h };
+  for (let tries = 0; tries < 3 && placed.some((p) => hits(p, r)); tries++) r.y -= h + 2;
+  placed.push(r);
+  const tailX = Math.min(r.x + r.w - 4, Math.max(r.x + 4, a.x));
+  const cx = r.x + r.w / 2;
+  const cy = r.y + h / 2;
+  switch (b.kind) {
+    case "think": {
+      bubbleFrame(ctx, s, r, X.white, C.textSoft, tailX);
+      const step = Math.floor(a.phase * 4) % 4;
+      for (let k = 0; k < 3; k++) box(ctx, s, cx - 5 + k * 4, cy - 1 - (step === k ? 1 : 0), 2, 2, step === k ? C.purple : C.textFaint);
+      break;
+    }
+    case "file":
+      bubbleFrame(ctx, s, r, C.parchmentLight, C.parchmentDark, tailX);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = C.text;
+      ctx.fillText(text, cx * s, cy * s + 1);
+      break;
+    case "ok":
+      bubbleFrame(ctx, s, r, C.green, C.greenDark, tailX);
+      box(ctx, s, cx - 4, cy, 2, 2, X.white);
+      box(ctx, s, cx - 2, cy + 1.5, 2, 2, X.white);
+      box(ctx, s, cx, cy, 2, 2, X.white);
+      box(ctx, s, cx + 1.5, cy - 1.5, 2, 2, X.white);
+      box(ctx, s, cx + 3, cy - 3, 2, 2, X.white);
+      break;
+    case "fail":
+      bubbleFrame(ctx, s, r, C.red, C.redDark, tailX);
+      for (let k = -2; k <= 2; k++) {
+        box(ctx, s, cx + k * 1.5 - 1, cy + k * 1.5 - 1, 2, 2, X.white);
+        box(ctx, s, cx + k * 1.5 - 1, cy - k * 1.5 - 1, 2, 2, X.white);
+      }
+      break;
+  }
+}
+
+// ── name tags ───────────────────────────────────────────────────────────────
+
+function tagRect(ctx: Ctx, s: number, a: ActorView): Rect {
+  ctx.font = `${a.lead ? 700 : 400} ${fpx(13, s)}px ${FONT_PIXEL}`;
+  const w = Math.ceil(ctx.measureText(a.label).width / s) + (a.lead ? 9 : 6);
+  const h = a.lead ? 10 : 9;
+  const lift = a.lead ? 54 : a.pose === "sit" ? 36 : 43;
+  return { x: Math.round(Math.min(W - w - 1, Math.max(1, a.x - w / 2))), y: Math.round(a.y - lift - h), w, h };
+}
+
+function drawTag(ctx: Ctx, s: number, a: ActorView, r: Rect): void {
+  ctx.font = `${a.lead ? 700 : 400} ${fpx(13, s)}px ${FONT_PIXEL}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  if (a.lead) {
+    box(ctx, s, r.x + 1, r.y + 1, r.w, r.h, "rgba(10,6,14,0.5)");
+    box(ctx, s, r.x, r.y, r.w, r.h, C.goldDark);
+    box(ctx, s, r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, C.gold);
+    box(ctx, s, r.x + 0.5, r.y + 0.5, r.w - 1, 1, C.glow);
+    box(ctx, s, r.x + 1.5, r.y + r.h / 2 - 1, 1.5, 2, C.goldDark);
+    box(ctx, s, r.x + r.w - 3, r.y + r.h / 2 - 1, 1.5, 2, C.goldDark);
+    ctx.fillStyle = C.text;
+  } else {
+    box(ctx, s, r.x, r.y, r.w, r.h, "rgba(22,18,28,0.82)");
+    box(ctx, s, r.x, r.y + r.h - 0.5, r.w, 0.5, "rgba(240,192,64,0.55)");
+    ctx.fillStyle = C.parchmentLight;
+  }
+  ctx.fillText(a.label, (r.x + r.w / 2) * s, (r.y + r.h / 2) * s + 1);
+}
+
+export const drawOverlays: DrawOverlays = (ctx, actors, hall, scale) => {
+  const s = scale;
+  ctx.save();
+  for (const id of Object.keys(STATIONS) as StationId[]) drawSign(ctx, s, id, hall.stations[id]?.overflow ?? 0);
+
+  // back to front, left to right; a tag that would cover another moves up
+  const order = [...actors].filter((a) => a.alpha > 0.05).sort((a, b) => a.y - b.y || a.x - b.x);
+  const placed: Rect[] = [];
+  const tags = new Map<string, Rect>();
+  for (const a of order) {
+    const r = tagRect(ctx, s, a);
+    for (let tries = 0; tries < 2 && placed.some((p) => hits(p, r)); tries++) r.y -= r.h + 1;
+    // in a dense crowd a tag that still finds no room is left out
+    if (!a.lead && !a.bubble && placed.some((p) => hits(p, r))) continue;
+    placed.push(r);
+    tags.set(a.id, r);
+  }
+  for (const a of order) {
+    const r = tags.get(a.id);
+    if (!r) continue;
+    ctx.globalAlpha = a.alpha;
+    drawTag(ctx, s, a, r);
+  }
+  for (const a of order) {
+    const r = tags.get(a.id);
+    if (!r || !a.bubble) continue;
+    ctx.globalAlpha = a.alpha;
+    drawBubble(ctx, s, a, r.y, placed);
+  }
+  ctx.restore();
+};

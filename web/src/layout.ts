@@ -1,0 +1,185 @@
+/**
+ * Geometry of the hall. Owned by the lead. Stage and painters both read it,
+ * so figures stand where the props are drawn.
+ *
+ * Logical canvas 640×360, shown at an integer scale (2 → 1280×720).
+ * Side view: a back wall with the stations, a wooden floor with three lanes.
+ */
+import type { StationId } from "./view.ts";
+
+export const W = 640;
+export const H = 360;
+export const DEFAULT_SCALE = 2;
+
+/** Dark beam at the top; the title plate and the live badge hang over it. */
+export const TOP_BAND = 26;
+/** The wall ends and the floor begins. Props stand on this line or just below. */
+export const FLOOR_TOP = 216;
+/** The floor ends; below is the HUD (ticker, counters). */
+export const FLOOR_BOTTOM = 308;
+
+/** Feet lines. Back lane is at the stations, front lane is for passing by. */
+export const LANES = [240, 262, 284] as const;
+
+/** Figure frame: 32×48, anchor between the feet at (16, 46). Body about 12×30, hats above. */
+export const FIGURE = { w: 32, h: 48, ax: 16, ay: 46 } as const;
+
+export const WALK_SPEED = 100; // logical px per second
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface StationLayout {
+  /** Horizontal extent of the prop on the wall. */
+  x0: number;
+  x1: number;
+  /** Where the sign hangs (centre x, top y). Empty string: no sign. */
+  sign: string;
+  signX: number;
+  signY: number;
+  /** Feet positions for working figures, most prominent first. */
+  slots: readonly Point[];
+}
+
+export const STATIONS: Record<StationId, StationLayout> = {
+  door: { x0: 4, x1: 44, sign: "", signX: 24, signY: 0, slots: [{ x: 24, y: 240 }] },
+  library: {
+    x0: 52,
+    x1: 108,
+    sign: "LIBRARY",
+    signX: 80,
+    signY: 96,
+    slots: [
+      { x: 66, y: 240 },
+      { x: 84, y: 240 },
+      { x: 101, y: 240 },
+      { x: 75, y: 262 },
+    ],
+  },
+  board: { x0: 118, x1: 152, sign: "QUESTS", signX: 135, signY: 104, slots: [{ x: 135, y: 242 }] },
+  desk: {
+    x0: 168,
+    x1: 240,
+    sign: "",
+    signX: 204,
+    signY: 0,
+    // slot 0: the guild master's home; slot 1: where agents receive and report.
+    slots: [
+      { x: 178, y: 246 },
+      { x: 250, y: 252 },
+      { x: 192, y: 266 },
+    ],
+  },
+  table: {
+    x0: 262,
+    x1: 318,
+    sign: "",
+    signX: 290,
+    signY: 0,
+    slots: [
+      { x: 270, y: 242 },
+      { x: 285, y: 242 },
+      { x: 300, y: 242 },
+      { x: 314, y: 242 },
+    ],
+  },
+  forge: {
+    x0: 330,
+    x1: 400,
+    sign: "FORGE",
+    signX: 352,
+    signY: 104,
+    slots: [
+      { x: 378, y: 240 },
+      { x: 397, y: 240 },
+      { x: 387, y: 262 },
+      { x: 365, y: 262 },
+    ],
+  },
+  kitchen: {
+    x0: 410,
+    x1: 474,
+    sign: "ALCHEMY",
+    signX: 442,
+    signY: 96,
+    slots: [
+      { x: 424, y: 242 },
+      { x: 460, y: 242 },
+      { x: 432, y: 262 },
+      { x: 452, y: 262 },
+      { x: 413, y: 264 },
+      { x: 471, y: 264 },
+    ],
+  },
+  yard: {
+    x0: 482,
+    x1: 522,
+    sign: "TRAINING",
+    signX: 502,
+    signY: 112,
+    slots: [
+      { x: 489, y: 242 },
+      { x: 514, y: 242 },
+      { x: 501, y: 266 },
+    ],
+  },
+  tower: {
+    x0: 530,
+    x1: 580,
+    sign: "RAVENS",
+    signX: 554,
+    signY: 76,
+    slots: [
+      { x: 540, y: 244 },
+      { x: 568, y: 244 },
+      { x: 554, y: 266 },
+    ],
+  },
+  gate: {
+    x0: 592,
+    x1: 636,
+    sign: "",
+    signX: 614,
+    signY: 0,
+    slots: [
+      { x: 586, y: 252 },
+      { x: 604, y: 268 },
+      { x: 590, y: 284 },
+    ],
+  },
+};
+
+/**
+ * Where resting guild members stand when the table is full: around the cat
+ * and the fire, on the middle lane.
+ */
+export const REST: readonly Point[] = [
+  { x: 306, y: 266 },
+  { x: 348, y: 268 },
+  { x: 282, y: 268 },
+  { x: 258, y: 270 },
+];
+
+/** Fixed prop anchors that both the hall painter and the effects need. */
+export const PROPS = {
+  /** Banner with the guild crest above the desk. */
+  banner: { x: 204, y: 34 },
+  /** Trophies hang in a row on the upper wall, left to right. */
+  trophies: { x0: 262, x1: 520, y: 44 },
+  /** Alarm bell and fanfare banners. */
+  bell: { x: 320, y: 40 },
+  /** The cart waits here; it rolls out to the right. */
+  cart: { x: 610, y: 284 },
+  /** The chest stands by the gate. */
+  chest: { x: 582, y: 236 },
+  /** Cauldron on the kitchen floor. */
+  cauldron: { x: 442, y: 232 },
+  /** Anvil in front of the forge fire. */
+  anvil: { x: 388, y: 232 },
+  /** Crystal ball on its pedestal. */
+  crystal: { x: 554, y: 214 },
+  /** Training dummy. */
+  dummy: { x: 502, y: 234 },
+} as const;
