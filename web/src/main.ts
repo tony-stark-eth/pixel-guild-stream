@@ -11,8 +11,13 @@
  *   at=<seconds>     demo only: compute up to this time, paint once, set
  *                    document.title = "ready" (for screenshots)
  *   run              with at: keep running from there
+ *   sound=off        no audio at all
+ *   music=<0..1>     music volume, 0 switches it off
+ *   sfx=<0..1>       volume of fire, work and event sounds
  */
 import { drawFigure } from "./art/figures.ts";
+import { createAudio } from "./audio/index.ts";
+import type { SceneAudio } from "./audio/index.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
 import { drawHallBack, drawHallFront } from "./hall/hall.ts";
 import { fontsReady } from "./hud/fonts.ts";
@@ -64,6 +69,20 @@ async function main(): Promise<void> {
   const demo = params.get("source") === "demo";
   const source: EventSource = demo ? demoSource(seed) : wsSource(params.get("ws") ?? "ws://127.0.0.1:4780");
 
+  // Sound follows the painted frames, so the part computed ahead with at= stays silent.
+  const music = num("music");
+  const sfx = num("sfx");
+  const audio: SceneAudio | null =
+    params.get("sound") === "off" ? null : createAudio({ seed, ...(music !== undefined ? { music } : {}), ...(sfx !== undefined ? { sfx } : {}) });
+  if (audio) {
+    // A browser keeps audio suspended until the first gesture; OBS does not.
+    const wake = (): void => audio.resume();
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
+    // For recording tools: the context and the final node.
+    (window as unknown as { ccstreamAudio?: SceneAudio }).ccstreamAudio = audio;
+  }
+
   await fontsReady();
   source.start(
     (event) => stage.apply(event),
@@ -107,7 +126,9 @@ async function main(): Promise<void> {
       tick();
       owed -= STEP;
     }
-    paint(stage.view());
+    const view = stage.view();
+    paint(view);
+    audio?.update(view);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

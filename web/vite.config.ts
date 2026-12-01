@@ -13,6 +13,7 @@ export default defineConfig({
         index: `${import.meta.dirname}/index.html`,
         kit: `${import.meta.dirname}/kit.html`,
         hall: `${import.meta.dirname}/hall.html`,
+        sound: `${import.meta.dirname}/sound.html`,
       },
     },
   },

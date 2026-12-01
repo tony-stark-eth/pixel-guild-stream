@@ -186,6 +186,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let project: string | null = options.project ?? null;
   let link: LinkStatus = "live";
   let gate = false;
+  let delaySeconds: number | undefined;
 
   let title = "";
   let goals: { text: string; due?: string }[] = [];
@@ -747,6 +748,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   function applySnapshot(e: Extract<StreamEvent, { type: "snapshot" }>): void {
+    delaySeconds = e.delay;
     if (project === null && e.projects[0]) project = e.projects[0].id;
     const info = e.projects.find((p) => p.id === project);
     if (info) {
@@ -998,6 +1000,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         title,
         goals: goals.map((g) => ({ ...g })),
         status: status(),
+        ...(delaySeconds !== undefined ? { delaySeconds } : {}),
         ticker: ticker.map((l) => ({ ...l })),
         counters: [
           { label: strings.counters.deeds, value: counts.deeds },

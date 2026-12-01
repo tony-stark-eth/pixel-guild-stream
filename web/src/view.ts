@@ -142,6 +142,8 @@ export interface HudView {
   title: string;
   goals: { text: string; due?: string }[];
   status: LinkStatus;
+  /** Stream delay in seconds, when the snapshot told us. */
+  delaySeconds?: number;
   /** Newest first, at most 3. */
   ticker: TickerLine[];
   /** Exactly 4 entries. */

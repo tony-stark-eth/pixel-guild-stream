@@ -33,3 +33,16 @@ describe("replaySchedule", () => {
     expect(plan.map((p) => p.at)).toEqual([0, 1000, 6000, 7000]);
   });
 });
+
+describe("snapshot delay", () => {
+  const base = { type: "snapshot", ts: 1, paused: false, projects: [], sessions: [] };
+  it("is optional, an integer and bounded to 0..600", async () => {
+    const { Snapshot } = await import("../../src/events.ts");
+    expect(Snapshot.safeParse(base).success).toBe(true);
+    expect(Snapshot.safeParse({ ...base, delay: 30 }).success).toBe(true);
+    expect(Snapshot.safeParse({ ...base, delay: 0 }).success).toBe(true);
+    expect(Snapshot.safeParse({ ...base, delay: 601 }).success).toBe(false);
+    expect(Snapshot.safeParse({ ...base, delay: -1 }).success).toBe(false);
+    expect(Snapshot.safeParse({ ...base, delay: 1.5 }).success).toBe(false);
+  });
+});

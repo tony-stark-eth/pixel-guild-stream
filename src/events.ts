@@ -213,6 +213,8 @@ export const Snapshot = z.strictObject({
   paused: z.boolean(),
   projects: z.array(ProjectInfo).max(20),
   sessions: z.array(SessionState).max(50),
+  /** Seconds the gate holds every event back. Absent when unknown. */
+  delay: z.number().int().min(0).max(600).optional(),
 });
 export type Snapshot = z.infer<typeof Snapshot>;
 
