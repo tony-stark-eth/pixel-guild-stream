@@ -6,6 +6,7 @@ import { COMMIT_JOKES } from "../fun/commit-jokes.ts";
 import { REPLIES, commitReply, projectReply } from "./commands.ts";
 import type { ChatUser, CommandName, ParsedCommand } from "./commands.ts";
 import type { FeedbackStore } from "./feedback.ts";
+import type { Side } from "./coins.ts";
 
 export const COMMAND_COOLDOWN_MS = 30_000;
 export const USER_COOLDOWN_MS = 20_000;
@@ -14,6 +15,11 @@ export const ATTACK_COOLDOWN_MS = 10_000;
 export const ATTACK_GLOBAL_MS = 1_000;
 export const NOTED_COOLDOWN_MS = 60_000;
 export const GREET_COOLDOWN_MS = 120_000;
+export const COINS_USER_MS = 30_000;
+export const COINS_GLOBAL_MS = 3_000;
+export const TOP_GLOBAL_MS = 60_000;
+export const BET_REPLY_MS = 15_000;
+export const BET_HINT_MS = 60_000;
 export const MAX_SEEN = 5000;
 export const RECENT_JOKES = 10;
 
@@ -26,7 +32,17 @@ export interface ReplyPort {
   readonly lastPrLine: string | null;
 }
 
+/** What the responder needs from the guild coins. */
+export interface CoinsView {
+  bet(id: string, login: string, side: Side): "none" | "poor" | { first: boolean; green: number; red: number };
+  balance(id: string, login: string): number;
+  top(n: number): { login: string; coins: number }[];
+  safeLogin(login: string): string | null;
+}
+
 export interface ResponderOptions {
+  /** Guild coins; without them `!bet`, `!coins` and `!top` do nothing. */
+  coins?: CoinsView | null;
   allow: readonly CommandName[];
   herald: ReplyPort;
   isPaused: () => boolean;
@@ -57,6 +73,11 @@ export class Responder {
   #lastCheer = -Infinity;
   #lastAttack = -Infinity;
   #lastNoted = -Infinity;
+  #lastCoins = -Infinity;
+  #lastTop = -Infinity;
+  #lastBetReply = -Infinity;
+  #lastHint = -Infinity;
+  readonly #coinsByUser = new Map<string, number>();
   #warned = false;
   /** Chatter ids already greeted (or counted as greeted), oldest first. */
   readonly #seen = new Set<string>();
@@ -128,6 +149,7 @@ export class Responder {
   handle(cmd: ParsedCommand): void {
     if (!this.#allow.has(cmd.name)) return;
     const now = this.#now();
+    if (cmd.name === "bet" || cmd.name === "coins" || cmd.name === "top") return this.#coin(cmd, now);
     const lastUser = this.#byUser.get(cmd.user.id);
     const userCooldown = cmd.name === "attack" ? ATTACK_COOLDOWN_MS : USER_COOLDOWN_MS;
     if (lastUser !== undefined && now - lastUser < userCooldown) return;
@@ -185,6 +207,44 @@ export class Responder {
       this.#o.herald.say(p && p.repo ? projectReply(p.label, p.repo) : REPLIES.quiet);
     } else {
       this.#o.herald.say(this.#o.herald.lastPrLine ?? REPLIES.noPr);
+    }
+  }
+
+  /** `!bet`, `!coins`, `!top`: their own limits, replies are fixed text, numbers and validated logins. */
+  #coin(cmd: ParsedCommand, now: number): void {
+    const coins = this.#o.coins;
+    if (!coins || this.#o.isPaused()) return;
+    const say = (m: string): void => this.#o.herald.say(m);
+    if (cmd.name === "bet") {
+      if (cmd.arg !== "green" && cmd.arg !== "red") return;
+      const r = coins.bet(cmd.user.id, cmd.user.login, cmd.arg);
+      if (r === "poor") return;
+      if (r === "none") {
+        if (now - this.#lastHint < BET_HINT_MS) return;
+        this.#lastHint = now;
+        say(REPLIES.noTrial);
+        return;
+      }
+      if (!r.first || now - this.#lastBetReply < BET_REPLY_MS) return;
+      this.#lastBetReply = now;
+      say(`Bets are in: ${r.green} for green, ${r.red} for red.`);
+    } else if (cmd.name === "coins") {
+      const last = this.#coinsByUser.get(cmd.user.id);
+      if ((last !== undefined && now - last < COINS_USER_MS) || now - this.#lastCoins < COINS_GLOBAL_MS) return;
+      this.#lastCoins = now;
+      this.#coinsByUser.set(cmd.user.id, now);
+      if (this.#coinsByUser.size > 500) {
+        for (const [k, t] of this.#coinsByUser) if (now - t >= COINS_USER_MS) this.#coinsByUser.delete(k);
+      }
+      const n = coins.balance(cmd.user.id, cmd.user.login);
+      const login = coins.safeLogin(cmd.user.login);
+      say(login === null ? `You have ${n} coins` : `@${login} has ${n} coins`);
+    } else {
+      if (now - this.#lastTop < TOP_GLOBAL_MS) return;
+      this.#lastTop = now;
+      const rows = coins.top(3);
+      if (rows.length === 0) return;
+      say(`🏅 Top of the guild: ${rows.map((r) => `${coins.safeLogin(r.login) ?? "a guild member"} ${r.coins}`).join(" · ")}`);
     }
   }
 

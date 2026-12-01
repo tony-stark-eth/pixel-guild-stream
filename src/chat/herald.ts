@@ -24,7 +24,15 @@ export interface HeraldProject {
   repo: string | null;
 }
 
+/** What the herald needs from the guild coins. */
+export interface CoinsPort {
+  openWindow(project: string, label: string): string | null;
+  resolve(project: string, ok: boolean): { message: string | null };
+}
+
 export interface HeraldOptions {
+  /** Bet windows on CI results; `null` or missing turns them off. */
+  coins?: CoinsPort | null;
   projects: readonly HeraldProject[];
   events: readonly ChatEventName[];
   minGapSeconds: number;
@@ -102,6 +110,7 @@ export class Herald {
   /** Bumps on every drop, so a send in flight during a pause is not put back. */
   #dropped = 0;
   #stopped = false;
+  readonly #coins: CoinsPort | null;
   #current: HeraldProject | null = null;
   /** Projects whose last released CI was red (the scene shows a boss). */
   readonly #boss = new Set<string>();
@@ -122,6 +131,7 @@ export class Herald {
     this.#events = new Set(opts.events);
     this.#gapMs = opts.minGapSeconds * 1000;
     this.#blocklist = opts.blocklist;
+    this.#coins = opts.coins ?? null;
     this.#sendFn = opts.send;
     this.#now = opts.now ?? Date.now;
     this.#setTimer =
@@ -153,6 +163,22 @@ export class Herald {
   /** Register with `app.onEvent`. */
   handle = (event: StreamEvent): void => {
     if (this.#stopped) return;
+    this.#announce(event);
+    this.#bets(event);
+  };
+
+  /** Bet window: opens on released new work, resolves on the CI result (after the CI line). */
+  #bets(event: StreamEvent): void {
+    if (!this.#coins) return;
+    if (event.type !== "commit.pushed" && event.type !== "pr.opened" && event.type !== "ci.finished") return;
+    const project = this.#projects.get(event.project);
+    if (!project || project.repo === null) return;
+    const line =
+      event.type === "ci.finished" ? this.#coins.resolve(project.id, event.ok).message : this.#coins.openWindow(project.id, project.label);
+    if (line !== null) this.say(line);
+  }
+
+  #announce(event: StreamEvent): void {
     this.#count(event);
     if (event.type === "gate.paused") {
       this.#drop();
@@ -177,7 +203,7 @@ export class Herald {
     }
     if (event.type === "pr.opened" || event.type === "pr.merged") this.#lastPr = message;
     this.#enqueue(message, true);
-  };
+  }
 
   #dayKey(): string {
     const d = new Date(this.#now());

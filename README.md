@@ -88,8 +88,27 @@ chat:
   commands:
     enabled: true
     greet: true
-    allow: [help, about, project, pr, commit, cheer, attack, feedback]
+    allow: [help, about, project, pr, commit, cheer, attack, feedback, bet, coins, top]
 ```
+
+Gildenmünzen (`chat.coins`, Standard an, braucht `commands.enabled`): Gibt der Herold einen
+`commit.pushed` oder `pr.opened` eines Projekts mit `repo` frei, öffnet er ein Wettfenster
+(`window_seconds`, Standard 120; je Projekt nur eines) mit `🎲 <Label> sent new work to the trial. Will CI be
+green or red? !bet green or !bet red (2 min)`. `!bet green|red` setzt `stake` Münzen (Standard 10;
+neue Nutzer starten mit 100). Je Nutzer und Fenster zählt die letzte Wette; bei mehreren
+Fenstern die des neuesten. Antwort nur auf die erste Wette eines Nutzers und höchstens alle 15 Sekunden
+(`Bets are in: N for green, M for red.`); ohne Fenster still, höchstens alle 60 Sekunden ein Hinweis.
+Beim nächsten `ci.finished` des Projekts (binnen 30 Minuten nach Fensteröffnung) bekommen die Gewinner
+einen gleichen Anteil der Einsätze der Verlierer (abgerundet, mindestens +5; verlor niemand, +5 für alle),
+die Verlierer verlieren den Einsatz: `🪙 The trial is green! 3 winners share 40 coins.` mit höchstens drei
+Logins, nur in der Twitch-Login-Form und nach dem Blocklist-Scan. Ohne CI-Ergebnis verfällt das Fenster
+still, nichts wird abgebucht (Einsätze liegen nur im Speicher). `!coins` antwortet `@login has N coins`
+(je Nutzer 30 s, insgesamt 3 s), `!top` die besten drei (60 s). Guthaben:
+`<state_dir>/coins.json` (`{version:1, balances:{<userId>:{login, coins, seen}}}`, atomar, 0600, höchstens
+5000 Nutzer, die am längsten Inaktiven fallen zuerst). `seen` (Zeitstempel der letzten Aktivität) ist
+eine Ergänzung gegenüber dem Grundformat, weil Nutzer-Ids als JSON-Schlüssel ihre Reihenfolge verlieren.
+Nichts davon erreicht die Szene. Später könnten die Münzen in Twitch-Vorhersagen gespiegelt werden; das
+braucht Affiliate-Status, den der Kanal noch nicht hat.
 
 Mit `greet: true` (Standard) begrüßt der Herold jede Person bei ihrer ersten
 Nachricht im Lauf mit einem festen Text ohne Namen, höchstens alle 120

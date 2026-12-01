@@ -41,8 +41,8 @@ export type ProjectConfig = z.infer<typeof ProjectConfig>;
 export const ChatEventName = z.enum(["pr.opened", "pr.merged", "ci.finished", "session.exhausted"]);
 export type ChatEventName = z.infer<typeof ChatEventName>;
 
-export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"]);
-const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"] as const;
+export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback", "bet", "coins", "top"]);
+const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback", "bet", "coins", "top"] as const;
 
 export const DEFAULT_TITLE_TEMPLATE = "AI agents build software, live as a pixel guild | Now: {project} | Claude Code";
 
@@ -80,6 +80,14 @@ export const ChatConfig = z.strictObject({
       allow: z.array(ChatCommandName).min(1).default([...ALL_COMMANDS]),
     })
     .default({ enabled: false, greet: true, greet_lurkers: true, allow: [...ALL_COMMANDS] }),
+  /** Guild coins: bets on the next CI run. Needs `commands.enabled` and projects with a `repo`. */
+  coins: z
+    .strictObject({
+      enabled: z.boolean().default(true),
+      window_seconds: z.number().int().min(30).max(600).default(120),
+      stake: z.number().int().min(1).max(100).default(10),
+    })
+    .default({ enabled: true, window_seconds: 120, stake: 10 }),
   /** Stream title by most active project. Needs `enabled` here as well (same credentials). */
   title: TitleConfig.default(TITLE_DEFAULT),
 });
@@ -124,6 +132,7 @@ export const StreamConfig = z.strictObject({
     events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],
     min_gap_seconds: 30,
     commands: { enabled: false, greet: true, greet_lurkers: true, allow: [...ALL_COMMANDS] },
+    coins: { enabled: true, window_seconds: 120, stake: 10 },
     title: TITLE_DEFAULT,
   }),
 });
