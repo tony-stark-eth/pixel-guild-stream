@@ -45,7 +45,9 @@ export const SAY = {
 
 export const strings = {
   counters: { deeds: "Deeds", agents: "Agents", commits: "Commits", prs: "PRs" },
-  /** Name tag of every lead (rule 25). */
+  /** HUD title of the shared hall (rule 26). */
+  title: "Adventurers' Guild",
+  /** Name tag of a lead without a project label (rule 25). */
   lead: "Guildmaster",
   joined: (name: string): string => `${name} joined the guild`,
   finishedOk: (name: string): string => `${name} finished the task`,

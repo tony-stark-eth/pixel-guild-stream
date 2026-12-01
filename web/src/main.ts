@@ -4,9 +4,10 @@
  * URL parameters:
  *   source=ws|demo   default ws
  *   ws=<url>         default ws://127.0.0.1:4780
- *   project=<id>     pin one project: one hall, no switching. Without it the
- *                    director follows the activity (rule 24) and draws a
- *                    curtain while halls change
+ *   project=<id>     pin one project: one hall, no switching. Without it all
+ *                    projects share one hall (rule 26)
+ *   mode=tour        one hall per project: the director follows the activity
+ *                    (rule 24) and draws a curtain while halls change
  *   pace=<n>         replays faster than life: divides the waiting times
  *   seed=<n>         demo and stage randomness
  *   scale=<n>        output scale; default: the largest that fits the window
@@ -88,7 +89,8 @@ async function main(): Promise<void> {
   // Screenshots and the demo start clean unless remember=1 says otherwise.
   const remember = params.get("remember") === "1" || (!params.has("at") && params.get("source") !== "demo");
   const memories = remember ? readMemories() : [];
-  const stage = createDirector({ seed, ...(memories.length > 0 ? { memories } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}) });
+  const tour = params.get("mode") === "tour";
+  const stage = createDirector({ seed, ...(tour ? { mode: "tour" as const } : {}), ...(memories.length > 0 ? { memories } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}) });
   const demo = params.get("source") === "demo";
   const source: EventSource = demo ? demoSource(seed) : wsSource(params.get("ws") ?? "ws://127.0.0.1:4780");
 

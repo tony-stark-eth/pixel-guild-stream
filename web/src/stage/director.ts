@@ -39,7 +39,30 @@ function memoryShape(m: unknown): m is StageMemory {
 
 type Phase = "open" | "closing" | "opening";
 
+/** Rule 26: one hall for every project, one stage, no curtain. */
+function createSharedDirector(options: DirectorOptions): Director {
+  const memory = (options.memories ?? []).find((m) => memoryShape(m) && m.project === "*");
+  const stage = createStage({
+    shared: true,
+    ...(options.seed !== undefined ? { seed: options.seed } : {}),
+    ...(options.pace !== undefined ? { pace: options.pace } : {}),
+    ...(memory ? { memory } : {}),
+  });
+  return {
+    apply: (e) => stage.apply(e),
+    setLink: (status) => stage.setLink(status),
+    step: (dt) => stage.step(dt),
+    view: () => stage.view(),
+    current: () => (stage.memory() ? "*" : null),
+    memories: () => {
+      const m = stage.memory();
+      return m ? [m] : [];
+    },
+  };
+}
+
 export const createDirector: CreateDirector = (options: DirectorOptions = {}): Director => {
+  if (options.project === undefined && (options.mode ?? "shared") === "shared") return createSharedDirector(options);
   const pace = options.pace !== undefined && options.pace > 0 ? options.pace : 1;
   const seed = options.seed ?? 1;
   const pinned = options.project ?? null;

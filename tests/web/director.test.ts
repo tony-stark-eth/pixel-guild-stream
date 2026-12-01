@@ -36,7 +36,7 @@ const curtain = (d: Director): number | undefined => d.view().curtain;
 
 describe("rule 24: first hall", () => {
   it("is the project of the first event with weight", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     expect(d.current()).toBeNull();
     d.apply(tool("b"));
     d.apply(tool("a"));
@@ -44,7 +44,7 @@ describe("rule 24: first hall", () => {
   });
 
   it("a first event without weight is only a guess", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     d.apply(started("a"));
     expect(d.current()).toBe("a");
     d.apply(tool("b"));
@@ -53,7 +53,7 @@ describe("rule 24: first hall", () => {
   });
 
   it("a snapshot picks its first project", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     d.apply(snapshot("c", "a"));
     expect(d.current()).toBe("c");
     d.apply(tool("a"));
@@ -74,7 +74,7 @@ describe("rule 24: first hall", () => {
 
 describe("rule 24: switching", () => {
   it("to a much busier project only after 60 s in the hall", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     feed(d, "a", 20);
     run(d, 55);
     feed(d, "b", 40);
@@ -88,7 +88,7 @@ describe("rule 24: switching", () => {
   });
 
   it("does not switch to a project that is not busy enough", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     feed(d, "a", 20);
     run(d, 55);
     feed(d, "b", 10);
@@ -97,7 +97,7 @@ describe("rule 24: switching", () => {
   });
 
   it("leaves an empty hall after 20 s", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     feed(d, "a", 1);
     feed(d, "b", 5);
     run(d, 18);
@@ -110,7 +110,7 @@ describe("rule 24: switching", () => {
   });
 
   it("tours to the most active other project after 300 s, or stays", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     d.apply(tool("a"));
     d.apply(started("b"));
     run(d, 5);
@@ -126,7 +126,7 @@ describe("rule 24: switching", () => {
     run(d, 8);
     expect(d.current()).toBe("b");
 
-    const lone = createDirector();
+    const lone = createDirector({ mode: "tour" });
     lone.apply(tool("a"));
     lone.apply(started("b"));
     run(lone, 20);
@@ -137,7 +137,7 @@ describe("rule 24: switching", () => {
   });
 
   it("does not switch while the hall shows a card", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     feed(d, "a", 20);
     run(d, 57);
     d.apply(merged("a", 1));
@@ -152,7 +152,7 @@ describe("rule 24: switching", () => {
   });
 
   it("does not switch while the link is not live", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     feed(d, "a", 20);
     run(d, 55);
     feed(d, "b", 40);
@@ -166,7 +166,7 @@ describe("rule 24: switching", () => {
   });
 
   it("closes the curtain 0 to 1, swaps at 1, and opens it again", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     feed(d, "a", 1);
     feed(d, "b", 5);
     const seen: number[] = [];
@@ -190,7 +190,7 @@ describe("rule 24: switching", () => {
   });
 
   it("pace divides all the times", () => {
-    const d = createDirector({ pace: 5 });
+    const d = createDirector({ mode: "tour", pace: 5 });
     feed(d, "a", 1);
     feed(d, "b", 5);
     run(d, 3.5);
@@ -207,7 +207,7 @@ describe("rule 24: switching", () => {
 
   it("a tie goes to the snapshot order, else to the first appearance", () => {
     const go = (snap: boolean): string | null => {
-      const d = createDirector();
+      const d = createDirector({ mode: "tour" });
       if (snap) d.apply(snapshot("a", "c", "b"));
       feed(d, "a", 20);
       run(d, 55);
@@ -224,7 +224,7 @@ describe("rule 24: switching", () => {
 
 describe("rule 24: memories", () => {
   it("gives one entry per hall and takes them back", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     for (const p of ["a", "b"]) {
       d.apply(started(p));
       const t = tool(p);
@@ -235,7 +235,7 @@ describe("rule 24: memories", () => {
     const m = d.memories();
     expect(m.map((x) => x.project)).toEqual(["a", "b"]);
     expect(m[1]?.trophies).toBe(1);
-    const again = createDirector({ memories: JSON.parse(JSON.stringify(m)) as StageMemory[] });
+    const again = createDirector({ mode: "tour", memories: JSON.parse(JSON.stringify(m)) as StageMemory[] });
     expect(again.memories().map((x) => x.project)).toEqual(["a", "b"]); // kept before any event
     again.apply(started("a"));
     again.apply(started("b"));
@@ -246,7 +246,7 @@ describe("rule 24: memories", () => {
   });
 
   it("a pause does not lose the memories", () => {
-    const d = createDirector();
+    const d = createDirector({ mode: "tour" });
     d.apply(tool("a"));
     d.apply(tool("b"));
     d.setLink("offline");
