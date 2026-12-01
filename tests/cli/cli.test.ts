@@ -51,6 +51,14 @@ describe("gate commands", () => {
     expect(typeof raw.since).toBe("number");
     expect(c.statusText(l.stateDir)).toMatch(/paused \(reason: panic/);
   });
+
+  it("reads the file the running gate writes when it opens itself (reason null)", () => {
+    const { l } = setup();
+    fs.mkdirSync(l.stateDir, { recursive: true });
+    fs.writeFileSync(path.join(l.stateDir, "gate.json"), JSON.stringify({ paused: false, reason: null, since: 1 }));
+    expect(c.readGate(l.stateDir)).toMatchObject({ paused: false, reason: "resumed" });
+    expect(c.statusText(l.stateDir)).toMatch(/^running/);
+  });
 });
 
 describe("compose", () => {
