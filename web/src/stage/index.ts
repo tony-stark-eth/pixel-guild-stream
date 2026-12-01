@@ -3,6 +3,7 @@
  * The rules are numbered like section 4 of docs/m2-renderer.md.
  */
 import type { AgentKind, ModelFamily, StreamEvent, ToolKind } from "../../../src/events.ts";
+import { CYCLE_SECONDS } from "../art/sprites.ts";
 import { FLOOR_BOTTOM, FLOOR_TOP, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type {
@@ -152,7 +153,7 @@ function capitalise(s: string): string {
 }
 
 function poseSeconds(pose: Pose): number {
-  return pose === "walk" || pose === "carry" ? 0.5 : pose === "work" ? 0.8 : 2;
+  return CYCLE_SECONDS[pose];
 }
 
 function makeLeg(p: Partial<Leg> & Pick<Leg, "kind" | "station" | "x" | "y">): Leg {

@@ -75,3 +75,63 @@ export const TUNIC: Record<ModelFamily, readonly [string, string]> = {
 /** Skin and hair per variant (index = variant % length). */
 export const SKIN = ["#f1c9a0", "#e0ac7e", "#c68a5c", "#8d5a3c"] as const;
 export const HAIR = ["#3f2715", "#6b4226", "#d9a53a", "#16121c", "#9a5430", "#77706a"] as const;
+
+// figures
+/** Colours only the figure kit uses. */
+export const FIG = {
+  white: "#fbf6ea",
+  whiteShade: "#cfc6b4",
+  eye: "#2a1c14",
+  blush: "#f09a8c",
+  mouth: "#8a2d2d",
+  pants: "#6b5140",
+  pantsDark: "#4f3a2d",
+  boot: "#7a4e2c",
+  bootDark: "#3f2715",
+  blade: "#eef3f8",
+  glass: "#cfe9ee",
+  potion: "#7be06a",
+  potionDark: "#3fae4c",
+  spark: "#fff3c2",
+  hood: "#6a7d3a",
+  hoodDark: "#46562a",
+  hoodLight: "#8a9d4e",
+  navy: "#34396b",
+  navyDark: "#22264a",
+  navyLight: "#4f5690",
+  straw: "#e6c860",
+  strawDark: "#b8963c",
+  strawLight: "#f6e08e",
+  bronze: "#d09a3c",
+  bronzeDark: "#9a6a26",
+  bronzeLight: "#f0c468",
+  leaf: "#4f9a4a",
+  leafDark: "#2f6a3a",
+  leafLight: "#74bc62",
+  tealDark: "#1f6a66",
+  orb: "#fff6cf",
+} as const;
+
+/** Light edge of the tunic per model family. */
+export const TUNIC_HI: Record<ModelFamily, string> = {
+  fable: "#7d60cc",
+  opus: "#c2574b",
+  sonnet: "#62a0e0",
+  haiku: "#58a67a",
+  other: "#ad8a58",
+};
+
+/** Shade per entry of SKIN. */
+export const SKIN_SHADE = ["#d9a57e", "#c48a5e", "#a66c44", "#6e4229"] as const;
+/** Cheeks per entry of SKIN. */
+export const BLUSH = ["#f09a8c", "#e2866f", "#c9684f", "#a85a44"] as const;
+/** Shade and light per entry of HAIR. */
+export const HAIR_SHADE = ["#2a1a0e", "#4a2d18", "#b07f24", "#0c0a10", "#73391d", "#55504c"] as const;
+export const HAIR_LIGHT = ["#5d3c22", "#8a5a36", "#f0c862", "#2c2636", "#bf7242", "#9a938c"] as const;
+/** Accent per variant (headbands, caps): [base, shade, light]. */
+export const ACCENT = [
+  ["#c23a34", "#8a2424", "#e2645a"],
+  ["#f0c040", "#b8892f", "#ffe08a"],
+  ["#2f9f96", "#1f6a66", "#5cc8be"],
+  ["#eee6d2", "#bdb39c", "#ffffff"],
+] as const;
