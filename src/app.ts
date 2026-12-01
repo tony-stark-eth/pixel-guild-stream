@@ -9,6 +9,7 @@
  *
  * Never log a RawFact or an error message built from one; log counts only.
  */
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { Herald } from "./chat/herald.ts";
 import { parseCommand } from "./chat/commands.ts";
@@ -16,6 +17,7 @@ import { FeedbackStore } from "./chat/feedback.ts";
 import { createChattersPoller } from "./chat/chatters.ts";
 import { createListener } from "./chat/listener.ts";
 import type { SocketLike } from "./chat/listener.ts";
+import { TitleUpdater } from "./chat/title.ts";
 import { Responder } from "./chat/responder.ts";
 import { createTwitchClient, loadCredentials, nodeChatFs } from "./chat/twitch.ts";
 import type { ChatFs } from "./chat/twitch.ts";
@@ -47,6 +49,8 @@ export interface AppOptions {
   pollMs?: number;
   /** Overrides `ended_seconds`. */
   endedSeconds?: number;
+  /** Keep the gate open across a clean restart within 120 s when the privacy policy is unchanged. Only `ccstream run` turns this on. */
+  warm?: boolean;
   /** Start the Twitch chat herald when `chat.enabled` is set. Only `ccstream run` turns this on. */
   chat?: boolean;
   /** Test hooks for the herald; the defaults are the real network and file system. */
@@ -74,6 +78,26 @@ export interface App {
 
 const GITHUB_TEXT_KEYS = ["title", "branch"] as const;
 
+/** Hash of everything that decides what may be shown, in a stable order. */
+export function policyHash(config: LoadedConfig["config"]): string {
+  const sorted = (a: readonly string[]): string[] => [...a].sort();
+  const policy = {
+    never: sorted(config.never),
+    never_exact: sorted(config.never_exact),
+    blocklist: sorted(config.blocklist),
+    projects: [...config.projects]
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .map((p) => ({
+        id: p.id,
+        path: p.path,
+        repo: p.repo ?? null,
+        detail: p.detail,
+        sessions: Array.isArray(p.sessions) ? sorted(p.sessions) : p.sessions,
+      })),
+  };
+  return createHash("sha256").update(JSON.stringify(policy)).digest("hex");
+}
+
 export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
   const { config, projects } = loaded;
   const now = options.now ?? Date.now;
@@ -84,6 +108,9 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     stateDir: options.stateDir ?? loaded.stateDir,
     delaySeconds: options.delaySeconds ?? config.delay_seconds,
     now,
+    ...(options.warm
+      ? { warm: { policy: policyHash(config), log: options.chatDeps?.warn ?? ((l: string) => console.log(l)) } }
+      : {}),
   });
   // Pausing twice only overwrites the first reason; keep the first.
   const raise = (reason: PauseReason): void => {
@@ -100,6 +127,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
           ...(options.fetch ? { fetch: options.fetch } : {}),
           now,
           raise,
+          warn: options.chatDeps?.warn ?? ((line: string) => console.warn(line)),
         });
   const tracked: TrackedFiles = poller ?? { get: () => null };
 
@@ -142,8 +170,10 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
   const chatParts = options.chat ? createChat() : null;
   const herald = chatParts?.herald ?? null;
   if (herald) sinks.push(herald.handle);
+  const title = chatParts?.title ?? null;
+  if (title) sinks.push(title.handle);
 
-  function createChat(): { herald: Herald; listener: { start(): void; stop(): void } | null } | null {
+  function createChat(): { herald: Herald; title: TitleUpdater | null; listener: { start(): void; stop(): void } | null } | null {
     const chat = config.chat;
     if (!chat.enabled) return null;
     const deps = options.chatDeps ?? {};
@@ -173,6 +203,20 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}),
       warn,
     });
+    const title = chat.title.enabled
+      ? new TitleUpdater({
+          api: client.api,
+          projects: projects.map((p) => ({ id: p.id, label: p.label })),
+          template: chat.title.template,
+          minMinutes: chat.title.min_minutes,
+          blocklist: config.blocklist,
+          isPaused: () => gate.paused,
+          now,
+          ...(deps.setTimer ? { setTimer: deps.setTimer } : {}),
+          ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}),
+          warn,
+        })
+      : null;
     let listener: { start(): void; stop(): void } | null = null;
     if (chat.commands.enabled) {
       const responder = new Responder({
@@ -189,6 +233,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       const runners: { start(): void; stop(): void }[] = [];
       const listenerOnly = createListener({
         api: client.api,
+        now,
         onMessage: (m) => {
           const user = { id: m.userId, login: m.login };
           responder.onMessage(user, parseCommand(m.text, user));
@@ -204,6 +249,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
           createChattersPoller({
             api: client.api,
             onPresent: (ids, first) => responder.onPresent(ids, first),
+            now,
             ...(deps.setTimer ? { setTimer: deps.setTimer } : {}),
             ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}),
             warn,
@@ -215,7 +261,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         stop: () => runners.forEach((r) => r.stop()),
       };
     }
-    return { herald, listener };
+    return { herald, title, listener };
   }
 
   const pushAll = (events: StreamEvent[]): void => {
@@ -251,6 +297,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       if (poller) await poller.start(fromPoller);
       await tailer.start((fact) => pushAll(redactor.push(fact)));
       chatParts?.listener?.start();
+      title?.start();
       ticker = setInterval(tick, 1000);
       ticker.unref();
     },
@@ -259,6 +306,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       ticker = null;
       chatParts?.listener?.stop();
       herald?.stop();
+      title?.stop();
       await tailer.stop();
       poller?.stop();
       await gate.stop();

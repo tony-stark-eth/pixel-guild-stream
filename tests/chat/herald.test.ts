@@ -170,18 +170,67 @@ describe("Herald", () => {
     expect(s.sent).toHaveLength(0);
     expect(s.herald.blocked).toBe(2);
   });
-  it("drops a failed send with one status-only warning and does not retry", async () => {
-    const s = setup({}, false);
+  it("drops a failed send (client error) with one status-only warning and does not retry", async () => {
+    const s = setup({ send: async (m) => { s2.push(m); return { ok: false, status: 400 }; } });
+    const s2: string[] = [];
     s.herald.handle(opened(1, "a"));
     await flush();
     await s.advance(600_000);
-    expect(s.sent).toHaveLength(1);
-    expect(s.warns).toEqual(["chat: message dropped (status 500)"]);
+    expect(s2).toHaveLength(1);
+    expect(s.warns).toEqual(["chat: message dropped (status 400)"]);
+  });
+  it("on 5xx backs off 30 s, keeps the line and the queue (max 5), then sends and recovers", async () => {
+    let status = 500;
+    const s = setup({ send: async (m) => { got.push(m); return status === 200 ? { ok: true, status } : { ok: false, status }; } });
+    const got: string[] = [];
+    s.herald.handle(opened(1, "a"));
+    await flush();
+    expect(got).toHaveLength(1);
+    expect(s.warns).toEqual(["chat: herald backing off for 30 s (status 500)"]);
+    for (let n = 2; n <= 9; n++) s.herald.handle(opened(n, "a"));
+    expect(s.herald.queued).toBe(5);
+    status = 200;
+    await s.advance(29_000);
+    expect(got).toHaveLength(1);
+    await s.advance(2_000);
+    expect(got).toHaveLength(2);
+    expect(got[1]).toContain("PR #5"); // the retried line was the oldest and fell out of the full queue
+    expect(s.warns).toEqual(["chat: herald backing off for 30 s (status 500)", "chat: herald recovered"]);
+    expect(s.herald.sent).toBe(1);
+  });
+  it("a 429 waits for Ratelimit-Reset", async () => {
+    let first = true;
+    const got: string[] = [];
+    const s = setup({
+      send: async (m) => {
+        got.push(m);
+        if (first) { first = false; return { ok: false, status: 429, resetAt: 1_000_000 + 200_000 }; }
+        return { ok: true, status: 200 };
+      },
+    });
+    s.herald.handle(opened(1, "a"));
+    await flush();
+    await s.advance(190_000);
+    expect(got).toHaveLength(1);
+    await s.advance(15_000);
+    expect(got).toHaveLength(2);
+  });
+  it("does not put a failed line back after a pause", async () => {
+    let release: (r: { ok: boolean; status: number }) => void = () => {};
+    const got: string[] = [];
+    const s = setup({ send: (m) => { got.push(m); return new Promise((r) => { release = r; }); } });
+    s.herald.handle(opened(1, "a"));
+    s.herald.handle({ type: "gate.paused", ts: 1, reason: "manual" } as unknown as StreamEvent);
+    release({ ok: false, status: 500 });
+    await flush();
+    await s.advance(60_000);
+    expect(got).toHaveLength(1);
+    expect(s.herald.queued).toBe(0);
   });
   it("survives a rejecting send", async () => {
     const s = setup({ send: async () => { throw new Error("tok_SECRET"); } });
     s.herald.handle(opened(1, "a"));
     await flush();
-    expect(s.warns).toEqual(["chat: message dropped (status 0)"]);
+    expect(s.warns).toEqual(["chat: herald backing off for 30 s (status 0)"]);
   });
 });

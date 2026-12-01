@@ -8,6 +8,7 @@
 import { scan } from "../redact/scanner.ts";
 import type { ChatEventName } from "../config/schema.ts";
 import type { StreamEvent } from "../events.ts";
+import { Backoff, isTransient } from "./backoff.ts";
 import type { SendResult } from "./twitch.ts";
 
 export const MAX_MESSAGE = 300;
@@ -89,6 +90,9 @@ export class Herald {
   #lastSend: number | null = null;
   #timer: unknown = null;
   #inflight = false;
+  #backoff: Backoff;
+  /** Bumps on every drop, so a send in flight during a pause is not put back. */
+  #dropped = 0;
   #stopped = false;
   #current: HeraldProject | null = null;
   #lastPr: string | null = null;
@@ -113,6 +117,7 @@ export class Herald {
       });
     this.#clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h as NodeJS.Timeout));
     this.#warn = opts.warn ?? (() => {});
+    this.#backoff = new Backoff("herald", this.#now, this.#warn);
   }
 
   get queued(): number {
@@ -178,6 +183,7 @@ export class Herald {
   }
 
   #drop(): void {
+    this.#dropped++;
     this.#queue = [];
     if (this.#timer !== null) this.#clearTimer(this.#timer);
     this.#timer = null;
@@ -185,7 +191,8 @@ export class Herald {
 
   #pump(): void {
     if (this.#inflight || this.#timer !== null || this.#queue.length === 0) return;
-    const wait = this.#lastSend === null ? 0 : this.#lastSend + this.#gapMs - this.#now();
+    const gapWait = this.#lastSend === null ? 0 : this.#lastSend + this.#gapMs - this.#now();
+    const wait = Math.max(gapWait, this.#backoff.until - this.#now());
     if (wait > 0) {
       this.#timer = this.#setTimer(() => {
         this.#timer = null;
@@ -198,20 +205,25 @@ export class Herald {
     this.#lastSend = this.#now();
     this.#sent.set(message, this.#lastSend);
     for (const [k, t] of this.#sent) if (this.#lastSend - t >= DEDUPE_MS) this.#sent.delete(k);
+    const epoch = this.#dropped;
+    const settle = (r: SendResult): void => {
+      if (r.ok) {
+        this.sent++;
+        this.#backoff.success();
+      } else if (isTransient(r.status)) {
+        // Keep the line: it goes first once the wait is over.
+        this.#backoff.failure(r.status, r.resetAt);
+        this.#sent.delete(message);
+        if (epoch !== this.#dropped || this.#stopped) return;
+        this.#queue.unshift(message);
+        while (this.#queue.length > MAX_QUEUE) this.#queue.pop();
+      } else {
+        this.failed++;
+        this.#warn(`chat: message dropped (status ${r.status})`);
+      }
+    };
     void this.#sendFn(message)
-      .then(
-        (r) => {
-          if (r.ok) this.sent++;
-          else {
-            this.failed++;
-            this.#warn(`chat: message dropped (status ${r.status})`);
-          }
-        },
-        () => {
-          this.failed++;
-          this.#warn("chat: message dropped (status 0)");
-        },
-      )
+      .then(settle, () => settle({ ok: false, status: 0 }))
       .finally(() => {
         this.#inflight = false;
         if (!this.#stopped) this.#pump();

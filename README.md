@@ -100,3 +100,44 @@ alle 60 Sekunden die Liste der Anwesenden ab (`Get Chatters`, Scope
 Zuschauer, mit derselben Merkliste und Drossel. Die erste Liste nach dem Start
 wird nur gemerkt, damit ein Neustart nicht alle begrüßt. Bei 403 wird einmal
 gewarnt und die Abfrage abgeschaltet.
+
+### Stream-Titel
+
+Mit `chat.title.enabled: true` (und `chat.enabled: true`) setzt `ccstream run`
+den Titel des Kanals auf das aktivste Projekt (`PATCH /helix/channels`, Token-Scope
+`channel:manage:broadcast`). `template` enthält `{project}`, das durch das Label
+aus der Konfiguration ersetzt wird, sonst kommt nie Text ins Spiel; mehr als 140
+Zeichen werden am Label mit "…" gekürzt. Aktivität wie bei der Hallenregie
+(Gewichte und Halbwert 45 s aus `docs/m2-renderer.md`, Regel 24), gezählt nur aus
+freigegebenen Ereignissen. Gesetzt wird erst, wenn ein Projekt Aktivität ab 3 hat;
+danach wechselt der Titel frühestens nach `min_minutes` (5..240, Standard 15) und
+nur, wenn ein anderes Projekt führt. Bei pausiertem Gate bleibt der Titel
+unverändert. Beim Beenden und Neustart bleibt der Titel unverändert. Ein Fehler 4xx (z. B.
+fehlender Scope) schaltet die Funktion mit einer Warnzeile ab.
+
+### Wartezeit bei Twitch-Fehlern
+
+Bei Netzwerkfehler, 5xx oder 429 warten Herold, Listener (Abonnement),
+Chatter-Abfrage und Titel 30 s, 60 s, 120 s ... höchstens 15 min (bei 429
+mindestens bis `Ratelimit-Reset`). Der Herold behält in der Zeit seine Schlange
+(höchstens 5 Zeilen, die älteste fällt zuerst heraus). Je eine Warnzeile beim
+Eintritt und beim Ende; ein Erfolg setzt zurück.
+
+### GitHub-Limit
+
+Ist das Limit der GitHub-API erschöpft (403/429 oder weniger als 10 übrig),
+pausieren die PR-Zeilen bis zum Reset, mit genau einer Warnzeile
+(`github: rate limit reached, PR lines pause until HH:MM ...`); nach einer
+erfolgreichen Antwort wird wieder gemeldet. Ohne `GITHUB_TOKEN` warnt der Start
+einmal, dass 60 Anfragen pro Stunde nicht reichen.
+
+### Warmer Neustart
+
+Ein sauberes Beenden von `ccstream run` (SIGINT, SIGTERM, SIGHUP) bei offenem Gate
+schreibt `state/warm.json` (`stoppedAt`, `policy`, Rechte 0600). Beim Start bleibt das
+Gate offen (`gate: warm restart, stays open`), wenn die Datei höchstens 120 s alt
+ist und `policy` übereinstimmt, sonst beginnt es pausiert
+(`gate: starts paused (no warm file|too old|policy changed)`). `policy` ist ein
+SHA-256 über `never`, `never_exact`, `blocklist` und je Projekt Pfad, `repo`,
+`detail` und `sessions`. Die Datei wird beim Start immer gelöscht. Bei pausiertem
+Gate, Absturz oder ungültiger Datei bleibt es pausiert.

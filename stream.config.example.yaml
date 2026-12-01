@@ -65,3 +65,9 @@ chat:
     greet: true              # greet each new chatter once per run
     greet_lurkers: true      # also silent viewers (scope moderator:read:chatters); needs greet
     allow: [help, about, project, pr, commit, cheer, feedback]
+  # Stream title that follows the most active project (PATCH Helix channels; the
+  # token needs the scope channel:manage:broadcast). Needs chat.enabled as well.
+  title:
+    enabled: false
+    template: "AI agents build software, live as a pixel guild | Now: {project} | Claude Code"  # {project} = label
+    min_minutes: 15          # 5..240 between two changes

@@ -45,6 +45,8 @@ function waitForSignal(): Promise<void> {
     };
     process.once("SIGINT", done);
     process.once("SIGTERM", done);
+    // tmux kill-session sends SIGHUP; without a handler node dies without a clean stop.
+    process.once("SIGHUP", done);
   });
 }
 
@@ -57,6 +59,7 @@ export async function runRun(loaded: LoadedConfig, opts: LiveOptions): Promise<n
   const app = createApp(loaded, {
     fromStart: opts.fromStart,
     chat: true,
+    warm: true,
     ...(opts.delay !== undefined ? { delaySeconds: opts.delay } : {}),
   });
   const server = new StreamServer({ host: loaded.config.listen.host, port: loaded.config.listen.port, snapshot: () => app.snapshot() });

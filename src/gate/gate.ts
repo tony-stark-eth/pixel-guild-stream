@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { PauseReason } from "../events.ts";
@@ -38,18 +38,56 @@ export function writeGateState(stateDir: string, state: GateState): void {
   renameSync(tmp, join(stateDir, FILE));
 }
 
+const WARM_FILE = "warm.json";
+export const WARM_MAX_MS = 120_000;
+
+const WarmState = z.strictObject({ stoppedAt: z.number().int().nonnegative(), policy: z.string().min(1) });
+
+/** Why a start is not warm, or null when it is. Consumes (deletes) `warm.json` either way. */
+export function consumeWarm(stateDir: string, policy: string, now: number): "no warm file" | "too old" | "policy changed" | null {
+  const file = join(stateDir, WARM_FILE);
+  let parsed: z.infer<typeof WarmState> | null = null;
+  try {
+    const r = WarmState.safeParse(JSON.parse(readFileSync(file, "utf8")));
+    if (r.success) parsed = r.data;
+  } catch {
+  }
+  try {
+    rmSync(file, { force: true });
+  } catch {
+  }
+  if (!parsed) return "no warm file";
+  const age = now - parsed.stoppedAt;
+  if (age < 0 || age > WARM_MAX_MS) return "too old";
+  if (parsed.policy !== policy) return "policy changed";
+  return null;
+}
+
+function writeWarm(stateDir: string, stoppedAt: number, policy: string): void {
+  mkdirSync(stateDir, { recursive: true });
+  const tmp = join(stateDir, `${WARM_FILE}.${process.pid}.tmp`);
+  writeFileSync(tmp, JSON.stringify({ stoppedAt, policy }) + "\n", { mode: 0o600 });
+  renameSync(tmp, join(stateDir, WARM_FILE));
+}
+
 const key = (s: GateState) => `${s.paused}|${s.reason}|${s.since}`;
 
 export interface GateOptions {
   stateDir: string;
   delaySeconds: number;
   now?: () => number;
+  /**
+   * Warm restart: a clean `stop()` with the gate open leaves `warm.json`; a start within
+   * 120 s with the same policy hash stays open. Omit for the old behaviour (always paused).
+   */
+  warm?: { policy: string; log?: (line: string) => void };
 }
 
 export class Gate implements EventGate {
   readonly #stateDir: string;
   readonly #delayMs: number;
   readonly #now: () => number;
+  readonly #warm: GateOptions["warm"];
   readonly #listeners: ((event: StreamEvent) => void)[] = [];
   #queue: { at: number; event: StreamEvent }[] = [];
   #state: GateState;
@@ -62,6 +100,7 @@ export class Gate implements EventGate {
     this.#stateDir = opts.stateDir;
     this.#delayMs = opts.delaySeconds * 1000;
     this.#now = opts.now ?? Date.now;
+    this.#warm = opts.warm;
     this.#state = { paused: true, reason: "startup", since: this.#now() };
   }
 
@@ -95,10 +134,16 @@ export class Gate implements EventGate {
 
   async start(): Promise<void> {
     const now = this.#now();
-    // A resume never survives a restart: always begin paused.
-    this.#state = { paused: true, reason: "startup", since: now };
-    this.#known = key(this.#state);
-    this.#persist();
+    // A resume survives only a clean, recent restart with an unchanged policy (warm.json); else begin paused.
+    const why = this.#warm ? consumeWarm(this.#stateDir, this.#warm.policy, now) : "no warm file";
+    if (this.#warm) this.#warm.log?.(why === null ? "gate: warm restart, stays open" : `gate: starts paused (${why})`);
+    if (why === null) {
+      this.resume();
+    } else {
+      this.#state = { paused: true, reason: "startup", since: now };
+      this.#known = key(this.#state);
+      this.#persist();
+    }
     this.#lastFileCheck = now;
     this.#timer = setInterval(() => this.#tick(), 100);
     this.#timer.unref();
@@ -106,7 +151,19 @@ export class Gate implements EventGate {
 
   async stop(): Promise<void> {
     if (this.#timer) clearInterval(this.#timer);
+    const wasRunning = this.#timer !== null;
     this.#timer = null;
+    if (this.#warm && wasRunning) {
+      const now = this.#now();
+      // Another process may have paused through the file; pausing wins.
+      this.#syncFromFile(now);
+      if (!this.#state.paused) {
+        try {
+          writeWarm(this.#stateDir, now, this.#warm.policy);
+        } catch {
+        }
+      }
+    }
   }
 
   #persist(): void {

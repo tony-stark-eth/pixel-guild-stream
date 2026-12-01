@@ -11,6 +11,7 @@ import { C } from "../art/palette.ts";
 import { TOP_BAND, W } from "../layout.ts";
 import type { CardView, Ctx, DrawCard } from "../view.ts";
 import { X } from "../hall/colors.ts";
+import { teamHex, teamHexDark } from "../team.ts";
 import { FONT_PIXEL, FONT_SERIF } from "./fonts.ts";
 import { box, dot, fitText } from "./hud.ts";
 
@@ -336,7 +337,16 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
   ctx.fillStyle = "rgba(10,6,14,0.45)";
   ctx.fillText(fitText(ctx, card.heading, (rw - 8) * s), (ox + w / 2) * s, (ry + 12.5) * s + 1);
   ctx.fillStyle = tone.ribbonText;
-  ctx.fillText(fitText(ctx, card.heading, (rw - 8) * s), (ox + w / 2) * s, (ry + 12.5) * s);
+  const heading = fitText(ctx, card.heading, (rw - 8) * s);
+  ctx.fillText(heading, (ox + w / 2) * s, (ry + 12.5) * s);
+
+  // shared hall (rule 26): the project's colour as a stripe and an underline
+  if (card.team !== undefined) {
+    box(ctx, s, ox - 1, y, 5, h, teamHexDark(card.team));
+    box(ctx, s, ox, y + 1, 3, h - 2, teamHex(card.team));
+    const uw = Math.ceil(ctx.measureText(heading).width / s);
+    box(ctx, s, ox + w / 2 - uw / 2, ry + 14, uw, 1, teamHex(card.team));
+  }
 
   // title: the pull request, in the serif face, up to two lines
   const hasStats = card.stats.length > 0;
