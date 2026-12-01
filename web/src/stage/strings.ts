@@ -74,7 +74,12 @@ export const DREAMS: readonly string[] = [
   "a friendly linter",
 ];
 
+/** Rule 28: what the exhausted lead mumbles. At most 22 characters each. */
+export const MANA_SAYS: readonly string[] = ["Out of mana...", "Need a potion", "Five more minutes", "Zzz... recharging", "The flask is dry"];
+
 export const strings = {
+  exhausted: (label: string): string => `${label} ran out of mana`,
+  recharged: (label: string): string => `${label} is back with full mana`,
   counters: { deeds: "Deeds", agents: "Agents", commits: "Commits", prs: "PRs" },
   /** HUD title of the shared hall (rule 26). */
   title: "Adventurers' Guild",

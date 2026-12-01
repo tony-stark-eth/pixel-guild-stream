@@ -87,6 +87,30 @@ describe("Herald", () => {
     await flush();
     expect(s.sent).toHaveLength(1);
   });
+  it("announces an exhausted project once per 10 minutes, with or without repo", async () => {
+    const s = setup({ events: ["session.exhausted"] });
+    const ex = (project: string, session: string): StreamEvent => ({ type: "session.exhausted", ts: 1, project, session });
+    s.herald.handle(ex("demo", "s1"));
+    s.herald.handle(ex("demo", "s2"));
+    s.herald.handle(ex("norepo", "s3"));
+    await flush();
+    expect(s.sent).toEqual(["🔮 Demo Quest ran out of mana. The guild rests until it recharges."]);
+    await s.advance(30_000);
+    expect(s.sent).toEqual([
+      "🔮 Demo Quest ran out of mana. The guild rests until it recharges.",
+      "🔮 No ran out of mana. The guild rests until it recharges.",
+    ]);
+    await s.advance(600_000);
+    s.herald.handle(ex("demo", "s1"));
+    await flush();
+    expect(s.sent).toHaveLength(3);
+  });
+  it("says nothing about exhaustion unless it is in the event list", async () => {
+    const s = setup();
+    s.herald.handle({ type: "session.exhausted", ts: 1, project: "demo", session: "s1" });
+    await flush();
+    expect(s.sent).toHaveLength(0);
+  });
   it("respects the configured event subset", async () => {
     const s = setup({ events: ["pr.merged"] });
     s.herald.handle(opened(1, "x"));

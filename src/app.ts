@@ -118,6 +118,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     projects,
     sessions,
     knownVersions: config.known_versions,
+    presence: { idleSeconds: config.idle_seconds, endedSeconds: config.ended_seconds, now },
     ...(options.fromStart ? { fromStart: true } : {}),
     ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
   });

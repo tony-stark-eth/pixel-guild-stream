@@ -354,3 +354,28 @@ träume? Bzw wenn ich sessions pausiere schlafen lassen?"
 - **Gate pausiert oder offline:** unverändert Regel 16 (Halle leer).
 - **Ton:** leises Schnarchen ist erlaubt, höchstens eine Quelle zugleich,
   sehr leise; nur wenn es sich gut einfügt.
+
+## Regel 28: Mana erschöpft (Nutzungslimit)
+
+Kevin am 2026-12-01: "Was passiert wenn Claude Code ins usage limit läuft und
+wie können wir das humorvoll bzw unterhaltsam kompensieren?"
+
+- **Erkennung:** Der Adapter meldet `exhausted`, wenn ein Assistant-Eintrag
+  `error: "rate_limit"` trägt (`isApiErrorMessage`). Der Redactor macht daraus
+  einmal je Zustand `session.exhausted`. Kein Text und keine Uhrzeit aus dem
+  Eintrag. Das nächste normale Ereignis der Session beendet den Zustand.
+- **Lead:** sackt erschöpft zusammen (Pose `sleep`), über ihm eine leere
+  Mana-Flasche statt Traumwolke; ab und zu eine `say`-Blase aus fester Liste
+  ("Out of mana...", "Need a potion", "Five more minutes").
+- **Agents der Session:** gehen nacheinander in die Taverne, also zur Tür
+  hinaus (Regel 10, still), höchstens einer je 2 s.
+- **Halle:** Ticker "<Projekt> ran out of mana" (Label aus der Konfiguration).
+  Sind alle sichtbaren Sessions erschöpft, übernehmen die Hausbewohner: Die
+  Katze schläft auf dem Schreibtisch, der Besen-Geist fegt öfter, die Eule
+  kommt früher. Alle 90 s eine Rückblick-Karte (Regel 21) mit den Zahlen des
+  Tages.
+- **Rückkehr:** Beim ersten normalen Ereignis trinkt der Lead einen Trank
+  (kurzes Leuchten, `cheer` 1 s), Ticker "<Projekt> is back with full mana".
+- **Chat:** einmal je Zustand und Projekt (öffentliche wie private Labels):
+  "🔮 <Projekt> ran out of mana. The guild rests until it recharges."
+  Höchstens eine solche Zeile je 10 Minuten.

@@ -44,6 +44,10 @@ function fit(prefix: string, title: string | undefined, suffix: string): string 
 
 /** The chat line for an event, or null when this event type or project gets none. */
 export function buildMessage(event: StreamEvent, project: HeraldProject): string | null {
+  // Rule 28 needs no repository: it only names the project label.
+  if (event.type === "session.exhausted") {
+    return `🔮 ${project.label} ran out of mana. The guild rests until it recharges.`;
+  }
   if (project.repo === null) return null;
   const base = `https://github.com/${project.repo}`;
   switch (event.type) {

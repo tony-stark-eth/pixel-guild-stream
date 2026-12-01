@@ -75,7 +75,7 @@ describe("chat config", () => {
     const base = { projects: [{ id: "a", path: "/x", label: "A", theme: "forge" }] };
     expect(StreamConfig.parse(base).chat).toEqual({
       enabled: false,
-      events: ["pr.opened", "pr.merged", "ci.finished"],
+      events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],
       min_gap_seconds: 30,
       commands: { enabled: false, greet: true, greet_lurkers: true, allow: ["help", "about", "project", "pr", "commit", "cheer", "feedback"] },
     });

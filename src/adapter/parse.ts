@@ -3,7 +3,8 @@
  *
  * Allowlist only. Fields read per entry type:
  *   all       type, timestamp, cwd, version
- *   assistant message.model, message.content[].type, thinkingDurationMs,
+ *   assistant error (only the value "rate_limit"), isApiErrorMessage,
+ *             message.model, message.content[].type, thinkingDurationMs,
  *             tool_use: id, name, input.{file_path|notebook_path|command|
  *             subagent_type|model|to} (per tool name, see below)
  *   user      origin.kind, turnOrigin, isMeta, message.content[].type,
@@ -175,6 +176,11 @@ type Base = {
 };
 
 function parseAssistant(entry: Rec, base: Base, out: RawFact[]): void {
+  // Rule 28: usage limit. Only the fixed marker is read, nothing of the error text.
+  if (entry["isApiErrorMessage"] === true && entry["error"] === "rate_limit") {
+    out.push({ ...base, kind: "exhausted" });
+    return;
+  }
   const message = isRec(entry["message"]) ? entry["message"] : {};
   const thinkingMs = entry["thinkingDurationMs"];
   out.push({

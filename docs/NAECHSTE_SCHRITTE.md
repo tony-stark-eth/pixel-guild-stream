@@ -217,6 +217,18 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   `GET /helix/chat/chatters` (`total`). Am 2026-12-01 22:35: 1 Zuschauer,
   2 im Chat. Nicht im Bild gezeigt (kleine Zahlen wirken abschreckend).
 
+## Speichermangel 2026-12-01, 22:49
+
+- Der Kernel hat wegen Speichermangel Prozesse beendet: die tmux-Sessions
+  `news-aggregator` und `poe2-ai-build-planner`, diese Lead-Session samt
+  Teammates, und die Stream-Box (ein Neustart, kurze Unterbrechung).
+- Ursache: Last bis 84; viele parallele Agents mit vitest, Dev-Servern und
+  Playwright, dazu die Box (ffmpeg plus Xvfb etwa 2,4 GB, bei CPU-Mangel
+  wachsende Puffer).
+- Gegenmaßnahmen: Box auf 3,5 GB begrenzt (`docker update`, dauerhaft in
+  `stream/run.sh`). Agents nur noch mit `--pool=forks --poolOptions.forks.maxForks=2`,
+  höchstens ein Browser zugleich, höchstens zwei Agents parallel.
+
 ## GitHub-Limit (2026-12-01, 22:20)
 
 - Ohne Token erlaubt GitHub 60 Anfragen je Stunde; der Poller braucht bei drei

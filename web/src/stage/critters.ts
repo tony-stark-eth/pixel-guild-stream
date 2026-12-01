@@ -10,6 +10,11 @@ import type { Rng } from "./rng.ts";
 const FADE_SECONDS = 0.4;
 const CAT_WAKE = 20;
 const WISP_AFTER = 30;
+/** Rule 28: while every session is out of mana the spirit comes sooner and sweeps faster. */
+const WISP_AFTER_EXHAUSTED = 8;
+const WISP_FASTER = 1.5;
+/** The cat sleeps on the desk while the guild rests without mana. */
+const DESK_NAP: Point = { x: 214, y: 232 };
 const CAT_SPEED = WALK_SPEED * 0.4;
 const WISP_SPEED = WALK_SPEED * 0.3;
 const REST_MIN = 4;
@@ -18,7 +23,7 @@ const CYCLE: Record<CritterPose, number> = { walk: 0.6, sweep: 0.8, sleep: 3, si
 const OWL_FROM = 0.5;
 const OWL_FULL = 0.7;
 
-type CatState = "nap" | "walk" | "rest" | "home";
+type CatState = "nap" | "walk" | "rest" | "home" | "desk";
 
 interface Mover {
   x: number;
@@ -42,7 +47,7 @@ interface Wisp extends Mover {
 }
 
 export interface Critters {
-  step(dt: number, idle: boolean, idleSecs: number): void;
+  step(dt: number, idle: boolean, idleSecs: number, exhausted?: boolean): void;
   /** A tool started somewhere: the broom spirit leaves. */
   toolStarted(): void;
   clear(): void;
@@ -97,7 +102,21 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
     c.state = "walk";
   }
 
-  function stepCat(c: Cat, dt: number, idle: boolean, idleSecs: number): void {
+  function stepCat(c: Cat, dt: number, idle: boolean, idleSecs: number, exhausted: boolean): void {
+    if (exhausted) {
+      if (c.state !== "desk") {
+        c.state = "desk";
+        c.target = DESK_NAP;
+        c.spot = -1;
+      }
+      if (walkTo(c, c.target, CAT_SPEED, dt)) setPose(c, "sleep");
+      else setPose(c, "walk");
+      return;
+    }
+    if (c.state === "desk") {
+      c.state = "home";
+      c.target = CRITTERS.catNap;
+    }
     if (!idle && (c.state === "walk" || c.state === "rest")) {
       c.state = "home";
       c.target = CRITTERS.catNap;
@@ -130,9 +149,9 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
     }
   }
 
-  function stepWisp(w: Wisp, dt: number): void {
+  function stepWisp(w: Wisp, dt: number, exhausted: boolean): void {
     const target = w.route[w.next] as Point;
-    if (walkTo(w, target, WISP_SPEED, dt)) w.next = (w.next + 1) % w.route.length;
+    if (walkTo(w, target, exhausted ? WISP_SPEED * WISP_FASTER : WISP_SPEED, dt)) w.next = (w.next + 1) % w.route.length;
   }
 
   function spawnWisp(): void {
@@ -146,7 +165,7 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
   }
 
   return {
-    step(dt, idle, idleSecs) {
+    step(dt, idle, idleSecs, exhausted = false) {
       if (!cat) spawnCat();
       owlT += dt;
       if (!idle) wispSuppressed = false;
@@ -155,13 +174,13 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
         m.poseT += dt;
         if (m.alpha < 1) m.alpha = Math.min(1, m.alpha + dt / FADE_SECONDS);
       }
-      if (cat) stepCat(cat, dt, idle, idleSecs);
+      if (cat) stepCat(cat, dt, idle, idleSecs, exhausted);
       if (wisp && !idle) {
         poof(wisp.x, wisp.y);
         wisp = null;
       }
-      if (!wisp && idle && !wispSuppressed && idleSecs >= WISP_AFTER / pace) spawnWisp();
-      if (wisp) stepWisp(wisp, dt);
+      if (!wisp && idle && !wispSuppressed && idleSecs >= (exhausted ? WISP_AFTER_EXHAUSTED : WISP_AFTER) / pace) spawnWisp();
+      if (wisp) stepWisp(wisp, dt, exhausted);
     },
     toolStarted() {
       wispSuppressed = true;

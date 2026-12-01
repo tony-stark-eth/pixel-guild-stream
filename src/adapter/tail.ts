@@ -24,6 +24,12 @@ export interface TranscriptTailerOptions {
   knownVersions: string[];
   fromStart?: boolean;
   pollMs?: number;
+  /**
+   * When set, a shown session whose lead transcript changed within
+   * `endedSeconds` is announced with a `present` fact (once per showing), so
+   * quiet sessions appear after a restart or a `show`. No content is read.
+   */
+  presence?: { idleSeconds: number; endedSeconds: number; now?: () => number };
 }
 
 const CHUNK_BYTES = 1024 * 1024;
@@ -44,6 +50,8 @@ interface FileState {
   done: boolean;
   failures: number;
   warnedVersions: Set<string>;
+  /** Lead files: true once a `present` check ran for this showing. */
+  presented: boolean;
 }
 
 export class TranscriptTailer implements FactSource {
@@ -171,9 +179,9 @@ export class TranscriptTailer implements FactSource {
         done: liveOnly,
         failures: 0,
         warnedVersions: new Set(),
+        presented: !liveOnly,
       };
       this.files.set(key, state);
-      if (liveOnly) return;
     }
 
     const allowed = this.opts.sessions.isAllowed(project, ref.sessionId);
@@ -184,7 +192,13 @@ export class TranscriptTailer implements FactSource {
       state.partLen = 0;
       state.overflow = false;
       state.ctx.lastCwd = null;
+      state.presented = false;
       return;
+    }
+
+    if (!state.presented && ref.kind === "main") {
+      state.presented = true;
+      this.announce(project, ref, st.mtimeMs);
     }
 
     if (ref.kind === "subagent-meta") {
@@ -192,6 +206,22 @@ export class TranscriptTailer implements FactSource {
       return;
     }
     await this.readGrowth(dir, state, st.size);
+  }
+
+  private announce(project: ResolvedProject, ref: TranscriptRef, mtimeMs: number): void {
+    const cfg = this.opts.presence;
+    if (!cfg || this.opts.fromStart) return;
+    const now = (cfg.now ?? Date.now)();
+    const age = now - mtimeMs;
+    if (age >= cfg.endedSeconds * 1000) return;
+    this.emit({
+      kind: "present",
+      sessionId: ref.sessionId,
+      agentId: null,
+      projectPath: project.path,
+      ts: Math.floor(mtimeMs),
+      idle: age >= cfg.idleSeconds * 1000,
+    });
   }
 
   private async readGrowth(dir: string, state: FileState, size: number): Promise<void> {

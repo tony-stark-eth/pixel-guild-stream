@@ -25,7 +25,7 @@ import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
 import { createRng } from "./rng.ts";
-import { CLASS_BY_KIND, CLASS_UNKNOWN, DREAMS, NAMES, SAY, clock, hash, strings } from "./strings.ts";
+import { CLASS_BY_KIND, CLASS_UNKNOWN, DREAMS, MANA_SAYS, NAMES, SAY, clock, hash, strings } from "./strings.ts";
 
 const MIN_DWELL = 3;
 const FILE_BUBBLE = 2.5;
@@ -86,6 +86,12 @@ const VIEWER_CHEER_GAP = 10;
 const NIGHT_START = 20;
 const NIGHT_RISE = 120;
 const NIGHT_FALL = 3;
+/** Rule 28. */
+const EXIT_GAP = 2;
+const POTION_CHEER = 1;
+const MANA_SAY_FIRST = 6;
+const NIGHT_START_EXHAUSTED = 5;
+const NIGHT_RISE_EXHAUSTED = 40;
 
 type LegKind = "work" | "idle" | "errand" | "exit";
 
@@ -142,7 +148,10 @@ interface Actor {
   name: string;
   lastSay: number;
   /** Rule 27: asleep since the session went idle, or after a long rest. */
-  sleep: "session" | "rest" | null;
+  sleep: "session" | "rest" | "mana" | null;
+  /** Rule 28: the lead is out of mana: empty flask over its head. */
+  mana: boolean;
+  manaSayAt: number;
   sleepSince: number;
   wokeAt: number;
   stretchUntil: number;
@@ -355,7 +364,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function hallIdle(): boolean {
     if (sessionIdle.size === 0) return false;
-    for (const idle of sessionIdle.values()) if (!idle) return false;
+    for (const [id, idle] of sessionIdle) if (!idle && !exhausted.has(id)) return false;
     return true;
   }
 
@@ -373,6 +382,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     actors.clear();
     claims.clear();
     sessionIdle.clear();
+    exhausted.clear();
+    exitQueue = [];
     effects = [];
     spawnTimes = [];
     cards.clear();
@@ -544,6 +555,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       name: "",
       lastSay: -Infinity,
       sleep: null,
+      mana: false,
+      manaSayAt: 0,
       sleepSince: 0,
       wokeAt: t,
       stretchUntil: 0,
@@ -723,13 +736,49 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (a.bubble && a.bubble.b.kind === "dream") a.bubble = null;
   }
 
-  function fallAsleep(a: Actor, kind: "session" | "rest"): void {
+  function fallAsleep(a: Actor, kind: "session" | "rest" | "mana"): void {
     if (a.sleep === null) a.sleepSince = t;
     a.sleep = kind;
   }
 
+  // ------------------------------------------------------- mana (rule 28)
+
+  const exhausted = new Set<string>();
+  let exitQueue: string[] = [];
+  let nextExit = 0;
+
+  function allExhausted(): boolean {
+    if (sessionIdle.size === 0) return false;
+    for (const id of sessionIdle.keys()) if (!exhausted.has(id)) return false;
+    return true;
+  }
+
+  function projectLabel(project: string): string {
+    if (shared) {
+      const pr = projOf(project);
+      return pr.label || pr.id;
+    }
+    return title || project;
+  }
+
+  function endExhausted(session: string, ts: number, project: string): void {
+    exhausted.delete(session);
+    exitQueue = exitQueue.filter((k) => actors.get(k)?.session !== session);
+    for (const a of actors.values()) {
+      if (a.session !== session || !a.mana) continue;
+      a.mana = false;
+      a.sleep = null;
+      a.wokeAt = t;
+      a.stretchUntil = 0;
+      a.cheerUntil = t + POTION_CHEER;
+      addEffect({ kind: "poof", age: 0, x: a.x, y: a.y });
+    }
+    pushTicker(ts, strings.recharged(projectLabel(project)), "good", project);
+  }
+
   /** At most one dream per figure every 25 s, two in the hall. */
   function maybeDream(a: Actor): void {
+    if (a.mana) return;
     if (t - a.sleepSince < DREAM_FIRST || t - a.lastDream < DREAM_GAP) return;
     if (a.bubble && a.bubble.until > t && a.bubble.rank > RANK_SAY) return;
     let active = 0;
@@ -1002,12 +1051,15 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     const idle = hallIdle();
     idleSecs = idle ? idleSecs + dt : 0;
     if (idle) {
-      if (idleSecs >= NIGHT_START / pace) night = Math.min(1, night + (dt * pace) / NIGHT_RISE);
+      const out = allExhausted();
+      if (idleSecs >= (out ? NIGHT_START_EXHAUSTED : NIGHT_START) / pace) {
+        night = Math.min(1, night + (dt * pace) / (out ? NIGHT_RISE_EXHAUSTED : NIGHT_RISE));
+      }
     } else {
       night = Math.max(0, night - dt / NIGHT_FALL);
     }
     cards.step(dt, idle, idleSecs, counters());
-    critters.step(dt, idle, idleSecs);
+    critters.step(dt, idle, idleSecs, allExhausted());
   }
 
   function step(dt: number): void {
@@ -1020,9 +1072,21 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         a.phaseT = 0;
       }
       if (pose === "sleep") maybeDream(a);
+      if (a.mana && pose === "sleep" && t >= a.manaSayAt) {
+        say(a, pick(MANA_SAYS));
+        a.manaSayAt = t + rng.range(18, 30);
+      }
       a.phaseT += dt;
     }
     sendResidentsHome();
+    if (exitQueue.length > 0 && t >= nextExit) {
+      const key = exitQueue.shift() as string;
+      const a = actors.get(key);
+      if (a && !a.leaving) {
+        leaveSilently(a);
+        nextExit = t + EXIT_GAP;
+      }
+    }
     if (shared) {
       const decay = 0.5 ** (dt / (ACTIVITY_HALF_LIFE / pace));
       for (const pr of projects.values()) pr.activity *= decay;
@@ -1162,8 +1226,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     } else if (e.project !== project) return;
     if (blocked()) return;
     // Rule 27: the next event of a session wakes its sleeping figures.
-    if ("session" in e && e.type !== "session.idle" && e.type !== "session.ended") {
+    if ("session" in e && e.type !== "session.idle" && e.type !== "session.ended" && e.type !== "session.exhausted") {
       for (const a of actors.values()) if (a.session === e.session && a.sleep === "session") wake(a);
+      // Rule 28: the first normal event ends the exhausted state.
+      if (exhausted.has(e.session)) endExhausted(e.session, e.ts, e.project);
     }
 
     switch (e.type) {
@@ -1172,9 +1238,24 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         if (!actors.has(`${e.session}/lead`)) createActor(e.session, "lead", e.project);
         break;
       }
+      case "session.exhausted": {
+        if (exhausted.has(e.session)) break;
+        if (!sessionIdle.has(e.session)) sessionIdle.set(e.session, false);
+        exhausted.add(e.session);
+        pushTicker(e.ts, strings.exhausted(projectLabel(e.project)), "bad", e.project);
+        const lead = actors.get(`${e.session}/lead`) ?? createActor(e.session, "lead", e.project);
+        lead.mana = true;
+        lead.manaSayAt = t + MANA_SAY_FIRST;
+        lead.pending = null;
+        fallAsleep(lead, "mana");
+        const first = exitQueue.length === 0;
+        for (const a of actors.values()) if (a.session === e.session && !a.lead && !a.leaving) exitQueue.push(a.key);
+        if (first) nextExit = t;
+        break;
+      }
       case "session.idle":
         sessionIdle.set(e.session, true);
-        for (const a of actors.values()) if (a.session === e.session && !a.leaving) fallAsleep(a, "session");
+        for (const a of actors.values()) if (a.session === e.session && !a.leaving && !a.mana) fallAsleep(a, "session");
         break;
       case "session.active":
         sessionIdle.set(e.session, false);
@@ -1182,6 +1263,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       case "session.ended": {
         for (const a of actors.values()) if (a.session === e.session && !a.leaving) leaveSilently(a);
         sessionIdle.delete(e.session);
+        exhausted.delete(e.session);
         break;
       }
       case "order.received": {
@@ -1360,7 +1442,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       if (!a.drawn) continue;
       if (leg && leg.kind === "work" && leg.arrived) stations[leg.station].active++;
       const { pose, item } = resolvePose(a);
-      const bubble = a.bubble && a.bubble.until > t ? ({ ...a.bubble.b } as Bubble) : null;
+      const bubble: Bubble | null =
+        a.bubble && a.bubble.until > t ? ({ ...a.bubble.b } as Bubble) : a.mana ? { kind: "mana" } : null;
       out.push({
         id: a.key,
         label: a.label,
