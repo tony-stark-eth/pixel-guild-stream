@@ -257,7 +257,7 @@ Adapter (Allowlist) ──► Schwärzung ──► Puffer 30 s + Pause ──�
 
 - **Sprache**: TypeScript durchgehend, Node 24. Collector und Renderer teilen
   sich die Ereignis-Typen (zod-Schemas).
-- **Renderer**: 2D mit PixiJS, 720p bei 30 Bildern. Kein 3D: Headless-Chromium
+- **Renderer**: 2D mit Canvas (ohne PixiJS, Begründung in `docs/m2-renderer.md`), 720p bei 30 Bildern. Kein 3D: Headless-Chromium
   auf dem Server rendert ohne GPU.
 - **Regie**: bewertet Ereignisse und wählt, welches Projekt im Fokus ist. Bei
   vielen Agents bündelt sie zu Gruppen.
@@ -272,7 +272,7 @@ Adapter (Allowlist) ──► Schwärzung ──► Puffer 30 s + Pause ──�
 |---|---|---|
 | M0 | Konzept, Review, zehn Looks | erledigt: Abenteurergilde |
 | M1 | Ereignis-Kern: Adapter mit Allowlist, Whitelist, Schwärzung, GitHub-Ereignisse, automatische Pause, Notschalter, `ccstream tail`, Container-Setup | erledigt am 2026-12-01: Kanarien-Test grün, zwei echte Sessions liefen als geschwärzter Strom (48.000 Ereignisse, kein Treffer bei der Lecksuche). Das Container-Image ist noch nicht gebaut und getestet. |
-| M2 | Renderer-Ausschnitt im gewählten Look: ein Projekt, Lead, Arbeiter, Stationen, Ticker, Auftragstafel | zehn Minuten lokale Wiederholung sehen gut aus |
+| M2 | Renderer-Ausschnitt im gewählten Look: ein Projekt, Lead, Arbeiter, Stationen, Ticker, Auftragstafel | zehn Minuten lokale Wiederholung sehen gut aus. **Erledigt 2026-12-01** |
 | M3 | Live-Betrieb: mehrere Projekte, Regie, Ergebniskarten, Leerlauf | ein Abend lokal aufgezeichnet, ohne Leck und ohne toten Bildschirm |
 | M4 | Stream-Paket: OBS-Szene, Ton, Höhepunkte, Chat-Befehle, Vorhersagen | erster öffentlicher Stream |
 | M5 | Kanalpunkte, freigegebene Wiederholungen, Headless-Betrieb | Stream läuft ohne Desktop |
