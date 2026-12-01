@@ -152,6 +152,19 @@ export const STATIONS: Record<StationId, StationLayout> = {
 };
 
 /**
+ * Where the leads stand in the shared hall (rule 26): up to six, the first at
+ * the desk as before, the others in the front area where everyone sees them.
+ */
+export const LEAD_HOMES: readonly Point[] = [
+  { x: 178, y: 246 },
+  { x: 140, y: 282 },
+  { x: 206, y: 288 },
+  { x: 96, y: 284 },
+  { x: 246, y: 290 },
+  { x: 300, y: 290 },
+];
+
+/**
  * Where resting guild members stand when the table is full: around the cat
  * and the fire, on the middle lane.
  */

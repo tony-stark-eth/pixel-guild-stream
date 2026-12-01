@@ -4,7 +4,10 @@
  * URL parameters:
  *   source=ws|demo   default ws
  *   ws=<url>         default ws://127.0.0.1:4780
- *   project=<id>     show only this project
+ *   project=<id>     pin one project: one hall, no switching. Without it all
+ *                    projects share one hall (rule 26)
+ *   mode=tour        one hall per project: the director follows the activity
+ *                    (rule 24) and draws a curtain while halls change
  *   pace=<n>         replays faster than life: divides the waiting times
  *   seed=<n>         demo and stage randomness
  *   scale=<n>        output scale; default: the largest that fits the window
@@ -15,10 +18,12 @@
  *   music=<0..1>     music volume, 0 switches it off
  *   sfx=<0..1>       volume of fire, work and event sounds
  *   remember=1       keep the counters across reloads (localStorage
- *                    "ccstream.memory") even with at= or source=demo; they
+ *                    "ccstream.memory", {version: 2, halls}) even with at= or source=demo; they
  *                    are on by default otherwise
  */
+import { drawCritter } from "./art/critters.ts";
 import { drawFigure } from "./art/figures.ts";
+import { drawCard } from "./hud/cards.ts";
 import { createAudio } from "./audio/index.ts";
 import type { SceneAudio } from "./audio/index.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
@@ -30,7 +35,7 @@ import { H, W } from "./layout.ts";
 import { demoSource } from "./source/demo.ts";
 import { wsSource } from "./source/ws.ts";
 import type { EventSource, StageMemory } from "./stage/api.ts";
-import { createStage } from "./stage/index.ts";
+import { createDirector } from "./stage/director.ts";
 import type { Ctx, FrameView } from "./view.ts";
 
 const STEP = 1 / 30;
@@ -50,13 +55,18 @@ function ctx2d(canvas: HTMLCanvasElement): Ctx {
   return ctx;
 }
 
-function readMemory(): StageMemory | undefined {
+/** `{version: 2, halls}`; an old v1 object is one hall. The stage checks every value. */
+function readMemories(): StageMemory[] {
   try {
     const raw = localStorage.getItem(MEMORY_KEY);
-    return raw ? (JSON.parse(raw) as StageMemory) : undefined;
+    if (!raw) return [];
+    const data = JSON.parse(raw) as { version?: unknown; halls?: unknown };
+    if (data.version === 2 && Array.isArray(data.halls)) return data.halls as StageMemory[];
+    if (data.version === 1) return [data as unknown as StageMemory];
   } catch {
-    return undefined;
+    // unreadable: start fresh
   }
+  return [];
 }
 
 async function main(): Promise<void> {
@@ -80,8 +90,9 @@ async function main(): Promise<void> {
   const pace = num("pace");
   // Screenshots and the demo start clean unless remember=1 says otherwise.
   const remember = params.get("remember") === "1" || (!params.has("at") && params.get("source") !== "demo");
-  const memory = remember ? readMemory() : undefined;
-  const stage = createStage({ seed, ...(memory ? { memory } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}) });
+  const memories = remember ? readMemories() : [];
+  const tour = params.get("mode") === "tour";
+  const stage = createDirector({ seed, ...(tour ? { mode: "tour" as const } : {}), ...(memories.length > 0 ? { memories } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}) });
   const demo = params.get("source") === "demo";
   const source: EventSource = demo ? demoSource(seed) : wsSource(params.get("ws") ?? "ws://127.0.0.1:4780");
 
@@ -102,8 +113,8 @@ async function main(): Promise<void> {
   if (remember) {
     const save = (): void => {
       try {
-        const m = stage.memory();
-        if (m) localStorage.setItem(MEMORY_KEY, JSON.stringify(m));
+        const halls = stage.memories();
+        if (halls.length > 0) localStorage.setItem(MEMORY_KEY, JSON.stringify({ version: 2, halls }));
       } catch {
         // storage blocked or full: the hall simply starts fresh next time
       }
@@ -126,7 +137,12 @@ async function main(): Promise<void> {
   const paint = (view: FrameView): void => {
     wctx.clearRect(0, 0, W, H);
     drawHallBack(wctx, view.hall, view.t);
-    for (const actor of [...view.actors].sort((a, b) => a.y - b.y)) drawFigure(wctx, actor);
+    // Figures and house residents share one depth order. Must sit between back and front.
+    const bodies: { y: number; draw: () => void }[] = [
+      ...view.actors.map((a) => ({ y: a.y, draw: () => drawFigure(wctx, a) })),
+      ...view.critters.map((c) => ({ y: c.y, draw: () => drawCritter(wctx, c) })),
+    ];
+    for (const b of bodies.sort((p, q) => p.y - q.y)) b.draw();
     drawHallFront(wctx, view.hall, view.t);
     // Runs every frame: it also draws the resting bell and cart.
     drawEffects(wctx, view.effects, view.hall, view.t);
@@ -134,6 +150,12 @@ async function main(): Promise<void> {
     tctx.clearRect(0, 0, text.width, text.height);
     drawOverlays(tctx, view.actors, view.hall, scale);
     drawEffectLabels(tctx, view.effects, scale);
+    if (view.card) drawCard(tctx, view.card, view.t, scale);
+    // The curtain covers the hall and its labels; the HUD stays visible.
+    if (view.curtain !== undefined && view.curtain > 0) {
+      tctx.fillStyle = `rgba(0, 0, 0, ${view.curtain})`;
+      tctx.fillRect(0, 0, text.width, text.height);
+    }
     drawHud(tctx, view.hud, view.t, scale);
   };
 
@@ -145,6 +167,7 @@ async function main(): Promise<void> {
     if (!params.has("run")) return;
   }
 
+  let shown = stage.current();
   let last = performance.now();
   let owed = 0;
   const frame = (now: number): void => {
@@ -156,6 +179,11 @@ async function main(): Promise<void> {
       owed -= STEP;
     }
     const view = stage.view();
+    // A new hall is a new baseline: nothing that is already there makes a sound.
+    if (stage.current() !== shown) {
+      shown = stage.current();
+      audio?.rebase();
+    }
     paint(view);
     audio?.update(view);
     requestAnimationFrame(frame);

@@ -7,6 +7,7 @@ import { STATIONS, W } from "../layout.ts";
 import type { ActorView, Ctx, DrawOverlays, StationId } from "../view.ts";
 import { X } from "../hall/colors.ts";
 import { FONT_PIXEL } from "./fonts.ts";
+import { teamHex, teamHexDark } from "../team.ts";
 import { box, fitText } from "./hud.ts";
 
 interface Rect {
@@ -81,8 +82,8 @@ function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: R
   let w = 15;
   const h = 11;
   let text = "";
-  if (b.kind === "file") {
-    const name = b.text.split("/").pop() ?? b.text;
+  if (b.kind === "file" || b.kind === "say") {
+    const name = b.kind === "file" ? (b.text.split("/").pop() ?? b.text) : b.text;
     ctx.font = `400 ${fpx(13, s)}px ${FONT_PIXEL}`;
     text = fitText(ctx, name, 110 * s);
     w = Math.ceil(ctx.measureText(text).width / s) + 9;
@@ -101,6 +102,7 @@ function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: R
       break;
     }
     case "file":
+    case "say":
       bubbleFrame(ctx, s, r, C.parchmentLight, C.parchmentDark, tailX);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -129,7 +131,8 @@ function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: R
 
 function tagRect(ctx: Ctx, s: number, a: ActorView): Rect {
   ctx.font = `${a.lead ? 700 : 400} ${fpx(13, s)}px ${FONT_PIXEL}`;
-  const w = Math.ceil(ctx.measureText(a.label).width / s) + (a.lead ? 9 : 6);
+  // shared hall: a team-coloured rim (lead) or pennant (agent) needs a little more room
+  const w = Math.ceil(ctx.measureText(a.label).width / s) + (a.lead ? 9 : 6) + (a.team !== undefined ? (a.lead ? 2 : 3) : 0);
   const h = a.lead ? 10 : 9;
   const lift = a.lead ? 54 : a.pose === "sit" ? 36 : 43;
   return { x: Math.round(Math.min(W - w - 1, Math.max(1, a.x - w / 2))), y: Math.round(a.y - lift - h), w, h };
@@ -139,20 +142,45 @@ function drawTag(ctx: Ctx, s: number, a: ActorView, r: Rect): void {
   ctx.font = `${a.lead ? 700 : 400} ${fpx(13, s)}px ${FONT_PIXEL}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  const team = a.team;
+  let textX = r.x + r.w / 2;
   if (a.lead) {
     box(ctx, s, r.x + 1, r.y + 1, r.w, r.h, "rgba(10,6,14,0.5)");
-    box(ctx, s, r.x, r.y, r.w, r.h, C.goldDark);
-    box(ctx, s, r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, C.gold);
-    box(ctx, s, r.x + 0.5, r.y + 0.5, r.w - 1, 1, C.glow);
-    box(ctx, s, r.x + 1.5, r.y + r.h / 2 - 1, 1.5, 2, C.goldDark);
-    box(ctx, s, r.x + r.w - 3, r.y + r.h / 2 - 1, 1.5, 2, C.goldDark);
+    let x = r.x;
+    let y = r.y;
+    let w = r.w;
+    let h = r.h;
+    if (team !== undefined) {
+      // team-coloured frame around the gold plate, so the project label stays readable
+      box(ctx, s, x, y, w, h, teamHexDark(team));
+      box(ctx, s, x + 0.5, y + 0.5, w - 1, h - 1, teamHex(team));
+      x += 1;
+      y += 1;
+      w -= 2;
+      h -= 2;
+    }
+    box(ctx, s, x, y, w, h, C.goldDark);
+    box(ctx, s, x + 0.5, y + 0.5, w - 1, h - 1, C.gold);
+    box(ctx, s, x + 0.5, y + 0.5, w - 1, 1, C.glow);
+    box(ctx, s, x + 1.5, y + h / 2 - 1, 1.5, 2, C.goldDark);
+    box(ctx, s, x + w - 3, y + h / 2 - 1, 1.5, 2, C.goldDark);
     ctx.fillStyle = C.text;
+    textX = x + w / 2;
   } else {
     box(ctx, s, r.x, r.y, r.w, r.h, "rgba(22,18,28,0.82)");
-    box(ctx, s, r.x, r.y + r.h - 0.5, r.w, 0.5, "rgba(240,192,64,0.55)");
+    if (team !== undefined) {
+      // team pennant on the left edge, thin rim in the team colour
+      box(ctx, s, r.x, r.y, r.w, 0.5, teamHexDark(team));
+      box(ctx, s, r.x, r.y + r.h - 0.5, r.w, 0.5, teamHex(team));
+      box(ctx, s, r.x, r.y, 2, r.h, teamHex(team));
+      box(ctx, s, r.x + 2, r.y, 0.5, r.h, teamHexDark(team));
+      textX = r.x + 1.5 + (r.w - 1.5) / 2;
+    } else {
+      box(ctx, s, r.x, r.y + r.h - 0.5, r.w, 0.5, "rgba(240,192,64,0.55)");
+    }
     ctx.fillStyle = C.parchmentLight;
   }
-  ctx.fillText(a.label, (r.x + r.w / 2) * s, (r.y + r.h / 2) * s + 1);
+  ctx.fillText(a.label, textX * s, (r.y + r.h / 2) * s + 1);
 }
 
 export const drawOverlays: DrawOverlays = (ctx, actors, hall, scale) => {

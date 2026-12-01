@@ -24,6 +24,13 @@ interface Card {
   title?: string;
   stats: Stat[];
   age: number;
+  team?: number;
+}
+
+/** Shared hall (rule 26): which project a result is about. */
+export interface Who {
+  team: number;
+  label: string;
 }
 
 export interface MergedInfo {
@@ -35,8 +42,8 @@ export interface MergedInfo {
 }
 
 export interface Cards {
-  merged(info: MergedInfo): void;
-  ciFailed(pr?: number): void;
+  merged(info: MergedInfo, who?: Who): void;
+  ciFailed(pr?: number, who?: Who): void;
   /** `idleSecs` is how long the hall has been at rest (0 while it works). */
   step(dt: number, idle: boolean, idleSecs: number, counters: readonly { label: string; value: number }[]): void;
   clear(): void;
@@ -65,7 +72,7 @@ export function createCards(pace: number): Cards {
   }
 
   return {
-    merged(info) {
+    merged(info, who) {
       const stats: Stat[] = [];
       if (info.additions !== undefined) stats.push({ label: strings.stat.added, value: `+${info.additions}` });
       if (info.deletions !== undefined) stats.push({ label: strings.stat.removed, value: `-${info.deletions}` });
@@ -74,20 +81,22 @@ export function createCards(pace: number): Cards {
       push({
         kind: "merged",
         seconds: MERGED_SECONDS,
-        heading: strings.card.merged,
+        heading: who ? `${strings.card.merged} · ${who.label}` : strings.card.merged,
         title: cut(info.title ? `${head} ${info.title}` : head),
         stats,
         age: 0,
+        ...(who ? { team: who.team } : {}),
       });
     },
-    ciFailed(pr) {
+    ciFailed(pr, who) {
       push({
         kind: "failed",
         seconds: FAILED_SECONDS,
-        heading: strings.card.failed,
+        heading: who ? `${strings.card.failed} · ${who.label}` : strings.card.failed,
         ...(pr !== undefined ? { title: cut(strings.prLabel(pr)) } : {}),
         stats: [],
         age: 0,
+        ...(who ? { team: who.team } : {}),
       });
     },
     step(dt, idle, idleSecs, counters) {
@@ -124,6 +133,7 @@ export function createCards(pace: number): Cards {
         heading: card.heading,
         ...(card.title !== undefined ? { title: card.title } : {}),
         stats: card.stats.map((s) => ({ ...s })),
+        ...(card.team !== undefined ? { team: card.team } : {}),
       };
     },
   };

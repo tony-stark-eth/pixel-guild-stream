@@ -62,4 +62,5 @@ chat:
   # Read chat and answer fixed commands. The token needs the scope user:read:chat.
   commands:
     enabled: false
-    allow: [help, project, pr, cheer, feedback]
+    greet: true              # greet each new chatter once per run
+    allow: [help, about, project, pr, cheer, feedback]

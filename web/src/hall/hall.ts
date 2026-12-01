@@ -12,7 +12,7 @@
  * pure in (hall, t).
  */
 import { C } from "../art/palette.ts";
-import { FLOOR_BOTTOM, FLOOR_TOP, H, PROPS, STATIONS, TOP_BAND, W } from "../layout.ts";
+import { CRITTERS, FLOOR_BOTTOM, FLOOR_TOP, H, PROPS, STATIONS, TOP_BAND, W } from "../layout.ts";
 import type { Ctx, DrawHall } from "../view.ts";
 import { X } from "./colors.ts";
 
@@ -159,8 +159,50 @@ const SCONCE_Y = 124;
 /** Lantern over the long table and on the last post by the gate. */
 const TABLE_LANTERN = { x: 290, y: 150 } as const;
 const GATE_LANTERN = { x: 579, y: 152 } as const;
-/** The cat's spot by the fire. */
-const CAT = { x: 322, y: 240 } as const;
+/** The cat's cushion lies on the hearth rug, where the stage lets the cat nap. */
+const CAT = CRITTERS.catNap;
+/** Hearth rug: an oval in front of the fire. */
+const RUG = { x: 350, y: 271, rx: 50, ry: 14 } as const;
+/** Chalk circle on the floor below the crystal ball. */
+const CIRCLE = { x: 554, y: 274, rx: 24, ry: 8 } as const;
+/** A puddle of potion that somebody spilled. */
+const PUDDLE = { x: 446, y: 279 } as const;
+/** Candle stub on a pile of books at the front edge. */
+const FLOOR_CANDLE = { x: 205, y: FLOOR_BOTTOM - 11 } as const;
+/** Where the spider lets itself down from the beam. */
+const SPIDER_X = 476;
+
+// ── side channel for the critter painter ────────────────────────────────────
+//
+// drawCritter runs between drawHallBack and drawHallFront. What a critter
+// wants to shine after the light pass it registers here; drawHallBack empties
+// the lists, drawHallFront uses them. The compositor's order is fixed, so the
+// picture still depends only on the FrameView.
+
+interface Shine {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  alpha: number;
+}
+
+const frameLights: { x: number; y: number; r: number; rgb: Rgb; a: number }[] = [];
+const frameShine: Shine[] = [];
+
+/** A light for this frame only (radius in logical pixels, alpha 0..1). */
+export function addFrameLight(x: number, y: number, r: number, rgb: readonly [number, number, number], a: number): void {
+  if (frameLights.length < 16) frameLights.push({ x, y, r, rgb, a });
+}
+
+/** Pixels that are painted again after the light pass, so they stay bright in the dark. */
+export function addFrameShine(x: number, y: number, w: number, h: number, color: string, alpha = 1): void {
+  if (frameShine.length < 96) frameShine.push({ x, y, w, h, color, alpha });
+}
+
+const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
+const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 // ── static layer ────────────────────────────────────────────────────────────
 
@@ -1134,11 +1176,176 @@ function paintBunting(g: Ctx): void {
   }
 }
 
+/** A filled ellipse with hard pixel edges. */
+function oval(g: Ctx, cx: number, cy: number, rx: number, ry: number, color: string): void {
+  g.fillStyle = color;
+  for (let dy = -ry; dy <= ry; dy++) {
+    const half = Math.floor(rx * Math.sqrt(1 - (dy * dy) / ((ry + 0.5) * (ry + 0.5))) + 0.5);
+    g.fillRect(cx - half, cy + dy, half * 2 + 1, 1);
+  }
+}
+
+/** Only the rim of an ellipse, about one pixel wide. */
+function ring(g: Ctx, cx: number, cy: number, rx: number, ry: number, color: string, dash = 0): void {
+  g.fillStyle = color;
+  const n = Math.ceil((rx + ry) * 4);
+  let last = "";
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const x = Math.round(cx + Math.cos(a) * rx);
+    const y = Math.round(cy + Math.sin(a) * ry);
+    const key = `${x},${y}`;
+    if (key === last) continue;
+    last = key;
+    if (dash > 0 && Math.floor((i / n) * dash) % 2 === 1) continue;
+    g.fillRect(x, y, 1, 1);
+  }
+}
+
+/**
+ * Flat things on the boards, so the floor is not a bare strip: the hearth rug
+ * with the cat's cushion, a straw mat at the training dummy, a chalk circle
+ * under the crystal ball, a spilled potion. Figures walk over all of it.
+ */
+function paintFloorLife(g: Ctx): void {
+  // hearth rug: fringe, dark rim, light field with a row of diamonds
+  const r = RUG;
+  shade(g, r.x - r.rx - 1, r.y + r.ry + 1, r.rx * 2 + 2, 1, 0.25);
+  oval(g, r.x, r.y, r.rx + 1, r.ry + 1, C.woodDeep);
+  oval(g, r.x, r.y, r.rx, r.ry, X.rugTrim);
+  oval(g, r.x, r.y, r.rx - 2, r.ry - 1, X.rugDark);
+  oval(g, r.x, r.y, r.rx - 5, r.ry - 3, X.rug);
+  ring(g, r.x, r.y, r.rx - 8, r.ry - 5, X.rugLight, 24);
+  ring(g, r.x, r.y, r.rx - 3, r.ry - 2, X.rugLight);
+  for (let i = -4; i <= 4; i++) {
+    const dx = r.x + i * 9;
+    px(g, dx - 1, r.y, 3, 1, X.rugTrim);
+    px(g, dx, r.y - 1, 1, 3, X.rugTrim);
+    px(g, dx, r.y, 1, 1, C.red);
+  }
+  // fringe at both ends
+  for (let k = -3; k <= 3; k += 2) {
+    px(g, r.x - r.rx - 3, r.y + k, 2, 1, X.rugTrim);
+    px(g, r.x + r.rx + 2, r.y + k, 2, 1, X.rugTrim);
+  }
+  // weave: darker flecks
+  for (let i = 0; i < 40; i++) {
+    const a = hash(i * 3.1) * Math.PI * 2;
+    const d = Math.sqrt(hash(i * 7.7));
+    px(g, r.x + Math.cos(a) * d * (r.rx - 7), r.y + Math.sin(a) * d * (r.ry - 4), 1, 1, i % 3 ? X.rugDark : X.rugLight);
+  }
+
+  // the cat's cushion on the rug
+  const cx = CAT.x - 10;
+  const cy = CAT.y - 1;
+  shade(g, cx - 1, cy + 3, 22, 1, 0.35);
+  px(g, cx, cy - 2, 20, 5, C.purple);
+  px(g, cx - 1, cy - 1, 22, 3, C.purple);
+  px(g, cx, cy - 2, 20, 1, X.purpleLight);
+  px(g, cx, cy + 2, 20, 1, C.purpleDark);
+  px(g, cx - 1, cy - 1, 1, 3, C.gold);
+  px(g, cx + 20, cy - 1, 1, 3, C.gold);
+  px(g, cx + 6, cy, 8, 1, C.purpleDark);
+  // a ball of yarn that rolled off
+  disc(g, 396, 287, 2, C.red);
+  px(g, 395, 286, 2, 1, X.carpetLight);
+  px(g, 398, 289, 4, 1, C.red);
+  px(g, 402, 288, 3, 1, C.red);
+  px(g, 405, 289, 2, 1, C.red);
+
+  // straw mat at the training dummy, with loose straw around it
+  const mx0 = 481;
+  const mx1 = 523;
+  const my0 = 247;
+  const my1 = 271;
+  shade(g, mx0 + 1, my1, mx1 - mx0, 1, 0.25);
+  px(g, mx0, my0, mx1 - mx0, my1 - my0, X.mat);
+  for (let y = my0; y < my1; y += 2) {
+    for (let x = mx0; x < mx1; x += 4) px(g, x + ((y / 2) % 2) * 2, y, 2, 1, (x + y) % 3 ? X.matDark : X.matLight);
+  }
+  px(g, mx0, my0, mx1 - mx0, 1, X.matLight);
+  px(g, mx0, my1 - 1, mx1 - mx0, 1, X.matDark);
+  px(g, mx0, my0, 1, my1 - my0, X.matDark);
+  px(g, mx1 - 1, my0, 1, my1 - my0, X.matDark);
+  px(g, mx0 + 3, my0 + 3, mx1 - mx0 - 6, 1, C.red);
+  px(g, mx0 + 3, my1 - 4, mx1 - mx0 - 6, 1, C.red);
+  for (let i = 0; i < 16; i++) {
+    const sx = mx0 - 8 + Math.floor(hash(i * 5.3) * (mx1 - mx0 + 16));
+    const sy = my0 - 4 + Math.floor(hash(i * 9.1) * (my1 - my0 + 12));
+    if (sx > mx0 && sx < mx1 - 3 && sy > my0 && sy < my1) continue;
+    px(g, sx, sy, hash(i) > 0.5 ? 3 : 2, 1, i % 2 ? X.straw : X.strawLight);
+  }
+
+  // chalk circle with marks, drawn by someone who talks to ravens
+  const c = CIRCLE;
+  g.save();
+  g.globalAlpha = 0.55;
+  ring(g, c.x, c.y, c.rx, c.ry, X.chalk);
+  ring(g, c.x, c.y, c.rx - 5, c.ry - 2, X.chalk, 18);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    px(g, c.x + Math.cos(a) * (c.rx - 2.5), c.y + Math.sin(a) * (c.ry - 1), 2, 1, X.white);
+  }
+  px(g, c.x - 3, c.y, 7, 1, X.chalk);
+  px(g, c.x, c.y - 2, 1, 5, X.chalk);
+  g.restore();
+
+  // spilled potion
+  const p = PUDDLE;
+  px(g, p.x - 6, p.y, 13, 3, X.potionDark);
+  px(g, p.x - 4, p.y - 1, 8, 1, X.potionDark);
+  px(g, p.x - 7, p.y + 1, 15, 1, X.potionDark);
+  px(g, p.x - 4, p.y, 9, 2, X.potion);
+  px(g, p.x - 2, p.y, 4, 1, X.potionLight);
+  px(g, p.x + 10, p.y + 2, 2, 1, X.potionDark);
+  px(g, p.x - 11, p.y - 1, 2, 1, X.potionDark);
+  // the cat walked through it: paw prints lead to the rug and fade
+  const prints = [
+    [-12, -2],
+    [-17, 0],
+    [-22, -3],
+    [-27, -1],
+    [-32, -4],
+    [-37, -2],
+    [-42, -5],
+  ] as const;
+  prints.forEach(([dx, dy], i) => {
+    g.save();
+    g.globalAlpha = 0.85 - i * 0.11;
+    px(g, p.x + dx, p.y + dy, 2, 1, X.potion);
+    px(g, p.x + dx, p.y + dy - 1, 1, 1, X.potionDark);
+    g.restore();
+  });
+  // a scroll somebody dropped on the way to the desk
+  px(g, 280, 289, 10, 3, C.parchment);
+  px(g, 280, 289, 10, 1, C.parchmentLight);
+  px(g, 280, 291, 10, 1, C.parchmentEdge);
+  px(g, 279, 289, 1, 3, C.parchmentEdge);
+  px(g, 290, 289, 1, 3, C.parchmentDark);
+  px(g, 284, 289, 2, 3, C.red);
+  shade(g, 280, 292, 11, 1, 0.3);
+  // coins that fell out of the chest
+  for (const [cx2, cy2] of [
+    [570, 247],
+    [575, 251],
+    [566, 252],
+  ] as const) {
+    px(g, cx2, cy2, 2, 1, C.gold);
+    px(g, cx2, cy2 + 1, 2, 1, C.goldDark);
+  }
+  // the flask it came from
+  px(g, p.x + 12, p.y - 3, 5, 3, X.glass);
+  px(g, p.x + 17, p.y - 2, 2, 1, X.glass);
+  px(g, p.x + 13, p.y - 2, 2, 1, X.potion);
+  px(g, p.x + 12, p.y - 3, 5, 1, X.white);
+}
+
 function paintStatic(g: Ctx): void {
   g.fillStyle = C.night;
   g.fillRect(0, 0, W, H);
   paintWall(g);
   paintFloor(g);
+  paintFloorLife(g);
   paintBeams(g);
   paintBunting(g);
   paintDoors(g);
@@ -1246,7 +1453,91 @@ function paintTrophies(ctx: Ctx, count: number): void {
   }
 }
 
-function paintWindowLife(ctx: Ctx, t: number, active: boolean): void {
+/** More stars for the night; the window and the gate get them as `night` rises. */
+const NIGHT_STARS = [
+  [541, 109],
+  [546, 120],
+  [552, 107],
+  [557, 126],
+  [564, 118],
+  [567, 105],
+  [543, 133],
+  [560, 134],
+  [548, 97],
+  [566, 131],
+  // through the gate
+  [600, 150],
+  [606, 141],
+  [612, 158],
+  [619, 147],
+  [625, 139],
+  [628, 160],
+  [603, 166],
+  [616, 170],
+  [622, 153],
+] as const;
+
+function paintNightSky(ctx: Ctx, t: number, night: number): void {
+  if (night <= 0) return;
+  ctx.save();
+  // the sky deepens
+  ctx.globalAlpha = night * 0.45;
+  px(ctx, 540, 95, 28, 27, X.nightSky);
+  px(ctx, 597, 138, 34, 40, X.nightSky);
+  // halo, then the moon again on top of it
+  ctx.globalAlpha = night * 0.7;
+  disc(ctx, 561, 109, 9, X.moonHalo);
+  ctx.globalAlpha = night * 0.5;
+  disc(ctx, 561, 109, 7, X.skyLow);
+  ctx.globalAlpha = 1;
+  disc(ctx, 561, 109, 5, lerpColor(X.moon, X.white, night * 0.6));
+  px(ctx, 559, 107, 2, 2, C.parchmentEdge);
+  px(ctx, 563, 111, 1, 1, C.parchmentEdge);
+  px(ctx, 558, 105, 2, 1, X.white);
+  NIGHT_STARS.forEach(([x, y], i) => {
+    const appear = clamp01(night * 1.6 - (i % 5) * 0.12);
+    if (appear <= 0) return;
+    const tw = hash(i * 3.7 + Math.floor(t * 1.3 + i * 0.41));
+    ctx.globalAlpha = appear * (tw > 0.25 ? 1 : 0.35);
+    px(ctx, x, y, 1, 1, X.star);
+    if (tw > 0.95) {
+      px(ctx, x - 1, y, 3, 1, X.star);
+      px(ctx, x, y - 1, 1, 3, X.star);
+    }
+  });
+  // now and then a star falls
+  const fall = frac(t / 37);
+  if (night > 0.5 && fall < 0.012) {
+    const u = fall / 0.012;
+    ctx.globalAlpha = 1 - u;
+    px(ctx, 544 + u * 8, 98 + u * 5, 2, 1, X.white);
+    px(ctx, 542 + u * 8, 97 + u * 5, 2, 1, X.star);
+  }
+  // the mullions stand in front of all that
+  ctx.globalAlpha = 1;
+  px(ctx, 553, 95, 2, 55, C.stoneTrim);
+  px(ctx, 553, 95, 1, 55, X.chimneyLight);
+  px(ctx, 540, 122, 28, 2, C.stoneTrim);
+  px(ctx, 540, 122, 28, 1, X.chimneyLight);
+  // the portcullis bars in front of the gate sky
+  for (let bx = 599; bx < 631; bx += 6) {
+    px(ctx, bx, 138, 2, 11, C.iron);
+    px(ctx, bx, 138, 1, 11, C.steelDark);
+    px(ctx, bx, 149, 1, 2, C.iron);
+  }
+  px(ctx, 597, 142, 34, 2, C.steelDark);
+  ctx.restore();
+}
+
+function lerpColor(a: string, b: string, u: number): string {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (shift: number): number => Math.round(lerp((pa >> shift) & 255, (pb >> shift) & 255, clamp01(u)));
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+
+function paintWindowLife(ctx: Ctx, t: number, active: boolean, night: number): void {
+  paintNightSky(ctx, t, night);
   const stars = [
     [543, 104],
     [549, 113],
@@ -1264,7 +1555,16 @@ function paintWindowLife(ctx: Ctx, t: number, active: boolean): void {
       px(ctx, x, y - 1, 1, 3, X.star);
     }
   });
-  // the raven on the sill turns its head now and then
+  // the raven on the sill turns its head now and then; at night it is away and the owl keeps watch
+  const ravenAlpha = clamp01(1 - (night - 0.3) / 0.2);
+  if (ravenAlpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = ravenAlpha;
+  paintRaven(ctx, t, active);
+  ctx.restore();
+}
+
+function paintRaven(ctx: Ctx, t: number, active: boolean): void {
   const beat = Math.floor(t * (active ? 7 : 1.4));
   const hop = active && beat % 4 === 0 ? 1 : 0;
   const look = hash(Math.floor(t / 3.1) * 7.7) > 0.5 ? 1 : -1;
@@ -1380,57 +1680,6 @@ function paintDummy(ctx: Ctx, t: number, active: boolean): void {
   px(ctx, d.x - 1 + sway, d.y - 30, 2, 1, C.ink);
 }
 
-/** The guild cat sleeps by the fire; the mouse on the rail knows it. */
-function paintCat(ctx: Ctx, t: number): void {
-  const x = CAT.x;
-  let y = CAT.y;
-  const breath = Math.floor(t * 0.8) % 2;
-  const twitch = hash(Math.floor(t * 1.2) * 3.3) > 0.85 ? 1 : 0;
-  // cushion
-  ctx.fillStyle = "rgba(18,13,22,0.4)";
-  ctx.fillRect(x - 2, y + 1, 20, 2);
-  px(ctx, x - 2, y - 2, 19, 4, C.purple);
-  px(ctx, x - 3, y - 1, 21, 2, C.purple);
-  px(ctx, x - 2, y - 2, 19, 1, X.purpleLight);
-  px(ctx, x - 2, y + 1, 19, 1, C.purpleDark);
-  px(ctx, x - 3, y - 1, 1, 2, C.gold);
-  px(ctx, x + 17, y - 1, 1, 2, C.gold);
-  y -= 2;
-  // body, curled
-  px(ctx, x + 3, y - 5 - breath, 10, 5 + breath, X.cat);
-  px(ctx, x + 4, y - 6 - breath, 8, 1, X.cat);
-  px(ctx, x + 13, y - 4, 1, 3, X.cat);
-  px(ctx, x + 5, y - 6 - breath, 6, 1, X.catLight);
-  px(ctx, x + 8, y - 5 - breath, 4, 2, X.catPatch);
-  px(ctx, x + 12, y - 3, 2, 2, X.catPatch);
-  // head on the paws
-  px(ctx, x, y - 5, 6, 5, X.cat);
-  px(ctx, x, y - 6 - twitch, 2, 1 + twitch, X.cat); // ears
-  px(ctx, x + 4, y - 6, 2, 1, X.catPatch);
-  px(ctx, x, y - 5, 2, 2, X.catPatch);
-  px(ctx, x + 1, y - 3, 2, 1, C.ink); // closed eyes
-  px(ctx, x + 4, y - 3, 1, 1, C.ink);
-  px(ctx, x + 2, y - 2, 1, 1, X.catNose);
-  // tail wraps around, the tip flicks
-  px(ctx, x + 4, y - 1, 10, 1, X.catPatch);
-  const flick = hash(Math.floor(t * 0.5) * 9.1) > 0.6 && frac(t * 0.5) < 0.3 ? 1 : 0;
-  px(ctx, x + 3, y - 1 - flick, 2, 1, X.cat);
-  // z z z
-  const life = frac(t * 0.35);
-  if (life < 0.8) {
-    const zx = x + 3 + Math.round(life * 6);
-    const zy = y - 10 - Math.round(life * 12);
-    const big = life > 0.4;
-    ctx.save();
-    ctx.globalAlpha = life < 0.6 ? 0.9 : 0.9 * (1 - (life - 0.6) / 0.2);
-    px(ctx, zx, zy, big ? 4 : 3, 1, X.white);
-    px(ctx, zx + (big ? 2 : 1), zy + 1, 1, 1, X.white);
-    if (big) px(ctx, zx + 1, zy + 2, 1, 1, X.white);
-    px(ctx, zx, zy + (big ? 3 : 2), big ? 4 : 3, 1, X.white);
-    ctx.restore();
-  }
-}
-
 /** Every so often a mouse runs along the wainscot rail from post to chimney. */
 function paintMouse(ctx: Ctx, t: number): void {
   const period = 19;
@@ -1462,19 +1711,98 @@ function paintCandleFlames(ctx: Ctx, t: number): void {
   if (drip < 0.5) px(ctx, 232, 214 + Math.floor(drip * 12), 1, 2, C.parchmentLight);
 }
 
+/** 0..1 from the contract; anything else counts as day. */
+function nightOf(hall: Parameters<DrawHall>[1]): number {
+  return Number.isFinite(hall.night) ? clamp01(hall.night) : 0;
+}
+
+/** Glow on the floor that moves: the circle answers the crystal, the puddle bubbles. */
+function paintFloorGlow(ctx: Ctx, t: number, hall: Parameters<DrawHall>[1]): void {
+  const c = CIRCLE;
+  const active = hall.stations.tower.active > 0;
+  ctx.save();
+  // marks light up one after the other, faster while someone scries
+  const speed = active ? 3 : 0.6;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    const on = (Math.floor(t * speed) + i) % 6;
+    if (on > (active ? 2 : 0)) continue;
+    ctx.globalAlpha = active ? 1 : 0.7;
+    px(ctx, c.x + Math.cos(a) * (c.rx - 2.5), c.y + Math.sin(a) * (c.ry - 1), 2, 1, X.crystalLight);
+  }
+  if (active) {
+    ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 4);
+    ring(ctx, c.x, c.y, c.rx, c.ry, X.crystalLight);
+    for (let k = 0; k < 5; k++) {
+      const life = frac(t * 0.5 + hash(k * 3.3));
+      const a = hash(k * 7.1 + Math.floor(t * 0.5 + hash(k * 3.3))) * Math.PI * 2;
+      ctx.globalAlpha = (1 - life) * 0.9;
+      px(ctx, c.x + Math.cos(a) * c.rx * 0.8, c.y + Math.sin(a) * c.ry * 0.8 - life * 22, 1, 1, X.crystalLight);
+    }
+  }
+  ctx.restore();
+  // potion puddle: a bubble swells and pops
+  const p = PUDDLE;
+  const life = frac(t * 0.7);
+  const bx = p.x - 3 + Math.floor(hash(Math.floor(t * 0.7) * 5.1) * 7);
+  if (life < 0.6) px(ctx, bx, p.y, life < 0.3 ? 1 : 2, 1, X.potionLight);
+  else if (life < 0.75) px(ctx, bx - 1, p.y - 1, 3, 1, X.potionLight);
+}
+
+/** A small spider lets itself down from the beam, looks around and climbs back. */
+function paintSpider(ctx: Ctx, t: number): void {
+  const period = 53;
+  const u = frac(t / period) * period;
+  if (u > 16) return;
+  const depth = 38;
+  const len = u < 4 ? (u / 4) * depth : u < 12 ? depth : ((16 - u) / 4) * depth;
+  const sway = u >= 4 && u < 12 ? Math.round(Math.sin(t * 1.7) * 1.5) : 0;
+  const x = SPIDER_X + sway;
+  const y0 = TOP_BAND;
+  const y = y0 + Math.round(len);
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  px(ctx, SPIDER_X, y0, 1, Math.max(0, Math.round(len / 2)), X.steam);
+  px(ctx, x, y0 + Math.round(len / 2), 1, Math.max(0, y - y0 - Math.round(len / 2)), X.steam);
+  ctx.globalAlpha = 1;
+  const legs = Math.floor(t * 6) % 2;
+  px(ctx, x - 1, y, 3, 3, C.ink);
+  px(ctx, x - 3 + legs, y, 2, 1, C.ink);
+  px(ctx, x + 2 - legs, y, 2, 1, C.ink);
+  px(ctx, x - 3, y + 2 - legs, 2, 1, C.ink);
+  px(ctx, x + 2, y + 2 - legs, 2, 1, C.ink);
+  px(ctx, x - 1, y + 1, 1, 1, C.red);
+  px(ctx, x + 1, y + 1, 1, 1, C.red);
+  ctx.restore();
+}
+
 export const drawHallBack: DrawHall = (ctx, hall, t) => {
+  frameLights.length = 0;
+  frameShine.length = 0;
   ctx.drawImage(staticLayer(hall.theme), 0, 0);
   const s = hall.stations;
-  const torch = hall.idle ? 0.55 : 1;
+  const night = nightOf(hall);
+  const torch = lerp(hall.idle ? 0.55 : 1, 0, clamp01(night * 1.25));
 
   paintNotes(ctx, hall.notes);
-  paintWindowLife(ctx, t, s.tower.active > 0);
+  paintWindowLife(ctx, t, s.tower.active > 0, night);
   paintMouse(ctx, t);
 
-  TORCH_X.forEach((x, i) => flames(ctx, x - 3, TORCH_Y, 6, 14 * torch, t, 11 + i * 17));
+  TORCH_X.forEach((x, i) => {
+    flames(ctx, x - 3, TORCH_Y, 6, 14 * torch, t, 11 + i * 17);
+    if (torch < 0.3) {
+      // down to embers: a few coals that breathe
+      const beat = Math.floor(t * 3 + i * 1.7);
+      const glowing = clamp01((0.3 - torch) / 0.3);
+      px(ctx, x - 2, TORCH_Y - 1, 4, 1, X.emberHot);
+      addFrameShine(x - 2, TORCH_Y - 1, 4, 1, X.emberHot, glowing);
+      addFrameShine(x - 2 + Math.floor(hash(beat * 3.1 + i) * 3), TORCH_Y - 1, 1, 1, X.emberGlow, glowing);
+      if (hash(beat * 5.3 + i) > 0.5) addFrameShine(x - 1 + Math.floor(hash(beat * 7.7 + i) * 2), TORCH_Y - 2, 1, 1, C.fire, glowing);
+    }
+  });
 
-  // hearth
-  const fire = s.forge.active > 0 ? 26 : hall.idle ? 22 : 18;
+  // hearth: at night it is the main light, so it burns higher
+  const fire = (s.forge.active > 0 ? 26 : hall.idle ? 22 : 18) + night * 6;
   flames(ctx, 341, 211, 22, fire * 0.45, t, 77, 2);
   flames(ctx, 343, 211, 10, fire * 0.8, t, 78, 1);
   flames(ctx, 351, 211, 10, fire, t, 79, 1);
@@ -1486,7 +1814,8 @@ export const drawHallBack: DrawHall = (ctx, hall, t) => {
   paintCauldron(ctx, t, s.kitchen.active > 0);
   paintCrystal(ctx, t, s.tower.active > 0);
   paintDummy(ctx, t, s.yard.active > 0);
-  paintCat(ctx, t);
+  paintFloorGlow(ctx, t, hall);
+  paintSpider(ctx, t);
 };
 
 // ── per frame, in front of the figures ──────────────────────────────────────
@@ -1562,6 +1891,61 @@ function paintForeground(ctx: Ctx): void {
   px(ctx, 45, y - 12, 8, 2, X.sackDark);
   px(ctx, 47, y - 14, 3, 2, X.sack);
   px(ctx, 44, y - 10, 2, 9, X.sack);
+
+  // Low things along the front edge, none taller than 11 px, so no figure
+  // and no critter on the front lane is covered.
+  // a pile of books with a candle stub
+  const c = FLOOR_CANDLE;
+  px(ctx, c.x - 9, y - 3, 17, 3, X.book[0] as string);
+  px(ctx, c.x - 9, y - 3, 17, 1, C.parchmentLight);
+  px(ctx, c.x - 9, y - 3, 2, 3, C.redDark);
+  px(ctx, c.x - 7, y - 6, 14, 3, X.book[1] as string);
+  px(ctx, c.x - 7, y - 6, 14, 1, C.parchmentEdge);
+  px(ctx, c.x + 5, y - 6, 2, 3, C.blueDark);
+  px(ctx, c.x - 8, y - 8, 12, 2, X.book[3] as string);
+  px(ctx, c.x - 8, y - 8, 12, 1, C.parchmentLight);
+  px(ctx, c.x - 1, y - 11, 4, 3, C.parchmentLight);
+  px(ctx, c.x - 1, y - 11, 1, 3, X.white);
+  px(ctx, c.x + 2, y - 10, 1, 4, C.parchment);
+  px(ctx, c.x + 1, y - 12, 1, 1, C.ink);
+  // a quill and an ink pot next to it
+  px(ctx, c.x + 11, y - 4, 4, 4, C.ink);
+  px(ctx, c.x + 11, y - 5, 4, 1, C.steelDark);
+  px(ctx, c.x + 14, y - 9, 1, 5, X.white);
+  px(ctx, c.x + 15, y - 11, 2, 3, X.white);
+  // a basket of apples
+  const bx = 468;
+  px(ctx, bx, y - 7, 18, 7, X.corkDark);
+  px(ctx, bx + 1, y - 7, 16, 1, X.cork);
+  for (let i = 0; i < 18; i += 3) px(ctx, bx + i, y - 5, 1, 5, C.woodDark);
+  px(ctx, bx, y - 3, 18, 1, C.woodDark);
+  for (const [ax, ay, col] of [
+    [2, 10, C.red],
+    [7, 11, C.green],
+    [12, 10, C.red],
+    [5, 8, X.carpetLight],
+    [10, 8, C.red],
+  ] as const) {
+    px(ctx, bx + ax, y - ay, 4, 3, col);
+    px(ctx, bx + ax, y - ay, 1, 1, X.white);
+  }
+  // one apple rolled away
+  px(ctx, bx + 23, y - 3, 4, 3, C.red);
+  px(ctx, bx + 23, y - 3, 1, 1, X.white);
+  px(ctx, bx + 25, y - 4, 1, 1, C.greenDark);
+  // pumpkins by the kitchen side
+  const kx = 548;
+  px(ctx, kx, y - 8, 12, 8, C.fire);
+  px(ctx, kx + 1, y - 9, 10, 1, C.fire);
+  px(ctx, kx, y - 8, 2, 8, C.fireDeep);
+  px(ctx, kx + 4, y - 8, 1, 8, C.fireDeep);
+  px(ctx, kx + 8, y - 8, 1, 8, C.fireDeep);
+  px(ctx, kx + 2, y - 7, 2, 2, C.fireHot);
+  px(ctx, kx + 5, y - 11, 2, 3, C.greenDark);
+  px(ctx, kx + 13, y - 5, 8, 5, C.fire);
+  px(ctx, kx + 13, y - 5, 1, 5, C.fireDeep);
+  px(ctx, kx + 17, y - 5, 1, 5, C.fireDeep);
+  px(ctx, kx + 16, y - 7, 2, 2, C.greenDark);
 }
 
 // light ----------------------------------------------------------------------
@@ -1585,14 +1969,14 @@ const MOON: Rgb = [120, 150, 235];
 const ambientMaps = new Map<string, HTMLCanvasElement>();
 
 /** Ambient darkness with a dithered vignette; a multiply map (white = no change). */
-function ambientMap(idle: boolean): HTMLCanvasElement {
-  const key = idle ? "idle" : "day";
+function ambientMap(key: "day" | "idle" | "night"): HTMLCanvasElement {
   let canvas = ambientMaps.get(key);
   if (canvas) return canvas;
   const made = newCanvas(W, H);
   canvas = made[0];
   const g = made[1];
-  const base: Rgb = idle ? [86, 74, 122] : [142, 118, 150];
+  // night is blue-violet, never black: figures must stay readable
+  const base: Rgb = key === "night" ? [62, 66, 132] : key === "idle" ? [86, 74, 122] : [142, 118, 150];
   const img = g.createImageData(W, H);
   const cy = (TOP_BAND + FLOOR_BOTTOM) / 2 + 20;
   const LEVELS = 12;
@@ -1620,35 +2004,93 @@ let lightCtx: Ctx | null = null;
 
 function collectLights(hall: Parameters<DrawHall>[1], t: number): Light[] {
   const s = hall.stations;
+  const night = nightOf(hall);
   const step = Math.floor(t * 7);
   const flick = (seed: number): number => 0.93 + 0.07 * hash(step * 1.3 + seed);
   const big = (seed: number): number => (hash(step * 0.7 + seed) > 0.5 ? 4 : 0);
   const lights: Light[] = [];
-  const torch = hall.idle ? 0.55 : 1;
+  const dim = (day: number, deep: number): number => lerp(day, deep, night);
+  // torches burn down to embers
+  const torch = dim(hall.idle ? 0.55 : 1, 0.2);
   TORCH_X.forEach((x, i) => {
-    lights.push({ x, y: TORCH_Y - 4, r: (hall.idle ? 72 : 100) + big(i * 9.7), rgb: WARM, a: torch * flick(i * 3.1) });
-    lights.push({ x, y: 252, r: 60, rgb: WARM, a: (hall.idle ? 0.25 : 0.5) * flick(i * 3.1) }); // pool on the floor
+    const r = Math.round(dim(hall.idle ? 72 : 100, 28) / 4) * 4;
+    lights.push({ x, y: TORCH_Y - 4, r: r + (night < 0.5 ? big(i * 9.7) : 0), rgb: WARM, a: torch * flick(i * 3.1) });
+    lights.push({ x, y: 252, r: 60, rgb: WARM, a: dim(hall.idle ? 0.25 : 0.5, 0) * flick(i * 3.1) }); // pool on the floor
   });
-  SCONCE_X.forEach((x, i) => lights.push({ x, y: SCONCE_Y - 4, r: 40, rgb: CANDLE, a: (hall.idle ? 0.5 : 0.8) * flick(40 + i * 5) }));
+  SCONCE_X.forEach((x, i) => lights.push({ x, y: SCONCE_Y - 4, r: 40, rgb: CANDLE, a: dim(hall.idle ? 0.5 : 0.8, 0.3) * flick(40 + i * 5) }));
+  // the hearth: at night the main light, with a long warm reach over the floor
   const forge = s.forge.active > 0;
-  lights.push({ x: 352, y: 206, r: (forge ? 104 : 88) + big(77), rgb: FIRE, a: (forge ? 1 : 0.9) * flick(55) });
-  lights.push({ x: 352, y: 244, r: 68, rgb: FIRE, a: 0.6 * flick(56) }); // pool on the floor
+  const reach = Math.round((night * 56) / 4) * 4;
+  lights.push({ x: 352, y: 206, r: (forge ? 104 : 88) + reach + big(77), rgb: FIRE, a: (forge ? 1 : 0.9) * flick(55) });
+  lights.push({ x: 352, y: 244, r: 68 + reach, rgb: FIRE, a: dim(0.6, 0.85) * flick(56) }); // pool on the floor
+  if (night > 0) {
+    const wave = 0.9 + 0.1 * hash(Math.floor(t * 5) * 2.1);
+    lights.push({ x: 352, y: 252, r: 208, rgb: FIRE, a: night * 0.5 * wave });
+  }
   const brew = s.kitchen.active > 0;
   lights.push({ x: PROPS.cauldron.x, y: PROPS.cauldron.y - 16, r: brew ? 52 : 40, rgb: GREEN, a: (brew ? 0.8 : 0.5) * flick(91) });
+  lights.push({ x: PUDDLE.x, y: PUDDLE.y, r: 16, rgb: GREEN, a: 0.45 });
   const tower = s.tower.active > 0;
   const pulse = tower ? 0.8 + 0.2 * Math.sin(t * 5) : 0.9 + 0.1 * Math.sin(t * 1.5);
   lights.push({ x: PROPS.crystal.x, y: PROPS.crystal.y, r: tower ? 60 : 44, rgb: CYAN, a: (tower ? 0.95 : 0.6) * pulse });
-  lights.push({ x: TABLE_LANTERN.x, y: TABLE_LANTERN.y + 6, r: 64, rgb: WARM, a: 0.85 * flick(3) });
-  lights.push({ x: GATE_LANTERN.x, y: GATE_LANTERN.y + 6, r: 56, rgb: WARM, a: 0.8 * flick(7) });
-  lights.push({ x: 234, y: 212, r: 36, rgb: CANDLE, a: 0.7 * flick(131) });
-  lights.push({ x: STATIONS.table.x0 + 45, y: 214, r: 32, rgb: CANDLE, a: 0.6 * flick(151) });
+  if (tower) lights.push({ x: CIRCLE.x, y: CIRCLE.y, r: 36, rgb: CYAN, a: 0.55 * pulse });
+  lights.push({ x: TABLE_LANTERN.x, y: TABLE_LANTERN.y + 6, r: 64, rgb: WARM, a: dim(0.85, 0.5) * flick(3) });
+  lights.push({ x: GATE_LANTERN.x, y: GATE_LANTERN.y + 6, r: 56, rgb: WARM, a: dim(0.8, 0.5) * flick(7) });
+  lights.push({ x: 234, y: 212, r: 36, rgb: CANDLE, a: dim(0.7, 0.45) * flick(131) });
+  lights.push({ x: STATIONS.table.x0 + 45, y: 214, r: 32, rgb: CANDLE, a: dim(0.6, 0.4) * flick(151) });
+  lights.push({ x: FLOOR_CANDLE.x + 1, y: FLOOR_CANDLE.y - 4, r: 32, rgb: CANDLE, a: 0.7 * flick(171) });
   // the crest is lit from below so the banner always reads
-  lights.push({ x: PROPS.banner.x, y: PROPS.banner.y + 34, r: 60, rgb: CANDLE, a: hall.idle ? 0.5 : 0.85 });
+  lights.push({ x: PROPS.banner.x, y: PROPS.banner.y + 34, r: 60, rgb: CANDLE, a: dim(hall.idle ? 0.5 : 0.85, 0.4) });
   // moonlight through the window and the gate, a hint of the next hall
-  lights.push({ x: 554, y: 122, r: 44, rgb: MOON, a: 0.55 });
-  lights.push({ x: 614, y: 180, r: 48, rgb: MOON, a: 0.5 });
+  lights.push({ x: 554, y: 122, r: night > 0.5 ? 64 : 44, rgb: MOON, a: dim(0.55, 1) });
+  lights.push({ x: 614, y: 180, r: night > 0.5 ? 64 : 48, rgb: MOON, a: dim(0.5, 0.9) });
   lights.push({ x: 24, y: 196, r: 36, rgb: FIRE, a: 0.3 });
+  for (const l of frameLights) lights.push(l);
   return lights;
+}
+
+/**
+ * Moonlight from the tower window: a pale beam through the air and four
+ * panes of light on the boards. Painted into the light map.
+ */
+function paintMoonbeam(lg: Ctx, night: number): void {
+  const a = 0.16 + night * 0.34;
+  lg.save();
+  lg.globalCompositeOperation = "lighter";
+  const quad = (x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, alpha: number): void => {
+    lg.globalAlpha = alpha;
+    lg.fillStyle = `rgb(${MOON[0]},${MOON[1]},${MOON[2]})`;
+    lg.beginPath();
+    lg.moveTo(x0, y0);
+    lg.lineTo(x1, y1);
+    lg.lineTo(x2, y2);
+    lg.lineTo(x3, y3);
+    lg.closePath();
+    lg.fill();
+  };
+  // the beam, from the window down to the floor
+  quad(540, 100, 568, 100, 534, 262, 478, 262, a * 0.28);
+  // the panes on the floor, with the cross of the mullions between them
+  const fx0 = 478;
+  const fx1 = 534;
+  const fy0 = 262;
+  const fy1 = 298;
+  const skew = 14;
+  const midX = (fx0 + fx1) / 2;
+  const midY = fy0 + (fy1 - fy0) * 0.45;
+  const at = (x: number, y: number): [number, number] => [x - ((y - fy0) / (fy1 - fy0)) * skew, y];
+  const pane = (x0: number, y0: number, x1: number, y1: number): void => {
+    const p0 = at(x0, y0);
+    const p1 = at(x1, y0);
+    const p2 = at(x1, y1);
+    const p3 = at(x0, y1);
+    quad(p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1], a);
+  };
+  pane(fx0, fy0, midX - 2, midY - 1);
+  pane(midX + 2, fy0, fx1, midY - 1);
+  pane(fx0, midY + 2, midX - 2, fy1);
+  pane(midX + 2, midY + 2, fx1, fy1);
+  lg.restore();
 }
 
 function paintLight(ctx: Ctx, hall: Parameters<DrawHall>[1], t: number): void {
@@ -1661,7 +2103,14 @@ function paintLight(ctx: Ctx, hall: Parameters<DrawHall>[1], t: number): void {
   const lg = lightCtx;
   lg.globalCompositeOperation = "source-over";
   lg.globalAlpha = 1;
-  lg.drawImage(ambientMap(hall.idle), 0, 0);
+  lg.drawImage(ambientMap(hall.idle ? "idle" : "day"), 0, 0);
+  const night = nightOf(hall);
+  if (night > 0) {
+    lg.globalAlpha = night;
+    lg.drawImage(ambientMap("night"), 0, 0);
+    lg.globalAlpha = 1;
+  }
+  paintMoonbeam(lg, night);
   lg.globalCompositeOperation = "lighter";
   for (const l of lights) {
     const sprite = lightSprite(l.r, l.rgb);
@@ -1688,7 +2137,7 @@ function paintLight(ctx: Ctx, hall: Parameters<DrawHall>[1], t: number): void {
 }
 
 /** Dust drifting in the light of the torches and the moon. */
-function paintDust(ctx: Ctx, t: number, idle: boolean): void {
+function paintDust(ctx: Ctx, t: number, idle: boolean, night = 0): void {
   ctx.save();
   const spots: readonly (readonly [number, number, string])[] = [...TORCH_X.map((x) => [x, TORCH_Y - 4, C.glow] as const), [352, 190, C.fireHot], [554, 150, X.crystalLight], [TABLE_LANTERN.x, 170, C.glow]];
   spots.forEach(([cx, cy, color], si) => {
@@ -1700,20 +2149,98 @@ function paintDust(ctx: Ctx, t: number, idle: boolean): void {
       const x = cx + (hash(seed + cyc * 3.7) - 0.5) * 80 + Math.sin(t * 0.6 + seed) * 4;
       const y = cy + 40 - phase * 80 + (hash(seed + 2) - 0.5) * 30;
       const tw = 0.5 + 0.5 * Math.sin(t * 2 + seed * 3);
-      ctx.globalAlpha = (idle ? 0.25 : 0.45) * Math.sin(phase * Math.PI) * tw;
+      ctx.globalAlpha = (idle ? 0.25 : 0.45) * (1 - night * 0.6) * Math.sin(phase * Math.PI) * tw;
       px(ctx, x, y, 1, 1, color);
     }
   });
+  // motes in the moonbeam: slow, pale, more of them at night
+  for (let k = 0; k < 12; k++) {
+    const seed = 400 + k * 5.9;
+    const life = frac(t * (0.03 + hash(seed) * 0.03) + hash(seed + 1));
+    const u = hash(seed + Math.floor(t * (0.03 + hash(seed) * 0.03) + hash(seed + 1)) * 2.3);
+    const x = lerp(548, 506, life) + (u - 0.5) * 26 + Math.sin(t * 0.5 + seed) * 2;
+    const y = lerp(150, 288, life);
+    ctx.globalAlpha = (0.3 + night * 0.5) * Math.sin(life * Math.PI) * (0.6 + 0.4 * Math.sin(t * 1.7 + seed));
+    px(ctx, x, y, 1, 1, X.crystalLight);
+  }
   ctx.restore();
+}
+
+/** Small things that fly and glow in front of the light: moths, embers, fireflies. */
+function paintFlyers(ctx: Ctx, t: number, night: number): void {
+  ctx.save();
+  // moths circle the lanterns
+  const lamps = [
+    [TABLE_LANTERN.x, TABLE_LANTERN.y + 4, 2],
+    [GATE_LANTERN.x + 2, GATE_LANTERN.y + 4, 1],
+  ] as const;
+  lamps.forEach(([lx, ly, n], li) => {
+    for (let k = 0; k < n; k++) {
+      const seed = li * 9 + k * 4.3;
+      const a = t * (1.6 + hash(seed) * 0.9) + seed * 2;
+      const r = 7 + 4 * Math.sin(t * 0.7 + seed);
+      const x = lx + Math.cos(a) * r;
+      const y = ly + Math.sin(a * 1.3) * r * 0.6;
+      ctx.globalAlpha = 0.85;
+      px(ctx, x, y, 1, 1, X.moth);
+      if (Math.floor(t * 12 + k) % 2 === 0) px(ctx, x - 1, y - 1, 1, 1, X.moth);
+      else px(ctx, x + 1, y - 1, 1, 1, X.moth);
+    }
+  });
+  // embers drift out of the hearth into the room
+  const embers = 4 + Math.round(night * 5);
+  for (let k = 0; k < embers; k++) {
+    const life = frac(t * (0.12 + hash(k * 2.9) * 0.08) + hash(k * 5.7));
+    const cyc = Math.floor(t * (0.12 + hash(k * 2.9) * 0.08) + hash(k * 5.7));
+    const dir = hash(k * 3.3 + cyc * 1.9) - 0.5;
+    const x = 352 + dir * 30 + dir * life * 90 + Math.sin(life * 9 + k) * 3;
+    const y = 206 - life * (60 + hash(k * 7.1 + cyc) * 50);
+    ctx.globalAlpha = Math.sin(Math.min(1, life * 1.4) * Math.PI) * 0.9;
+    px(ctx, x, y, 1, 1, life < 0.35 ? C.fireHot : life < 0.7 ? C.fire : X.emberGlow);
+  }
+  // fireflies wander in through the gate at night
+  if (night > 0.25) {
+    const amount = clamp01((night - 0.25) / 0.35);
+    for (let k = 0; k < 6; k++) {
+      const seed = k * 6.7 + 1;
+      const x = 606 - k * 16 + Math.sin(t * 0.31 + seed) * 14 + Math.sin(t * 0.9 + seed * 2) * 3;
+      const y = 196 + k * 9 + Math.sin(t * 0.47 + seed * 3) * 12;
+      const blink = 0.5 + 0.5 * Math.sin(t * 1.9 + seed * 5);
+      if (blink < 0.35) continue;
+      ctx.globalAlpha = amount * blink;
+      px(ctx, x, y, 1, 1, X.firefly);
+      ctx.globalAlpha = amount * blink * 0.35;
+      px(ctx, x - 1, y, 3, 1, X.firefly);
+      px(ctx, x, y - 1, 1, 3, X.firefly);
+    }
+  }
+  ctx.restore();
+}
+
+/** The candle stub at the front edge: flame and running wax. */
+function paintFloorCandle(ctx: Ctx, t: number): void {
+  const c = FLOOR_CANDLE;
+  flames(ctx, c.x, c.y - 1, 2, 4, t, 171);
 }
 
 export const drawHallFront: DrawHall = (ctx, hall, t) => {
   const s = hall.stations;
+  const night = nightOf(hall);
   if (s.forge.active > 0) paintSparks(ctx, t);
   paintSteam(ctx, t, s.kitchen.active > 0);
   paintForeground(ctx);
+  paintFloorCandle(ctx, t);
   paintLight(ctx, hall, t);
-  paintDust(ctx, t, hall.idle);
+  paintDust(ctx, t, hall.idle, night);
+  paintFlyers(ctx, t, night);
+  if (frameShine.length > 0) {
+    ctx.save();
+    for (const q of frameShine) {
+      ctx.globalAlpha = clamp01(q.alpha);
+      px(ctx, q.x, q.y, q.w, q.h, q.color);
+    }
+    ctx.restore();
+  }
   // trophies hang high where no torch reaches; they keep a glint of their own
   paintTrophies(ctx, hall.trophies);
 };

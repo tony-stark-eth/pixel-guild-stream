@@ -175,6 +175,8 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     if (chat.commands.enabled) {
       const responder = new Responder({
         allow: chat.commands.allow,
+        greet: chat.commands.greet,
+        ignoreIds: [creds.credentials.broadcasterId, creds.credentials.chatUserId],
         herald,
         isPaused: () => gate.paused,
         cheer: () => deliver({ type: "viewer.cheered", ts: now() }),
@@ -185,8 +187,8 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       listener = createListener({
         api: client.api,
         onMessage: (m) => {
-          const cmd = parseCommand(m.text, { id: m.userId, login: m.login });
-          if (cmd) responder.handle(cmd);
+          const user = { id: m.userId, login: m.login };
+          responder.onMessage(user, parseCommand(m.text, user));
         },
         ...(deps.createSocket ? { createSocket: deps.createSocket } : {}),
         ...(deps.setTimer ? { setTimer: deps.setTimer } : {}),

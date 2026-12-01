@@ -11,6 +11,8 @@ import type { FrameView, LinkStatus } from "../view.ts";
 export interface StageOptions {
   /** Show only this project. Default: the project of the first session event. */
   project?: string;
+  /** Shared hall (rule 26): stage every project together. `project` is then ignored. */
+  shared?: boolean;
   /**
    * Divides the waiting times that depend on real time (agent expiry), for
    * replays that run faster than life. Default 1.
@@ -50,6 +52,44 @@ export interface Stage {
 }
 
 export type CreateStage = (options?: StageOptions) => Stage;
+
+/**
+ * The director owns one stage per project and decides which hall is on
+ * screen (docs/m2-renderer.md, rule 24). It is as DOM-free and deterministic
+ * as the stage: it looks only at events and stepped time.
+ */
+export interface DirectorOptions {
+  /** Pin this project: one hall, no switching, exactly the old behaviour. */
+  project?: string;
+  /**
+   * "shared" (default): one hall for every project (rule 26), one stage, no curtain.
+   * "tour": one hall per project, the director follows the activity (rule 24).
+   * Ignored when `project` is set.
+   */
+  mode?: "shared" | "tour";
+  /** As in StageOptions; also divides the director's own waiting times. */
+  pace?: number;
+  /** Each hall gets its own seed derived from this one and its project id. */
+  seed?: number;
+  /** What earlier halls remembered; each stage takes the entry of its project. */
+  memories?: StageMemory[];
+}
+
+export interface Director {
+  /** Feed one validated event. Every stage sees every event. */
+  apply(event: StreamEvent): void;
+  setLink(status: LinkStatus): void;
+  /** Steps every stage, so a hall that comes on screen is already up to date. */
+  step(dtSeconds: number): void;
+  /** The hall on screen, with `curtain` set while halls change. */
+  view(): FrameView;
+  /** Project id of the hall on screen; null until a project is known. */
+  current(): string | null;
+  /** One entry per hall that has something to remember. */
+  memories(): StageMemory[];
+}
+
+export type CreateDirector = (options?: DirectorOptions) => Director;
 
 /** Where events come from: the WebSocket of `ccstream run|replay`, or the built-in demo. */
 export interface EventSource {

@@ -3,13 +3,15 @@
  * fixed replies. Replies go out through the herald's throttled send path.
  */
 import { REPLIES, projectReply } from "./commands.ts";
-import type { CommandName, ParsedCommand } from "./commands.ts";
+import type { ChatUser, CommandName, ParsedCommand } from "./commands.ts";
 import type { FeedbackStore } from "./feedback.ts";
 
 export const COMMAND_COOLDOWN_MS = 30_000;
 export const USER_COOLDOWN_MS = 20_000;
 export const CHEER_COOLDOWN_MS = 10_000;
 export const NOTED_COOLDOWN_MS = 60_000;
+export const GREET_COOLDOWN_MS = 120_000;
+export const MAX_SEEN = 5000;
 
 /** What the responder needs from the herald. */
 export interface ReplyPort {
@@ -27,6 +29,10 @@ export interface ResponderOptions {
   /** Emits `viewer.cheered` to the sinks. */
   cheer: () => void;
   feedback: FeedbackStore;
+  /** Greet each new chatter once per run. Default false. */
+  greet?: boolean;
+  /** Chatters that are never greeted (the broadcaster, the bot account). */
+  ignoreIds?: readonly string[];
   now?: () => number;
   /** Status-only warnings, never viewer text. */
   warn?: (line: string) => void;
@@ -41,11 +47,37 @@ export class Responder {
   #lastCheer = -Infinity;
   #lastNoted = -Infinity;
   #warned = false;
+  /** Chatter ids already greeted (or counted as greeted), oldest first. */
+  readonly #seen = new Set<string>();
+  #lastGreet = -Infinity;
 
   constructor(o: ResponderOptions) {
     this.#o = o;
     this.#allow = new Set(o.allow);
     this.#now = o.now ?? Date.now;
+  }
+
+  /**
+   * Every chat message goes through here, command or not. The viewer's text
+   * and login are not kept: only the id is remembered, in memory.
+   */
+  onMessage(user: ChatUser, cmd: ParsedCommand | null): void {
+    if (cmd) this.handle(cmd);
+    if (!this.#o.greet || this.#seen.has(user.id) || this.#o.ignoreIds?.includes(user.id)) return;
+    // Someone who asks for help or the explanation already gets one.
+    if (cmd && (cmd.name === "help" || cmd.name === "about")) return this.#markSeen(user.id);
+    if (this.#o.isPaused()) return; // stays unwelcomed
+    const now = this.#now();
+    if (now - this.#lastGreet >= GREET_COOLDOWN_MS) {
+      this.#lastGreet = now;
+      this.#o.herald.say(REPLIES.greet);
+    }
+    this.#markSeen(user.id);
+  }
+
+  #markSeen(id: string): void {
+    this.#seen.add(id);
+    if (this.#seen.size > MAX_SEEN) this.#seen.delete(this.#seen.values().next().value!);
   }
 
   handle(cmd: ParsedCommand): void {
@@ -87,8 +119,8 @@ export class Responder {
     this.#byCommand.set(cmd.name, now);
     this.#markUser(cmd.user.id, now);
 
-    if (cmd.name === "help") {
-      this.#o.herald.say(REPLIES.help);
+    if (cmd.name === "help" || cmd.name === "about") {
+      this.#o.herald.say(REPLIES[cmd.name]);
     } else if (paused) {
       this.#o.herald.say(REPLIES.resting);
     } else if (cmd.name === "project") {

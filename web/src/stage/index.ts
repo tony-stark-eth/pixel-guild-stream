@@ -4,7 +4,7 @@
  */
 import type { AgentKind, ModelFamily, StreamEvent, ToolKind } from "../../../src/events.ts";
 import { CYCLE_SECONDS } from "../art/sprites.ts";
-import { FLOOR_BOTTOM, FLOOR_TOP, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
+import { FLOOR_BOTTOM, FLOOR_TOP, LEAD_HOMES, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type {
   ActorView,
@@ -14,19 +14,28 @@ import type {
   ItemId,
   LinkStatus,
   Pose,
+  RosterEntry,
   StationId,
   StationView,
   TickerLine,
 } from "../view.ts";
-import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL } from "../view.ts";
+import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
 import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
 import { createRng } from "./rng.ts";
-import { clock, strings } from "./strings.ts";
+import { CLASS_BY_KIND, CLASS_UNKNOWN, NAMES, SAY, clock, hash, strings } from "./strings.ts";
 
 const MIN_DWELL = 3;
 const FILE_BUBBLE = 2.5;
+const SAY_SECONDS = 2.5;
+const SAY_GAP = 6;
+const SAY_MAX = 3;
+/** Bubble rank: think < say < file < ok/fail. */
+const RANK_THINK = 1;
+const RANK_SAY = 2;
+const RANK_FILE = 3;
+const RANK_RESULT = 4;
 const FAIL_BUBBLE = 1;
 const THINK_MIN = 1.5;
 const THINK_MAX = 4;
@@ -36,6 +45,20 @@ const CARRY_SECONDS = 0.6;
 const HANDOVER_WINDOW = 2;
 const HANDOVER_MAX = 3;
 const MAX_DRAWN = 16;
+/** Shared hall (rule 26). */
+const MAX_DRAWN_SHARED = 18;
+const LEAD_LABEL_MAX = 20;
+const ACTIVITY_HALF_LIFE = 45;
+const ACTIVITY_WEIGHT: Partial<Record<StreamEvent["type"], number>> = {
+  "tool.started": 1,
+  thinking: 0.3,
+  "agent.spawned": 2,
+  "commit.pushed": 2,
+  "order.received": 3,
+  "ci.finished": 3,
+  "pr.opened": 4,
+  "pr.merged": 8,
+};
 const EXPIRE_IDLE = 90;
 const EXPIRE_OPEN = 900;
 const RESIDENT_MAX = 8;
@@ -72,6 +95,7 @@ interface Leg {
   pose: Pose;
   item: ItemId | null;
   file: string | null;
+  tool: ToolKind | null;
   /** Errand: seconds to stay. */
   hold: number;
   bubble: Bubble | null;
@@ -98,9 +122,15 @@ interface BubbleState {
 
 interface Actor {
   key: string;
+  project: string;
+  /** Index of the lead home (shared hall), -1 for none. */
+  home: number;
   session: string;
   agent: string;
   label: string;
+  /** Fixed first name from the list in strings.ts (rule 25). */
+  name: string;
+  lastSay: number;
   lead: boolean;
   model: ModelFamily;
   kind: AgentKind;
@@ -127,6 +157,15 @@ interface Actor {
   resident: boolean;
   residentSince: number;
   drawn: boolean;
+}
+
+/** A project in the shared hall (rule 26). */
+interface Proj {
+  id: string;
+  team: number;
+  label: string;
+  goals: { text: string; due?: string }[];
+  activity: number;
 }
 
 interface Fx {
@@ -178,6 +217,7 @@ function makeLeg(p: Partial<Leg> & Pick<Leg, "kind" | "station" | "x" | "y">): L
     pose: "stand",
     item: null,
     file: null,
+    tool: null,
     hold: 0,
     bubble: null,
     dwellUntil: 0,
@@ -191,7 +231,9 @@ function makeLeg(p: Partial<Leg> & Pick<Leg, "kind" | "station" | "x" | "y">): L
 
 export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   const pace = options.pace !== undefined && options.pace > 0 ? options.pace : 1;
-  const rng = createRng(options.seed ?? 1);
+  const seed = options.seed ?? 1;
+  const shared = options.shared === true;
+  const rng = createRng(seed);
   const door = slotAt("door", 0);
 
   let t = 0;
@@ -201,11 +243,12 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let gate = false;
   let delaySeconds: number | undefined;
 
-  let title = "";
+  let title = shared ? strings.title : "";
   let goals: { text: string; due?: string }[] = [];
   let theme = "forge";
 
   const actors = new Map<string, Actor>();
+  const projects = new Map<string, Proj>();
   const claims = new Map<string, string>();
   const sessionIdle = new Map<string, boolean>();
   let effects: Fx[] = [];
@@ -220,10 +263,11 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   /** Takes the remembered numbers once, as soon as the project is known. */
   function seedMemory(): void {
-    if (!pendingMemory || project === null) return;
+    if (!pendingMemory) return;
+    if (!shared && project === null) return;
     const m = pendingMemory;
     pendingMemory = null;
-    if (m.project !== project) return;
+    if (m.project !== (shared ? "*" : project)) return;
     [counts.deeds, counts.agents, counts.commits, counts.prs] = m.counters as [number, number, number, number];
     trophies = m.trophies;
     notes = m.notes;
@@ -237,6 +281,35 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   const cards = createCards(pace);
   const critters = createCritters(rng, pace, (x, y) => addEffect({ kind: "poof", age: 0, x, y }));
   critters.ensure();
+
+  function projOf(id: string): Proj {
+    let pr = projects.get(id);
+    if (!pr) {
+      pr = { id, team: projects.size % TEAM_COLOURS, label: "", goals: [], activity: 0 };
+      projects.set(id, pr);
+    }
+    return pr;
+  }
+
+  /** Lead tag in the shared hall: the project label, cut to 20 characters. */
+  function leadTag(a: Actor): string {
+    const label = projects.get(a.project)?.label ?? "";
+    if (label === "") return strings.lead;
+    const chars = [...label];
+    return chars.length > LEAD_LABEL_MAX ? `${chars.slice(0, LEAD_LABEL_MAX - 1).join("")}…` : label;
+  }
+
+  /** Goals of every project, by date; undated ones last. */
+  function sharedGoals(): { text: string; due?: string }[] {
+    const all: { text: string; due?: string }[] = [];
+    for (const pr of projects.values()) all.push(...pr.goals);
+    const key = (g: { due?: string }): string => g.due ?? "9999-99-99";
+    return all.map((g, i) => ({ g, i })).sort((p, q) => (key(p.g) < key(q.g) ? -1 : key(p.g) > key(q.g) ? 1 : p.i - q.i)).map((x) => x.g);
+  }
+
+  function activityLevel(a: number): 0 | 1 | 2 | 3 {
+    return a < 1 ? 0 : a < 5 ? 1 : a < 15 ? 2 : 3;
+  }
 
   function counters(): { label: string; value: number }[] {
     return [
@@ -266,8 +339,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     return true;
   }
 
-  function pushTicker(ts: number, text: string, tone: TickerLine["tone"] = "plain"): void {
-    ticker.unshift({ time: clock(ts), text, tone });
+  function pushTicker(ts: number, text: string, tone: TickerLine["tone"] = "plain", forProject?: string): void {
+    const pr = shared && forProject !== undefined ? projects.get(forProject) : undefined;
+    ticker.unshift({ time: clock(ts), text, tone, ...(pr ? { team: pr.team } : {}) });
     if (ticker.length > TICKER_MAX) ticker.length = TICKER_MAX;
   }
 
@@ -349,6 +423,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         overflow: true,
         item: ITEM_FOR_TOOL[p.tool],
         file: p.file,
+        tool: p.tool,
         carry,
       });
     }
@@ -361,12 +436,29 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       slot,
       item: ITEM_FOR_TOOL[p.tool],
       file: p.file,
+      tool: p.tool,
       carry,
     });
   }
 
-  function homeLeg(): Leg {
-    const p = slotAt("desk", 0);
+  /** Where a lead stands: desk slot 0, or in the shared hall its own place (rule 26). */
+  function homeFor(a: Actor): Point {
+    if (!shared || a.home <= 0) return slotAt("desk", 0);
+    return LEAD_HOMES[a.home] ?? slotAt("desk", 0);
+  }
+
+  /** Where the agents of a lead report: the desk, or next to a lead with its own place. */
+  function reportPoint(a: Actor): Point {
+    const lead = shared ? actors.get(`${a.session}/lead`) : undefined;
+    if (lead && lead.home > 0) {
+      const h = homeFor(lead);
+      return { x: Math.min(W, h.x + 16), y: h.y };
+    }
+    return slotAt("desk", 1);
+  }
+
+  function homeLeg(a: Actor): Leg {
+    const p = homeFor(a);
     return makeLeg({ kind: "idle", station: "desk", x: p.x, y: p.y, hold: Infinity });
   }
 
@@ -417,15 +509,20 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   function createActor(
     session: string,
     agent: string,
+    project: string,
     opts: { model?: ModelFamily; kind?: AgentKind; silent?: boolean } = {},
   ): Actor {
     const lead = agent === "lead";
     const model = opts.model ?? modelOfRef(agent);
     const a: Actor = {
       key: `${session}/${agent}`,
+      project,
+      home: -1,
       session,
       agent,
       label: "",
+      name: "",
+      lastSay: -Infinity,
       lead,
       model,
       kind: opts.kind ?? (lead ? "lead" : "general"),
@@ -452,28 +549,81 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       residentSince: 0,
       drawn: false,
     };
+    a.name = pickName(session, agent);
+    if (shared) {
+      projOf(project);
+      if (lead) {
+        for (let i = 0; i < LEAD_HOMES.length && a.home < 0; i++) {
+          if (!claims.has(`home:${i}`)) {
+            claims.set(`home:${i}`, a.key);
+            a.home = i;
+          }
+        }
+        if (a.home < 0) a.home = hash(a.key) % LEAD_HOMES.length;
+      }
+    }
     a.label = labelOf(a);
     actors.set(a.key, a);
     if (!sessionIdle.has(session)) sessionIdle.set(session, false);
     counts.agents++;
     if (!opts.silent) {
       addEffect({ kind: "poof", age: 0, x: door.x, y: door.y });
-      if (!lead) pushTicker(lastTs, strings.joined(a.agent));
+      if (!lead) {
+        pushTicker(lastTs, strings.joined(rankName(a)), "plain", project);
+        say(a, pick(SAY.greeting));
+      }
     }
     return a;
   }
 
   function labelOf(a: Actor): string {
-    if (!a.lead) return a.agent;
-    return a.model === "other" ? strings.lead : capitalise(a.model);
+    if (a.lead) return shared ? leadTag(a) : strings.lead;
+    return `${CLASS_BY_KIND[a.kind] ?? CLASS_UNKNOWN} ${a.name}`;
   }
 
-  function getActor(session: string, agent: string): Actor {
-    return actors.get(`${session}/${agent}`) ?? createActor(session, agent);
+  function rankName(a: Actor): string {
+    return strings.rank(a.label, a.model);
+  }
+
+  /** Name from the fixed list: from seed, session and agent; unused in the hall if possible. */
+  function pickName(session: string, agent: string): string {
+    const used = new Set<string>();
+    for (const o of actors.values()) used.add(o.name);
+    const start = hash(`${seed}/${session}/${agent}`) % NAMES.length;
+    for (let i = 0; i < NAMES.length; i++) {
+      const n = NAMES[(start + i) % NAMES.length] as string;
+      if (!used.has(n)) return n;
+    }
+    return NAMES[start] as string;
+  }
+
+  function pick<T>(items: readonly T[]): T {
+    return rng.pick(items);
+  }
+
+  /** Rule 25: a fixed sentence; one per figure every 6 s, three in the hall at most. */
+  function say(a: Actor, text: string): boolean {
+    if (t - a.lastSay < SAY_GAP) return false;
+    if (a.bubble && a.bubble.until > t && a.bubble.rank > RANK_SAY) return false;
+    let active = 0;
+    for (const o of actors.values()) if (o.bubble && o.bubble.b.kind === "say" && o.bubble.until > t) active++;
+    if (active >= SAY_MAX && !(a.bubble && a.bubble.b.kind === "say" && a.bubble.until > t)) return false;
+    a.lastSay = t;
+    a.bubble = { b: { kind: "say", text }, until: t + SAY_SECONDS, rank: RANK_SAY };
+    return true;
+  }
+
+  function sayForTool(a: Actor, tool: ToolKind): void {
+    say(a, a.lead && tool === "delegate" ? pick(SAY.leadDelegates) : pick(SAY.tool[tool]));
+  }
+
+  function getActor(session: string, agent: string, project: string): Actor {
+    return actors.get(`${session}/${agent}`) ?? createActor(session, agent, project);
   }
 
   function removeActor(a: Actor, withPoof: boolean): void {
     release(a);
+    if (a.home >= 0 && claims.get(`home:${a.home}`) === a.key) claims.delete(`home:${a.home}`);
     actors.delete(a.key);
     if (withPoof) addEffect({ kind: "poof", age: 0, x: door.x, y: door.y });
   }
@@ -485,7 +635,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   function finishAgent(a: Actor, ok: boolean | null): void {
-    const p = slotAt("desk", 1);
+    const p = reportPoint(a);
     a.pending = null;
     a.open.clear();
     a.lastTool = null;
@@ -534,7 +684,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         leg.item = ITEM_FOR_TOOL[target.tool];
         leg.dwellUntil = Math.max(leg.dwellUntil, t + MIN_DWELL);
         a.pending = null;
-        if (target.file) setBubble(a, { kind: "file", text: target.file }, FILE_BUBBLE, 2);
+        if (target.file) setBubble(a, { kind: "file", text: target.file }, FILE_BUBBLE, RANK_FILE);
+        else sayForTool(a, target.tool);
         return;
       }
       if (t < leg.dwellUntil) {
@@ -628,9 +779,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (Math.abs(cx - a.x) > 0.5) a.facing = cx > a.x ? 1 : -1;
     if (leg.kind === "work") {
       leg.dwellUntil = t + MIN_DWELL;
-      if (leg.file) setBubble(a, { kind: "file", text: leg.file }, FILE_BUBBLE, 2);
+      if (leg.file) setBubble(a, { kind: "file", text: leg.file }, FILE_BUBBLE, RANK_FILE);
+      else if (leg.tool) sayForTool(a, leg.tool);
     } else if (leg.kind === "errand" && leg.bubble) {
-      setBubble(a, leg.bubble, REPORT_SECONDS, 3);
+      setBubble(a, leg.bubble, REPORT_SECONDS, RANK_RESULT);
     }
   }
 
@@ -699,7 +851,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     const wait = hallIdle() && !a.lead ? 0 : IDLE_WAIT;
     if (a.idleFor < wait) return;
     a.settled = true;
-    if (a.lead) a.legs = [homeLeg()];
+    if (a.lead) a.legs = [homeLeg(a)];
     else if (!trySeat(a)) a.legs = [restLeg(a)];
   }
 
@@ -718,10 +870,42 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       if (p.lastEvent !== q.lastEvent) return q.lastEvent - p.lastEvent;
       return p.key < q.key ? -1 : p.key > q.key ? 1 : 0;
     });
-    candidates.forEach((a, i) => {
-      a.drawn = i < MAX_DRAWN;
-    });
-    crowd = Math.max(0, candidates.length - MAX_DRAWN);
+    if (!shared) {
+      candidates.forEach((a, i) => {
+        a.drawn = i < MAX_DRAWN;
+      });
+      crowd = Math.max(0, candidates.length - MAX_DRAWN);
+      return;
+    }
+    // Rule 26: every lead is drawn; the other places go round the teams.
+    let drawn = 0;
+    const lists = new Map<string, Actor[]>();
+    for (const id of projects.keys()) lists.set(id, []);
+    for (const a of candidates) {
+      if (a.lead) {
+        a.drawn = true;
+        drawn++;
+      } else {
+        const list = lists.get(a.project) ?? [];
+        list.push(a);
+        lists.set(a.project, list);
+      }
+    }
+    const queues = [...lists.values()].map((l) => [...l]);
+    let more = true;
+    while (more && drawn < MAX_DRAWN_SHARED) {
+      more = false;
+      for (const q of queues) {
+        const a = q.shift();
+        if (!a) continue;
+        more = true;
+        if (drawn < MAX_DRAWN_SHARED) {
+          a.drawn = true;
+          drawn++;
+        }
+      }
+    }
+    crowd = candidates.length - drawn;
   }
 
   /** Rule 10: more than 8 residents, or a rest of 10 minutes: the oldest walks to the door. */
@@ -764,6 +948,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       a.phaseT += dt;
     }
     sendResidentsHome();
+    if (shared) {
+      const decay = 0.5 ** (dt / (ACTIVITY_HALF_LIFE / pace));
+      for (const pr of projects.values()) pr.activity *= decay;
+    }
     stepLife(dt);
     effects = effects.filter((f) => t - f.start < EFFECT_SECONDS[f.v.kind]);
     recomputeDrawn();
@@ -771,8 +959,12 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   // ---------------------------------------------------------------- events
 
-  function cheerAll(): void {
-    for (const a of actors.values()) if (!a.leaving) a.cheerUntil = t + CHEER_SECONDS;
+  /** Everybody cheers; in the shared hall only the project the news is about. */
+  function cheerAll(forProject?: string): void {
+    for (const a of actors.values()) {
+      if (shared && forProject !== undefined && a.project !== forProject) continue;
+      if (!a.leaving) a.cheerUntil = t + CHEER_SECONDS;
+    }
   }
 
   /** A viewer cheered: idle, drawn figures cheer. At most once per 10 s, never while paused. */
@@ -801,7 +993,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       a.open.add(SNAPSHOT_CALL);
       leg.dwellUntil = t;
     } else if (a.lead) {
-      leg = homeLeg();
+      leg = homeLeg(a);
     } else {
       const slot = claim(a, "table", false);
       leg = slot >= 0 ? sitLeg(slot) : restLeg(a);
@@ -820,9 +1012,18 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function applySnapshot(e: Extract<StreamEvent, { type: "snapshot" }>): void {
     delaySeconds = e.delay;
-    if (project === null && e.projects[0]) project = e.projects[0].id;
+    if (!shared && project === null && e.projects[0]) project = e.projects[0].id;
     seedMemory();
-    const info = e.projects.find((p) => p.id === project);
+    if (shared) {
+      for (const p of e.projects) {
+        const pr = projOf(p.id);
+        pr.label = p.label;
+        pr.goals = p.goals.map((g) => (g.due ? { text: g.text, due: g.due } : { text: g.text }));
+      }
+      goals = sharedGoals();
+      for (const a of actors.values()) a.label = labelOf(a);
+    }
+    const info = shared ? undefined : e.projects.find((p) => p.id === project);
     if (info) {
       title = info.label;
       theme = info.theme;
@@ -839,7 +1040,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     const seen = new Set<string>();
     const idle = new Map<string, boolean>();
     for (const s of e.sessions) {
-      if (s.project !== project) continue;
+      if (!shared && s.project !== project) continue;
       idle.set(s.session, s.state === "idle");
       for (const ag of s.agents) {
         const key = `${s.session}/${ag.agent}`;
@@ -850,7 +1051,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
           existing.kind = ag.kind;
           existing.label = labelOf(existing);
         } else {
-          const a = createActor(s.session, ag.agent, { model: ag.model, kind: ag.kind, silent: true });
+          const a = createActor(s.session, ag.agent, s.project, { model: ag.model, kind: ag.kind, silent: true });
           placeStatic(a, ag.tool);
         }
       }
@@ -877,7 +1078,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       applySnapshot(e);
       return;
     }
-    if (project === null) {
+    if (shared) {
+      const pr = projOf(e.project);
+      pr.activity += ACTIVITY_WEIGHT[e.type] ?? 0;
+    } else if (project === null) {
       project = e.project;
       seedMemory();
     } else if (e.project !== project) return;
@@ -886,7 +1090,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     switch (e.type) {
       case "session.started": {
         sessionIdle.set(e.session, false);
-        if (!actors.has(`${e.session}/lead`)) createActor(e.session, "lead");
+        if (!actors.has(`${e.session}/lead`)) createActor(e.session, "lead", e.project);
         break;
       }
       case "session.idle":
@@ -903,19 +1107,19 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       case "order.received": {
         addEffect({ kind: "order", age: 0 });
         notes = Math.min(NOTES_MAX, notes + 1);
-        pushTicker(e.ts, strings.order);
+        pushTicker(e.ts, strings.order, "plain", e.project);
         const board = slotAt("board", 0);
         for (const lead of leadsOf(e.session)) {
           errand(lead, [
             makeLeg({ kind: "errand", station: "board", x: board.x, y: board.y, hold: BOARD_SECONDS }),
-            homeLeg(),
+            homeLeg(lead),
           ]);
         }
         break;
       }
       case "agent.spawned": {
         const existing = actors.get(`${e.session}/${e.agent}`);
-        const a = existing ?? createActor(e.session, e.agent, { model: e.model, kind: e.kind });
+        const a = existing ?? createActor(e.session, e.agent, e.project, { model: e.model, kind: e.kind });
         if (existing) {
           existing.model = e.model;
           existing.kind = e.kind;
@@ -923,7 +1127,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         } else if (e.parent && !a.lead) {
           spawnTimes = spawnTimes.filter((x) => t - x <= HANDOVER_WINDOW);
           if (spawnTimes.length < HANDOVER_MAX) {
-            const p = slotAt("desk", 1);
+            const p = reportPoint(a);
             a.legs = [
               makeLeg({
                 kind: "errand",
@@ -946,12 +1150,12 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         const a = actors.get(`${e.session}/${e.agent}`);
         if (!a || a.leaving) break;
         touch(a);
-        pushTicker(e.ts, e.ok === false ? strings.finishedFail(e.agent) : strings.finishedOk(e.agent), e.ok === false ? "bad" : "plain");
+        pushTicker(e.ts, e.ok === false ? strings.finishedFail(rankName(a)) : strings.finishedOk(rankName(a)), e.ok === false ? "bad" : "plain", e.project);
         finishAgent(a, e.ok);
         break;
       }
       case "tool.started": {
-        const a = getActor(e.session, e.agent);
+        const a = getActor(e.session, e.agent, e.project);
         touch(a);
         if (a.leaving) break;
         a.open.add(e.call);
@@ -959,7 +1163,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         startTool(a, { tool: e.tool, file: e.file ?? null });
         if (e.file && t - lastFileLine >= FILE_LINE_GAP) {
           lastFileLine = t;
-          pushTicker(e.ts, strings.working(e.agent, e.file));
+          pushTicker(e.ts, strings.working(rankName(a), e.file), "plain", e.project);
         }
         break;
       }
@@ -969,17 +1173,17 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         if (!a) break;
         touch(a);
         if (!a.open.delete(e.call)) a.open.delete(SNAPSHOT_CALL);
-        if (e.ok === false && !a.leaving) setBubble(a, { kind: "fail" }, FAIL_BUBBLE, 3);
+        if (e.ok === false && !a.leaving) setBubble(a, { kind: "fail" }, FAIL_BUBBLE, RANK_RESULT);
         break;
       }
       case "thinking": {
-        const a = getActor(e.session, e.agent);
+        const a = getActor(e.session, e.agent, e.project);
         touch(a);
         if (a.leaving) break;
         const seconds = Math.min(THINK_MAX, Math.max(THINK_MIN, (e.ms ?? THINK_DEFAULT * 1000) / 1000));
         a.thinkUntil = t + seconds;
         a.idleFor = 0;
-        setBubble(a, { kind: "think" }, seconds, 1);
+        if (!(rng.int(3) === 0 && say(a, pick(SAY.thought)))) setBubble(a, { kind: "think" }, seconds, RANK_THINK);
         break;
       }
       case "message.sent": {
@@ -990,14 +1194,15 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         if (!from.drawn) break;
         const to = e.to ? actors.get(`${e.session}/${e.to}`) : undefined;
         if (to) touch(to);
+        if (to && to.drawn) say(to, pick(SAY.message));
         const dest = to && to.drawn ? { x: to.x, y: to.y } : { x: door.x, y: door.y };
         addEffect({ kind: "courier", age: 0, fromX: from.x, fromY: from.y, toX: dest.x, toY: dest.y });
         break;
       }
       case "context.compacted": {
-        pushTicker(e.ts, strings.compacted);
-        const p = slotAt("desk", 0);
+        pushTicker(e.ts, strings.compacted, "plain", e.project);
         for (const lead of leadsOf(e.session)) {
+          const p = homeFor(lead);
           errand(lead, [
             makeLeg({ kind: "errand", station: "desk", x: p.x, y: p.y, hold: MEDITATE_SECONDS, pose: "meditate" }),
           ]);
@@ -1007,31 +1212,38 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       case "commit.pushed":
         counts.commits += e.count;
         addEffect({ kind: "cart", age: 0, label: strings.cartCommits(e.count) });
-        pushTicker(e.ts, strings.pushed(e.count, e.branch));
+        pushTicker(e.ts, strings.pushed(e.count, e.branch), "plain", e.project);
         break;
       case "pr.opened":
         addEffect({ kind: "cart", age: 0, label: strings.prLabel(e.number) });
-        pushTicker(e.ts, strings.prOpened(e.number, e.title));
+        pushTicker(e.ts, strings.prOpened(e.number, e.title), "plain", e.project);
         break;
       case "pr.merged":
         counts.prs++;
         trophies++;
         addEffect({ kind: "chest", age: 0, label: strings.prLabel(e.number) });
-        cards.merged({ number: e.number, title: e.title, additions: e.additions, deletions: e.deletions, files: e.files });
-        pushTicker(e.ts, strings.prMerged(e.number, e.title), "good");
-        cheerAll();
+        cards.merged({ number: e.number, title: e.title, additions: e.additions, deletions: e.deletions, files: e.files }, who(e.project));
+        pushTicker(e.ts, strings.prMerged(e.number, e.title), "good", e.project);
+        cheerAll(e.project);
         break;
       case "ci.finished":
         if (e.ok) {
           addEffect({ kind: "fanfare", age: 0 });
-          cheerAll();
+          cheerAll(e.project);
         } else {
           addEffect({ kind: "alarm", age: 0 });
-          cards.ciFailed(e.pr);
+          cards.ciFailed(e.pr, who(e.project));
         }
-        pushTicker(e.ts, e.ok ? strings.ciOk : strings.ciFail, e.ok ? "good" : "bad");
+        pushTicker(e.ts, e.ok ? strings.ciOk : strings.ciFail, e.ok ? "good" : "bad", e.project);
         break;
     }
+  }
+
+  /** Whose result a card is about (shared hall only). */
+  function who(id: string): { team: number; label: string } | undefined {
+    if (!shared) return undefined;
+    const pr = projOf(id);
+    return { team: pr.team, label: pr.label || pr.id };
   }
 
   function setLink(next: LinkStatus): void {
@@ -1040,6 +1252,17 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   // ------------------------------------------------------------------ view
+
+  function roster(): RosterEntry[] {
+    const present = new Map<string, number>();
+    for (const a of actors.values()) if (!a.leaving) present.set(a.project, (present.get(a.project) ?? 0) + 1);
+    return [...projects.values()].map((pr) => ({
+      team: pr.team,
+      label: pr.label || pr.id,
+      level: activityLevel(pr.activity),
+      agents: present.get(pr.id) ?? 0,
+    }));
+  }
 
   function view(): FrameView {
     recomputeDrawn();
@@ -1062,6 +1285,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         label: a.label,
         lead: a.lead,
         look: { model: a.model, kind: a.kind, variant: a.variant },
+        ...(shared ? { team: projOf(a.project).team } : {}),
         x: a.x,
         y: a.y,
         facing: a.facing,
@@ -1088,15 +1312,16 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         ticker: ticker.map((l) => ({ ...l })),
         counters: counters(),
         crowd,
+        ...(shared ? { roster: roster() } : {}),
       },
     };
   }
 
   function memory(): StageMemory | null {
-    if (project === null) return null;
+    if (shared ? projects.size === 0 : project === null) return null;
     return {
       version: 1,
-      project,
+      project: shared ? "*" : (project as string),
       counters: [counts.deeds, counts.agents, counts.commits, counts.prs],
       trophies,
       notes,

@@ -2,6 +2,10 @@
  * Preview of hall, effects and HUD with fixed FrameViews.
  *
  *   hall.html?case=busy|idle|paused|offline|fanfare|alarm|chest|cart|order|courier|crowd|empty
+ *                 |night|residents|critters|card-merged|card-failed|card-recap
+ *            &night=<0..1>     how deep the night is (case=night defaults to 1)
+ *            &card=merged|failed|recap   put a card on any case
+ *            &critters=off     hide the house residents
  *            &t=<seconds>      freeze the ambient clock (omit: runs live)
  *            &age=<seconds>    age of the effect of the case
  *            &scale=<n>        output scale, default 2
@@ -10,9 +14,11 @@
  *
  * Sets document.title to "ready" after the first painted frame.
  */
+import { drawCritter } from "./art/critters.ts";
 import { SKIN, TUNIC } from "./art/palette.ts";
-import { DEFAULT_SCALE, H, STATIONS, W } from "./layout.ts";
-import type { ActorView, Ctx, DrawFigure, EffectView, FrameView, HallView, HudView, ItemId, Pose, StationId } from "./view.ts";
+import { CRITTERS, DEFAULT_SCALE, H, STATIONS, W } from "./layout.ts";
+import type { ActorView, CardView, CritterPose, CritterView, Ctx, DrawFigure, EffectView, FrameView, HallView, HudView, ItemId, Pose, StationId } from "./view.ts";
+import { drawCard } from "./hud/cards.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
 import { drawHallBack, drawHallFront } from "./hall/hall.ts";
 import { fontsReady } from "./hud/fonts.ts";
@@ -178,8 +184,90 @@ function withEffect(effect: EffectView, patch: Partial<HudView> = {}): FrameView
   return view;
 }
 
+function critter(kind: CritterView["kind"], x: number, y: number, pose: CritterPose, facing: -1 | 1 = 1): CritterView {
+  return { id: `${kind}-${x}-${pose}`, kind, x, y, facing, pose, phase: 0, alpha: 1 };
+}
+
+const CAT_NAP = critter("cat", CRITTERS.catNap.x, CRITTERS.catNap.y, "sleep", -1);
+
+function cardOf(kind: string, age: number): CardView | null {
+  switch (kind) {
+    case "merged":
+      return {
+        kind: "merged",
+        age,
+        seconds: 8,
+        heading: "Quest complete",
+        title: "#128 Fits run one after another, and the gear row stays…",
+        stats: [
+          { label: "added", value: "+216" },
+          { label: "removed", value: "-27" },
+          { label: "files", value: "9" },
+        ],
+      };
+    case "failed":
+      return { kind: "failed", age, seconds: 6, heading: "Trial failed", title: "PR #128", stats: [] };
+    case "recap":
+      return { kind: "recap", age, seconds: 10, heading: "The story so far", stats: HUD.counters.map((c) => ({ label: c.label, value: String(c.value) })) };
+    default:
+      return null;
+  }
+}
+
 function build(name: string, age: number): FrameView {
   switch (name) {
+    case "night": {
+      const view = idle();
+      view.hall.night = 1;
+      view.critters = [
+        critter("cat", 300, 296, "look", -1),
+        critter("wisp", 430, 296, "sweep", 1),
+        critter("owl", CRITTERS.owl.x, CRITTERS.owl.y, "look", -1),
+      ];
+      return view;
+    }
+    case "residents": {
+      // an idle afternoon: the cat is out for a walk, the broom spirit sweeps
+      const view = idle();
+      view.critters = [critter("cat", 236, 290, "walk", 1), critter("wisp", 452, 296, "sweep", 1)];
+      return view;
+    }
+    case "critters": {
+      // every pose in a row, for the detail shot
+      const view = idle();
+      view.actors = [];
+      const poses: CritterPose[] = ["walk", "sit", "look", "sleep"];
+      view.critters = [
+        ...poses.map((p, i) => critter("cat", 150 + i * 34, 262, p, 1)),
+        ...poses.map((p, i) => critter("cat", 150 + i * 34, 290, p, -1)),
+        critter("wisp", 320, 262, "sweep", 1),
+        critter("wisp", 356, 262, "walk", 1),
+        critter("wisp", 320, 292, "sweep", -1),
+        critter("wisp", 356, 292, "walk", -1),
+        critter("owl", 410, 270, "look", 1),
+        critter("owl", 440, 270, "sit", -1),
+        critter("owl", CRITTERS.owl.x, CRITTERS.owl.y, "look", -1),
+      ];
+      return view;
+    }
+    case "card-merged": {
+      const view = withEffect({ kind: "chest", age, label: "PR #128" });
+      view.card = cardOf("merged", age);
+      view.critters = [CAT_NAP];
+      return view;
+    }
+    case "card-failed": {
+      const view = withEffect({ kind: "alarm", age });
+      view.card = cardOf("failed", age);
+      view.critters = [CAT_NAP];
+      return view;
+    }
+    case "card-recap": {
+      const view = idle();
+      view.card = cardOf("recap", age);
+      view.critters = [critter("cat", 224, 292, "sit", 1), critter("wisp", 470, 278, "sweep", -1)];
+      return view;
+    }
     case "empty": {
       const hall = emptyHall();
       hall.trophies = 12;
@@ -265,16 +353,28 @@ async function main(): Promise<void> {
     const view = build(name, age);
     view.t = now;
     for (const a of view.actors) a.phase = (now * 1.2 + a.x * 0.013) % 1;
+    if (view.critters.length === 0 && view.hud.status !== "paused" && view.hud.status !== "offline") view.critters = [CAT_NAP];
+    if (params.get("critters") === "off") view.critters = [];
+    for (const c of view.critters) c.phase = (now / (c.pose === "walk" ? 0.6 : c.pose === "sweep" ? 0.8 : c.pose === "sleep" ? 3 : c.pose === "sit" ? 2 : 2.5) + c.x * 0.01) % 1;
+    if (params.has("night")) view.hall.night = Math.max(0, Math.min(1, num("night", 0)));
+    if (params.has("card")) view.card = cardOf(params.get("card") ?? "", age);
 
     wctx.clearRect(0, 0, W, H);
     drawHallBack(wctx, view.hall, view.t);
-    if (showFigures) for (const a of [...view.actors].sort((p, q) => p.y - q.y)) drawFigure(wctx, a);
+    const sorted = [...(showFigures ? view.actors.map((a) => ({ y: a.y, actor: a, critter: null })) : []), ...view.critters.map((c) => ({ y: c.y, actor: null, critter: c }))].sort(
+      (p, q) => p.y - q.y,
+    );
+    for (const e of sorted) {
+      if (e.actor) drawFigure(wctx, e.actor);
+      else if (e.critter) drawCritter(wctx, e.critter);
+    }
     drawHallFront(wctx, view.hall, view.t);
     drawEffects(wctx, view.effects, view.hall, view.t);
 
     tctx.clearRect(0, 0, text.width, text.height);
     drawOverlays(tctx, showFigures ? view.actors : [], view.hall, out);
     drawEffectLabels(tctx, view.effects, out);
+    if (view.card) drawCard(tctx, view.card, view.t, out);
     drawHud(tctx, view.hud, view.t, out);
     document.title = "ready";
     if (!frozen) requestAnimationFrame(paint);
