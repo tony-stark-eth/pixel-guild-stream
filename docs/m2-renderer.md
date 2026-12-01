@@ -290,6 +290,11 @@ in `web/src/stage/strings.ts`; kein Text aus einem Ereignis.
   Halle höchstens drei `say`-Blasen zugleich. Rang: `ok`/`fail` vor `file`
   vor `say` vor `think`.
 - Die Blase wird wie `file` gemalt (Text in der Blase), nur ohne Datei-Symbol.
+- **Commit-Sprüche:** Bei `commit.pushed` sagt die Figur, die am Tor (Station
+  `gate`) arbeitet, sonst der Lead des Projekts, eine `say`-Blase mit einem
+  Eintrag aus `COMMIT_JOKES_SHORT` (`src/fun/commit-jokes.ts`, die einzige
+  Textquelle außerhalb von `strings.ts`). Stage-Zufall, nie zweimal derselbe
+  hintereinander, Maße und Rang wie `say`, nur 3,5 s lang.
 
 ## Regel 26: Gemeinsame Halle
 

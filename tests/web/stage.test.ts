@@ -5,6 +5,7 @@ import type { Stage, StageMemory } from "../../web/src/stage/api.ts";
 import { createStage } from "../../web/src/stage/index.ts";
 import type { ActorView, EffectView, StationId } from "../../web/src/view.ts";
 import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL } from "../../web/src/view.ts";
+import { COMMIT_JOKES_SHORT } from "../../src/fun/commit-jokes.ts";
 import { DREAMS, NAMES, SAY } from "../../web/src/stage/strings.ts";
 import { expectInvariants } from "./invariants.ts";
 
@@ -1542,5 +1543,73 @@ describe("rule 27: sleep and dreams", () => {
       return JSON.stringify(out);
     };
     expect(frames(3)).toBe(frames(3));
+  });
+});
+
+describe("rule 25: commit jokes", () => {
+  const sayText = (st: Stage, agent: string) => {
+    const b = actor(st, agent)?.bubble;
+    return b?.kind === "say" ? b.text : null;
+  };
+  const push = (st: Stage): void => st.apply({ type: "commit.pushed", ...base(), count: 1 } as StreamEvent);
+
+  it("the lead says a joke from the list for 3.5 s", () => {
+    const st = mk();
+    run(st, 8); // the lead's greeting is long gone
+    push(st);
+    const text = sayText(st, "lead");
+    expect(text !== null && COMMIT_JOKES_SHORT.includes(text)).toBe(true);
+    run(st, 3.3);
+    expect(sayText(st, "lead")).toBe(text);
+    run(st, 0.4);
+    expect(sayText(st, "lead")).toBeNull();
+  });
+
+  it("whoever works at the gate brings the news, not the lead", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "git", undefined, "g"));
+    run(st, 12);
+    push(st);
+    const text = sayText(st, "sonnet-1");
+    expect(text !== null && COMMIT_JOKES_SHORT.includes(text)).toBe(true);
+    expect(sayText(st, "lead")).toBeNull();
+  });
+
+  it("never the same joke twice in a row, and deterministic for a seed", () => {
+    const run1 = (seed: number): string[] => {
+      const st = mk({ seed });
+      const seen: string[] = [];
+      for (let i = 0; i < 30; i++) {
+        run(st, 7);
+        push(st);
+        seen.push(sayText(st, "lead") ?? "");
+      }
+      return seen;
+    };
+    const a = run1(4);
+    expect(a.every((x) => x !== "")).toBe(true);
+    for (let i = 1; i < a.length; i++) expect(a[i]).not.toBe(a[i - 1]);
+    expect(run1(4)).toEqual(a);
+  });
+
+  it("keeps the 6 s gap per figure", () => {
+    const st = mk();
+    run(st, 8);
+    push(st);
+    run(st, 3.6);
+    push(st);
+    expect(sayText(st, "lead")).toBeNull();
+  });
+
+  it("in the shared hall the lead of the right project speaks", () => {
+    const st = createStage({ shared: true });
+    st.setLink("live");
+    st.apply({ type: "session.started", ts: T0, project: "a", session: "sa" });
+    st.apply({ type: "session.started", ts: T0, project: "b", session: "sb" });
+    run(st, 8);
+    st.apply({ type: "commit.pushed", ts: T0, project: "b", count: 2 });
+    const bubbles = Object.fromEntries(st.view().actors.map((a) => [a.id, a.bubble?.kind ?? null]));
+    expect(bubbles["sb/lead"]).toBe("say");
+    expect(bubbles["sa/lead"]).toBeNull();
   });
 });

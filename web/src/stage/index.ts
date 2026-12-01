@@ -3,6 +3,7 @@
  * The rules are numbered like section 4 of docs/m2-renderer.md.
  */
 import type { AgentKind, ModelFamily, StreamEvent, ToolKind } from "../../../src/events.ts";
+import { COMMIT_JOKES_SHORT } from "../../../src/fun/commit-jokes.ts";
 import { CYCLE_SECONDS } from "../art/sprites.ts";
 import { FLOOR_BOTTOM, FLOOR_TOP, LEAD_HOMES, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
 import type { Point } from "../layout.ts";
@@ -29,6 +30,8 @@ import { CLASS_BY_KIND, CLASS_UNKNOWN, DREAMS, NAMES, SAY, clock, hash, strings 
 const MIN_DWELL = 3;
 const FILE_BUBBLE = 2.5;
 const SAY_SECONDS = 2.5;
+/** Commit jokes are longer to read. */
+const JOKE_SECONDS = 3.5;
 const SAY_GAP = 6;
 const SAY_MAX = 3;
 /** Bubble rank: think < say < file < ok/fail. */
@@ -268,6 +271,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let spawnTimes: number[] = [];
   let ticker: TickerLine[] = [];
   let lastFileLine = -Infinity;
+  let lastJoke = "";
   let trophies = 0;
   let notes = 0;
   let crowd = 0;
@@ -620,15 +624,32 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   /** Rule 25: a fixed sentence; one per figure every 6 s, three in the hall at most. */
-  function say(a: Actor, text: string): boolean {
+  function say(a: Actor, text: string, seconds = SAY_SECONDS): boolean {
     if (t - a.lastSay < SAY_GAP) return false;
     if (a.bubble && a.bubble.until > t && a.bubble.rank > RANK_SAY) return false;
     let active = 0;
     for (const o of actors.values()) if (o.bubble && o.bubble.b.kind === "say" && o.bubble.until > t) active++;
     if (active >= SAY_MAX && !(a.bubble && a.bubble.b.kind === "say" && a.bubble.until > t)) return false;
     a.lastSay = t;
-    a.bubble = { b: { kind: "say", text }, until: t + SAY_SECONDS, rank: RANK_SAY };
+    a.bubble = { b: { kind: "say", text }, until: t + seconds, rank: RANK_SAY };
     return true;
+  }
+
+  /** Rule 25: a commit joke from whoever brings the parcel, else the project's lead. */
+  function commitJoke(project: string): void {
+    let bringer: Actor | undefined;
+    let lead: Actor | undefined;
+    for (const a of actors.values()) {
+      if (a.project !== project || a.leaving) continue;
+      const l = a.legs[0];
+      if (!bringer && !a.lead && l && l.kind === "work" && l.station === "gate") bringer = a;
+      if (!lead && a.lead) lead = a;
+    }
+    const who = bringer ?? lead;
+    if (!who) return;
+    let joke = pick(COMMIT_JOKES_SHORT);
+    for (let i = 0; i < 8 && joke === lastJoke && COMMIT_JOKES_SHORT.length > 1; i++) joke = pick(COMMIT_JOKES_SHORT);
+    if (say(who, joke, JOKE_SECONDS)) lastJoke = joke;
   }
 
   function sayForTool(a: Actor, tool: ToolKind): void {
@@ -1268,6 +1289,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         counts.commits += e.count;
         addEffect({ kind: "cart", age: 0, label: strings.cartCommits(e.count) });
         pushTicker(e.ts, strings.pushed(e.count, e.branch), "plain", e.project);
+        commitJoke(e.project);
         break;
       case "pr.opened":
         addEffect({ kind: "cart", age: 0, label: strings.prLabel(e.number) });

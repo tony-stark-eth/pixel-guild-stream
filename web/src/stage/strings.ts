@@ -2,6 +2,8 @@
  * Every English text the stage produces. Besides these, the scene may show
  * only event fields (file, title, branch, number, count) and the project
  * label and goals from the snapshot.
+ * Exception: the commit jokes of `src/fun/commit-jokes.ts` (`COMMIT_JOKES_SHORT`) may
+ * appear in speech bubbles (rule 25).
  */
 /** Rule 25: class by agent kind; unknown kinds are Helpers. */
 export const CLASS_BY_KIND: Record<string, string> = {
