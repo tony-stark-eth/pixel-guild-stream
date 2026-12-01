@@ -21,7 +21,9 @@
  *                    "ccstream.memory", {version: 2, halls}) even with at= or source=demo; they
  *                    are on by default otherwise
  */
+import { drawCritter } from "./art/critters.ts";
 import { drawFigure } from "./art/figures.ts";
+import { drawCard } from "./hud/cards.ts";
 import { createAudio } from "./audio/index.ts";
 import type { SceneAudio } from "./audio/index.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
@@ -135,7 +137,12 @@ async function main(): Promise<void> {
   const paint = (view: FrameView): void => {
     wctx.clearRect(0, 0, W, H);
     drawHallBack(wctx, view.hall, view.t);
-    for (const actor of [...view.actors].sort((a, b) => a.y - b.y)) drawFigure(wctx, actor);
+    // Figures and house residents share one depth order. Must sit between back and front.
+    const bodies: { y: number; draw: () => void }[] = [
+      ...view.actors.map((a) => ({ y: a.y, draw: () => drawFigure(wctx, a) })),
+      ...view.critters.map((c) => ({ y: c.y, draw: () => drawCritter(wctx, c) })),
+    ];
+    for (const b of bodies.sort((p, q) => p.y - q.y)) b.draw();
     drawHallFront(wctx, view.hall, view.t);
     // Runs every frame: it also draws the resting bell and cart.
     drawEffects(wctx, view.effects, view.hall, view.t);
@@ -143,6 +150,7 @@ async function main(): Promise<void> {
     tctx.clearRect(0, 0, text.width, text.height);
     drawOverlays(tctx, view.actors, view.hall, scale);
     drawEffectLabels(tctx, view.effects, scale);
+    if (view.card) drawCard(tctx, view.card, view.t, scale);
     // The curtain covers the hall and its labels; the HUD stays visible.
     if (view.curtain !== undefined && view.curtain > 0) {
       tctx.fillStyle = `rgba(0, 0, 0, ${view.curtain})`;

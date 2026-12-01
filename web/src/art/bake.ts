@@ -33,7 +33,7 @@ function fill(ctx: CanvasRenderingContext2D, list: readonly Px[], slots: Slots):
 }
 
 /** Every transparent pixel next to a filled one becomes ink. */
-function outline(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+export function outline(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   const image = ctx.getImageData(0, 0, w, h);
   const data = image.data;
   const solid = new Uint8Array(w * h);
