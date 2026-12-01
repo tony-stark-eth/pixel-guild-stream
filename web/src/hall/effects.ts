@@ -400,6 +400,39 @@ function paintPoof(ctx: Ctx, e: Extract<EffectView, { kind: "poof" }>): void {
   ctx.restore();
 }
 
+/** Rule 32: the two door leaves swing open inward, warm light spills across the floor. */
+function paintDoors(ctx: Ctx, age: number): void {
+  const d = STATIONS.door;
+  const open = easeOut(age / 0.9);
+  const fade = 1 - clamp01((age - 1.7) / 0.8);
+  const top = 150;
+  const bottom = 216;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  // light on the floor, fanning out to the right
+  for (let k = 0; k < 6; k++) {
+    const len = (30 + k * 9) * open;
+    ctx.globalAlpha = fade * (0.16 - k * 0.02);
+    ctx.fillStyle = "#ffd98a";
+    ctx.fillRect(d.x1 - 4, bottom + 4 + k * 5, len, 5);
+  }
+  ctx.globalAlpha = fade * 0.28 * open;
+  ctx.fillStyle = "#ffe9b0";
+  ctx.fillRect(d.x0 + 4, top + 2, d.x1 - d.x0 - 8, bottom - top - 2);
+  ctx.globalAlpha = fade;
+  // leaves, hinged at the jambs, narrowing as they swing open
+  const half = (d.x1 - d.x0) / 2;
+  const w = Math.max(1, Math.round(half * (1 - open * 0.85)));
+  for (const side of [-1, 1] as const) {
+    const x = side < 0 ? d.x0 : d.x1 - w;
+    px(ctx, x, top, w, bottom - top, C.woodDark);
+    px(ctx, x, top, w, 1, C.woodLight);
+    px(ctx, side < 0 ? x + w - 1 : x, top, 1, bottom - top, C.woodDeep);
+    if (w > 5) for (let y = top + 8; y < bottom - 4; y += 10) px(ctx, x + 1, y, w - 2, 1, C.iron);
+  }
+  ctx.restore();
+}
+
 export const drawEffects: DrawEffects = (ctx, effects, _hall, _t) => {
   let cart: CartState = { x: PROPS.cart.x, roll: 0, loaded: false, drop: 0 };
   let cartAge = -1;
@@ -436,6 +469,9 @@ export const drawEffects: DrawEffects = (ctx, effects, _hall, _t) => {
         break;
       case "poof":
         paintPoof(ctx, e);
+        break;
+      case "doors":
+        paintDoors(ctx, e.age);
         break;
       case "cart":
         break;

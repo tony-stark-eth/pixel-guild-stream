@@ -5,7 +5,7 @@ import * as c from "./commands.ts";
 import * as live from "./live.ts";
 
 const USAGE = `usage: ccstream [--config <file>] <command>
-commands: sessions | show <id> | hide <id> | status | pause | resume | panic | compose | check
+commands: sessions | show <id> | hide <id> | status | pause | closing | resume | panic | compose | check
           run | tail [--from-start] [--json] [--delay <s>] | record <file> [--from-start]
           replay <file> [--speed <n>] [--max-gap <s>] [--delay <s>]`;
 
@@ -75,6 +75,10 @@ export function main(argv: string[]): number | Promise<number> {
       case "pause":
         c.pause(l.stateDir);
         console.log("paused");
+        return 0;
+      case "closing":
+        c.closing(l.stateDir);
+        console.log("closing: paused");
         return 0;
       case "resume":
         c.resume(l.stateDir);

@@ -100,6 +100,16 @@ describe("Gate", () => {
     await gate.stop();
   });
 
+  it("passes the closing reason from another process into gate.paused", async () => {
+    const { gate, out } = await make();
+    gate.resume();
+    vi.setSystemTime(1_000_500);
+    writeGateState(dir, { paused: true, reason: "closing", since: Date.now() });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(out.at(-1)).toMatchObject({ type: "gate.paused", reason: "closing" });
+    await gate.stop();
+  });
+
   it("picks up a resume written by another process", async () => {
     const { gate, out } = await make();
     writeGateState(dir, { paused: false, reason: null, since: Date.now() + 5 });

@@ -25,6 +25,19 @@ describe("loadConfig", () => {
     expect(l.stateDir).toBe(path.join(d, "st"));
     expect(l.transcriptsDir).toBe(d);
   });
+  it("passes short through, and rejects more than 12 characters", () => {
+    const a = mk("a");
+    const l = loadConfig(writeConfig(d, { projects: [proj("a", a, { short: "AB" })], transcripts_dir: d }));
+    expect(l.projects[0]!.short).toBe("AB");
+    const n = loadConfig(writeConfig(d, { projects: [proj("a", a)], transcripts_dir: d }));
+    expect("short" in n.projects[0]!).toBe(false);
+    expect(() => loadConfig(writeConfig(d, { projects: [proj("a", a, { short: "x".repeat(13) })] }))).toThrow();
+  });
+  it("allows !attack by default", () => {
+    const a = mk("a");
+    const l = loadConfig(writeConfig(d, { projects: [proj("a", a)], transcripts_dir: d }));
+    expect(l.config.chat.commands.allow).toContain("attack");
+  });
   it("slug replaces non-alphanumerics", () => {
     expect(slugForPath("/home/x/My_Proj.1")).toBe("-home-x-My-Proj-1");
   });

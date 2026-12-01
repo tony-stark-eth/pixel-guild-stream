@@ -4,6 +4,7 @@ projects:
     path: ~/Projects/poe2-ai-build-planner
     repo: tony-stark-eth/poe2-ai-build-planner   # must be public
     label: PoE2 Build Planner
+    short: PoE2          # optional, max 12 chars; shown in tight places (roster), defaults to label
     theme: forge
     detail: labels      # abstract | labels
     sessions: tagged    # tagged | all | [session-uuid, ...]
@@ -64,7 +65,7 @@ chat:
     enabled: false
     greet: true              # greet each new chatter once per run
     greet_lurkers: true      # also silent viewers (scope moderator:read:chatters); needs greet
-    allow: [help, about, project, pr, commit, cheer, feedback]
+    allow: [help, about, project, pr, commit, cheer, attack, feedback]
   # Stream title that follows the most active project (PATCH Helix channels; the
   # token needs the scope channel:manage:broadcast). Needs chat.enabled as well.
   title:

@@ -122,7 +122,7 @@ export const createDirector: CreateDirector = (options: DirectorOptions = {}): D
       for (const st of stages.values()) st.apply(e);
       return;
     }
-    if (e.type === "gate.resumed" || e.type === "viewer.cheered") {
+    if (e.type === "gate.resumed" || e.type === "viewer.cheered" || e.type === "viewer.attacked") {
       blank.apply(e);
       for (const st of stages.values()) st.apply(e);
       return;

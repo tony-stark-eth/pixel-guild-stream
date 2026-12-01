@@ -101,16 +101,36 @@ export const strings = {
   ciOk: "CI passed",
   ciFail: "CI failed",
   paused: "The guild is on a short break",
+  /** Rule 32: ticker line while closed for the day. */
+  closed: "The guild closes its doors for today",
   /** Rule 29: the sign on the quest board while the hall is paused or offline. */
   pauseSign: {
     break: { title: "Short break", sub: "The guild returns soon" },
     away: { title: "Be right back", sub: "The guild returns soon" },
+    closing: { title: "Closed for today", sub: "See you tomorrow" },
   },
   /** Aufschrift am Karren / an der Truhe. */
   cartCommits: (count: number): string => `${count} ${count === 1 ? "commit" : "commits"}`,
   prLabel: (number: number): string => `PR #${number}`,
   /** Result cards (rules 20, 21). The recap reuses `counters` for its labels. */
-  card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far" },
+  card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far", chronicle: "Chronicle of the day" },
+  /** Rule 32: the doors, and the chronicle while the guild is away. */
+  doorsOpen: "The doors swing open",
+  chronicle: {
+    prs: "PRs merged",
+    deeds: "Deeds",
+    commits: "Commits",
+    busiest: (label: string): string => `Busiest hall: ${label}`,
+    hero: (name: string): string => `Hero of the day: ${name}`,
+  },
+  /** Rule 31: ticker lines for quiet phases. Fixed English, no session text. */
+  tips: {
+    commands: ["!help", "!about", "!project", "!pr", "!commit", "!cheer", "!attack", "!feedback"].map((c) => `Chat tip: try ${c}`),
+    deeds: (n: number): string => `Number of the day: ${n} ${n === 1 ? "deed" : "deeds"} done`,
+    commits: (n: number): string => `Number of the day: ${n} ${n === 1 ? "commit" : "commits"} pushed`,
+    prs: (n: number): string => `Number of the day: ${n} ${n === 1 ? "PR" : "PRs"} merged`,
+    none: "The guild awaits its first deed",
+  },
   stat: { added: "added", removed: "removed", files: "files" },
 } as const;
 

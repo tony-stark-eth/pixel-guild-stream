@@ -26,7 +26,7 @@ const fpx = (px720: number, s: number): number => Math.round((px720 * s) / 2);
 
 // ── break sign (rule 29) ────────────────────────────────────────────────────
 
-function drawPauseText(ctx: Ctx, s: number, kind: "break" | "away"): void {
+function drawPauseText(ctx: Ctx, s: number, kind: "break" | "away" | "closing"): void {
   const { x, y, w } = PAUSE_SIGN;
   const text = strings.pauseSign[kind];
   ctx.textAlign = "center";
@@ -266,9 +266,11 @@ export const drawOverlays: DrawOverlays = (ctx, actors, hall, scale) => {
   if (hall.pause) drawPauseText(ctx, s, hall.pause);
 
   // back to front, left to right; leads first; a tag that would cover another moves up
+  // rule 30: a faded tag takes no room; a figure with a bubble always keeps its tag
+  const tagOf = (a: ActorView): number => (a.bubble !== null ? 1 : (a.tagAlpha ?? 1));
   const order = [...actors].filter((a) => a.alpha > 0.05).sort((a, b) => a.y - b.y || a.x - b.x);
   const placements = layoutTags(
-    order.map((a) => ({ id: a.id, lead: a.lead, box: tagRect(ctx, s, a), keep: a.lead || a.bubble !== null })),
+    order.filter((a) => tagOf(a) > 0.03).map((a) => ({ id: a.id, lead: a.lead, box: tagRect(ctx, s, a), keep: a.lead || a.bubble !== null })),
     TOP_BAND + 2,
   );
   const placed: Rect[] = [...placements.values()].map((p) => p.box);
@@ -282,7 +284,7 @@ export const drawOverlays: DrawOverlays = (ctx, actors, hall, scale) => {
   for (const a of order) {
     const r = tags.get(a.id);
     if (!r) continue;
-    ctx.globalAlpha = a.alpha;
+    ctx.globalAlpha = a.alpha * (a.lead ? 1 : tagOf(a));
     drawTag(ctx, s, a, r);
   }
   for (const a of order) {

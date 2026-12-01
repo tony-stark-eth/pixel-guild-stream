@@ -89,6 +89,12 @@ export interface ActorView {
   alpha: number;
   /** Shared hall (rule 26): index of the figure's project in `hud.roster`. Painted as scarf and tag colour. */
   team?: number;
+  /**
+   * Rule 30: 0..1, opacity of the name tag. Absent means 1. Tags fade after about
+   * 8 s without action and return while the figure acts, walks or has a bubble.
+   * Lead tags never fade.
+   */
+  tagAlpha?: number;
 }
 
 /** One-shot happenings. `age` is seconds since the effect began. */
@@ -106,7 +112,9 @@ export type EffectView =
   /** A message: a paper bird flies an arc from sender to recipient. Lasts 1.5 s. */
   | { kind: "courier"; age: number; fromX: number; fromY: number; toX: number; toY: number }
   /** A puff where a figure appeared or left. Lasts 0.6 s. */
-  | { kind: "poof"; age: number; x: number; y: number };
+  | { kind: "poof"; age: number; x: number; y: number }
+  /** Rule 32: the doors at the left arch swing open and warm light falls in. Lasts 2.5 s. */
+  | { kind: "doors"; age: number };
 
 export const EFFECT_SECONDS: Record<EffectView["kind"], number> = {
   fanfare: 4,
@@ -116,6 +124,7 @@ export const EFFECT_SECONDS: Record<EffectView["kind"], number> = {
   order: 2,
   courier: 1.5,
   poof: 0.6,
+  doors: 2.5,
 };
 
 export interface StationView {
@@ -141,8 +150,16 @@ export interface HallView {
    * while the hall is idle and falls back within seconds when work resumes.
    */
   night: number;
-  /** Rule 29: the guild is on a break ("break" = gate paused, "away" = offline). Absent while live. */
-  pause?: "break" | "away";
+  /**
+   * Rule 29: the guild is on a break ("break" = gate paused, "away" = offline). Absent while live.
+   * Rule 32: "closing" = `gate.paused` with reason "closing" (end of the day): "Closed for today" sign, chronicle card.
+   */
+  pause?: "break" | "away" | "closing";
+  /**
+   * Rule 32: 0..1, how far the candles are snuffed after a "closing" pause began.
+   * 0 (or absent) is the break lighting of rule 29; 1 is nearly dark.
+   */
+  dim?: number;
 }
 
 /**
@@ -183,7 +200,8 @@ export interface CardView {
   kind:
     | "merged" // PR merged: the big moment. 8 s.
     | "failed" // CI red. 6 s.
-    | "recap"; // idle hall: what happened so far. 10 s.
+    | "recap" // idle hall: what happened so far. 10 s.
+    | "chronicle"; // rule 32: chronicle of the day while the guild is away. Stays for the whole pause.
   /** Seconds since the card appeared. */
   age: number;
   /** How long it stays in total, including 0.4 s in and 0.6 s out. */
@@ -193,6 +211,8 @@ export interface CardView {
   title?: string;
   /** At most 4, e.g. { label: "added", value: "+120" }. */
   stats: { label: string; value: string }[];
+  /** Rule 32: up to 2 short fixed-label lines instead of `title`, e.g. "Busiest hall: kern". */
+  lines?: string[];
   /** Shared hall (rule 26): the project the card is about. */
   team?: number;
 }
@@ -217,6 +237,8 @@ export interface RosterEntry {
   team: number;
   /** Project label from the config file. */
   label: string;
+  /** Rule 30: short name (`ProjectInfo.short`, at most 12 characters). The strip uses `short ?? label`. */
+  short?: string;
   /** Activity light: 0 quiet, 1 some, 2 busy, 3 very busy. */
   level: 0 | 1 | 2 | 3;
   /** Agents of this project now in the hall, leads included. */

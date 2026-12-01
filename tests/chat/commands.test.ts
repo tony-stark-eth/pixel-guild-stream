@@ -56,3 +56,11 @@ describe("FeedbackStore", () => {
     expect(lines).toHaveLength(1);
   });
 });
+
+describe("!attack", () => {
+  it("parses without an argument and is in the help text", async () => {
+    const { parseCommand, REPLIES } = await import("../../src/chat/commands.ts");
+    expect(parseCommand("!Attack now", { id: "1", login: "x" })).toEqual({ name: "attack", arg: "", user: { id: "1", login: "x" } });
+    expect(REPLIES.help).toContain("!attack");
+  });
+});

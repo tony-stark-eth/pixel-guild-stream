@@ -4,7 +4,7 @@
  * Every reply text is fixed here. A reply never echoes viewer text.
  */
 
-export const COMMAND_NAMES = ["help", "about", "project", "pr", "commit", "cheer", "feedback"] as const;
+export const COMMAND_NAMES = ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 export interface ChatUser {
@@ -25,11 +25,11 @@ export const FEEDBACK_MAX = 300;
 const INVISIBLE = /[\p{Cf}\u034f\u{E0000}-\u{E007F}]/gu;
 
 export const REPLIES = {
-  help: "📯 Commands: !about · !project · !pr · !commit · !cheer · !feedback <your idea>",
+  help: "📯 Commands: !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea>",
   about:
     "🏰 A live view of AI coding agents at work. The wizard is the lead (Claude), the helpers are its sub-agents. Tools become props: books = reading, hammer = writing code, sword = tests. Nothing private is shown.",
   greet:
-    "👋 Welcome to the guild hall! AI agents (Claude Code) build real software here, live. Each figure is one agent. Try !about · !project · !pr · !commit · !cheer · !feedback <your idea>",
+    "👋 Welcome to the guild hall! AI agents (Claude Code) build real software here, live. Each figure is one agent. Try !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea>",
   quiet: "🛠 The hall is quiet right now.",
   noPr: "📜 No quest announced yet.",
   resting: "⏸ The guild is resting.",

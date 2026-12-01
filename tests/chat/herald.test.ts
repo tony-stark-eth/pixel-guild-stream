@@ -62,7 +62,7 @@ describe("buildMessage", () => {
     expect(buildMessage({ ...merged, additions: undefined } as StreamEvent, P)).toContain("(−2)");
     const ci: StreamEvent = { type: "ci.finished", ts: 1, project: "demo", ok: true, branch: "secret-branch", pr: 4 };
     expect(buildMessage(ci, P)).toBe("✅ Trial passed · Demo Quest PR #4 · https://github.com/o/r/pull/4");
-    expect(buildMessage({ ...ci, ok: false, pr: undefined } as StreamEvent, P)).toBe("❌ Trial failed · Demo Quest");
+    expect(buildMessage({ ...ci, ok: false, pr: undefined } as StreamEvent, P)).toBe("👹 A bug demon broke into the hall (Demo Quest's CI is red). Type !attack to help!");
   });
   it("never uses the branch and gives nothing without a repo", () => {
     const ci: StreamEvent = { type: "ci.finished", ts: 1, project: "demo", ok: true, branch: "feature-xyz" };
@@ -232,5 +232,82 @@ describe("Herald", () => {
     s.herald.handle(opened(1, "a"));
     await flush();
     expect(s.warns).toEqual(["chat: herald backing off for 30 s (status 0)"]);
+  });
+});
+
+describe("Herald boss fight and chronicle", () => {
+  const ci = (ok: boolean): StreamEvent => ({ type: "ci.finished", ts: 1, project: "demo", ok, branch: "secret" });
+  const RED = "👹 A bug demon broke into the hall (Demo Quest's CI is red). Type !attack to help!";
+  const SLAIN = "⚔️ The bug demon is slain! Demo Quest's CI is green again.";
+
+  it("posts the demon on red and the slain line on the next green, then normal greens", async () => {
+    const { herald, sent, advance } = setup();
+    herald.handle(ci(false));
+    await advance(0);
+    herald.handle(ci(true));
+    await advance(31_000);
+    herald.handle(ci(true));
+    await advance(31_000);
+    expect(sent).toEqual([RED, SLAIN, "✅ Trial passed · Demo Quest"]);
+    expect(sent.join()).not.toContain("secret");
+  });
+  it("keeps the rate limit: the demon waits for the gap", async () => {
+    const { herald, sent, advance } = setup();
+    herald.handle(opened(1));
+    herald.handle(ci(false));
+    await advance(0);
+    expect(sent).toHaveLength(1);
+    await advance(30_000);
+    expect(sent[1]).toBe(RED);
+  });
+  it("posts demon lines for a project without repo", async () => {
+    const { herald, sent, advance } = setup();
+    herald.handle({ type: "ci.finished", ts: 1, project: "norepo", ok: false });
+    await advance(0);
+    expect(sent[0]).toContain("No's CI is red");
+  });
+
+  const at = (h: number) => new Date(2026, 5, 10, h, 0, 0).getTime();
+  const tool = (project: string): StreamEvent =>
+    ({ type: "tool.started", ts: 1, project, session: "s", agent: "lead", call: "c", tool: "read" }) as StreamEvent;
+  const paused = (reason: string): StreamEvent => ({ type: "gate.paused", ts: 1, reason }) as StreamEvent;
+
+  it("posts the chronicle once per day on the away pause", async () => {
+    const s = setup();
+    s.t.now = at(10);
+    s.herald.handle(tool("demo"));
+    s.herald.handle(tool("demo"));
+    s.herald.handle(tool("norepo"));
+    s.herald.handle({ type: "pr.merged", ts: 1, project: "demo", number: 1 });
+    s.herald.handle({ type: "commit.pushed", ts: 1, project: "demo", count: 3 });
+    s.t.now = at(20);
+    s.herald.handle(paused("closing"));
+    await s.advance(0);
+    const line = "📜 Chronicle of the day: 1 PR merged, 3 commits, 3 deeds. Busiest: Demo Quest.";
+    expect(s.sent.at(-1)).toBe(line);
+    const n = s.sent.length;
+    s.herald.handle(paused("closing"));
+    await s.advance(60_000);
+    expect(s.sent).toHaveLength(n);
+  });
+  it("does not post the chronicle on a manual pause", async () => {
+    const s = setup();
+    s.t.now = at(10);
+    s.herald.handle(tool("demo"));
+    s.herald.handle(paused("manual"));
+    await s.advance(0);
+    expect(s.sent).toEqual([]);
+  });
+  it("ignores other pause reasons, empty days and counters from yesterday", async () => {
+    const s = setup();
+    s.t.now = at(10);
+    s.herald.handle(tool("demo"));
+    s.herald.handle(paused("panic"));
+    await s.advance(0);
+    expect(s.sent).toEqual([]);
+    s.t.now = at(10) + 24 * 3600_000;
+    s.herald.handle(paused("closing"));
+    await s.advance(0);
+    expect(s.sent).toEqual([]);
   });
 });

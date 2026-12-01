@@ -10,6 +10,8 @@ import type { FeedbackStore } from "./feedback.ts";
 export const COMMAND_COOLDOWN_MS = 30_000;
 export const USER_COOLDOWN_MS = 20_000;
 export const CHEER_COOLDOWN_MS = 10_000;
+export const ATTACK_COOLDOWN_MS = 10_000;
+export const ATTACK_GLOBAL_MS = 1_000;
 export const NOTED_COOLDOWN_MS = 60_000;
 export const GREET_COOLDOWN_MS = 120_000;
 export const MAX_SEEN = 5000;
@@ -30,6 +32,8 @@ export interface ResponderOptions {
   isPaused: () => boolean;
   /** Emits `viewer.cheered` to the sinks. */
   cheer: () => void;
+  /** Emits `viewer.attacked` to the sinks. */
+  attack: () => void;
   feedback: FeedbackStore;
   /** Greet each new chatter once per run. Default false. */
   greet?: boolean;
@@ -51,6 +55,7 @@ export class Responder {
   readonly #byCommand = new Map<CommandName, number>();
   readonly #byUser = new Map<string, number>();
   #lastCheer = -Infinity;
+  #lastAttack = -Infinity;
   #lastNoted = -Infinity;
   #warned = false;
   /** Chatter ids already greeted (or counted as greeted), oldest first. */
@@ -124,7 +129,8 @@ export class Responder {
     if (!this.#allow.has(cmd.name)) return;
     const now = this.#now();
     const lastUser = this.#byUser.get(cmd.user.id);
-    if (lastUser !== undefined && now - lastUser < USER_COOLDOWN_MS) return;
+    const userCooldown = cmd.name === "attack" ? ATTACK_COOLDOWN_MS : USER_COOLDOWN_MS;
+    if (lastUser !== undefined && now - lastUser < userCooldown) return;
     const paused = this.#o.isPaused();
 
     if (cmd.name === "cheer") {
@@ -132,6 +138,15 @@ export class Responder {
       this.#lastCheer = now;
       this.#markUser(cmd.user.id, now);
       this.#o.cheer();
+      return;
+    }
+
+    if (cmd.name === "attack") {
+      // Silent: no reply. At most one per second overall, extras are dropped.
+      if (paused || now - this.#lastAttack < ATTACK_GLOBAL_MS) return;
+      this.#lastAttack = now;
+      this.#markUser(cmd.user.id, now);
+      this.#o.attack();
       return;
     }
 

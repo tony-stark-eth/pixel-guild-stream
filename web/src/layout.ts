@@ -152,27 +152,42 @@ export const STATIONS: Record<StationId, StationLayout> = {
 };
 
 /**
- * Where the leads stand in the shared hall (rule 26): up to six, the first at
- * the desk as before, the others in the front area where everyone sees them.
+ * Rule 30: the shared guild table. Leads stand together around it, the spot
+ * given by the team index. Two rows (back y 246, front y 270), alternating, so
+ * that the tags of neighbours hang at different heights.
  */
 export const LEAD_HOMES: readonly Point[] = [
-  { x: 178, y: 246 },
-  { x: 140, y: 282 },
-  { x: 206, y: 288 },
-  { x: 96, y: 284 },
-  { x: 246, y: 290 },
-  { x: 300, y: 290 },
+  { x: 236, y: 246 },
+  { x: 268, y: 270 },
+  { x: 300, y: 246 },
+  { x: 332, y: 270 },
+  { x: 364, y: 246 },
+  { x: 396, y: 270 },
 ];
 
 /**
- * Where resting guild members stand when the table is full: around the cat
- * and the fire, on the middle lane.
+ * Where resting guild members stand when the table is full (rule 30): spread
+ * over the whole width of the hall, on the middle and front lane. Each figure
+ * starts at a point derived from its key and takes the next free one.
  */
 export const REST: readonly Point[] = [
-  { x: 306, y: 266 },
-  { x: 348, y: 268 },
-  { x: 282, y: 268 },
-  { x: 258, y: 270 },
+  { x: 40, y: 270 },
+  { x: 76, y: 288 },
+  { x: 118, y: 268 },
+  { x: 150, y: 290 },
+  { x: 196, y: 292 },
+  { x: 224, y: 272 },
+  { x: 252, y: 292 },
+  { x: 284, y: 298 },
+  { x: 330, y: 298 },
+  { x: 372, y: 296 },
+  { x: 400, y: 290 },
+  { x: 440, y: 292 },
+  { x: 478, y: 286 },
+  { x: 520, y: 290 },
+  { x: 548, y: 290 },
+  { x: 576, y: 292 },
+  { x: 612, y: 298 },
 ];
 
 /** Fixed prop anchors that both the hall painter and the effects need. */

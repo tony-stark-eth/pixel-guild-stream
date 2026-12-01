@@ -26,6 +26,8 @@ export const ProjectConfig = z.strictObject({
     .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)
     .optional(),
   label: z.string().min(1).max(40),
+  /** Short name for the roster strip, at most 12 characters. Defaults to `label`. */
+  short: z.string().min(1).max(12).optional(),
   theme: z.string().regex(/^[a-z][a-z0-9-]{0,23}$/),
   detail: DetailLevel.default("abstract"),
   sessions: SessionPolicy.default("tagged"),
@@ -39,8 +41,8 @@ export type ProjectConfig = z.infer<typeof ProjectConfig>;
 export const ChatEventName = z.enum(["pr.opened", "pr.merged", "ci.finished", "session.exhausted"]);
 export type ChatEventName = z.infer<typeof ChatEventName>;
 
-export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "feedback"]);
-const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "feedback"] as const;
+export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"]);
+const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"] as const;
 
 export const DEFAULT_TITLE_TEMPLATE = "AI agents build software, live as a pixel guild | Now: {project} | Claude Code";
 

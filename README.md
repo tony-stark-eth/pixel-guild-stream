@@ -33,8 +33,9 @@ oder `npm run ccstream -- <befehl>`.
   und den WebSocket ab. Jede Zeile wird vorab geprüft.
 - `run`: die eigentliche Pipeline mit WebSocket-Server. Sie startet immer
   pausiert; mit `resume` geht es los.
-- `status`, `pause`, `resume`, `panic`: den Gate-Schalter bedienen. `panic`
-  pausiert sofort und verwirft den Puffer.
+- `status`, `pause`, `closing`, `resume`, `panic`: den Gate-Schalter bedienen. `panic`
+  pausiert sofort und verwirft den Puffer. `closing` pausiert wie `pause`, mit dem
+  Grund "closing" (Tagesende, Regel 32): Der Herold sendet dazu die Chronik-Zeile.
 - `compose`: eine `docker-compose.yml` für den Container ausgeben (nur lesende
   Mounts der erlaubten Projekte).
 
@@ -61,12 +62,20 @@ neuen Token werden atomar in die Datei zurückgeschrieben. Mindestabstand
 `min_gap_seconds`, höchstens 5 wartende Nachrichten, gleiche Nachricht
 innerhalb von 10 Minuten nur einmal, ein Scanner-Treffer sendet nichts.
 
+Boss-Kampf (Regel 33): Ein rotes `ci.finished` ersetzt die Zeile "Trial failed" durch
+`👹 A bug demon broke into the hall (<Label>'s CI is red). Type !attack to help!`;
+das nächste grüne `ci.finished` des Projekts sendet `⚔️ The bug demon is slain! <Label>'s CI is green again.`.
+Chronik (Regel 32): Beim Pausengrund `closing` (`ccstream closing`) sendet der Herold einmal je lokalem Tag
+`📜 Chronicle of the day: N PRs merged, M commits, K deeds. Busiest: <Label>.`
+(Zähler seit lokaler Mitternacht aus freigegebenen Ereignissen; nichts an dem Tag, keine Zeile).
+
 ### Chat-Befehle
 
 Mit `chat.commands.enabled: true` liest `ccstream run` den Chat (EventSub über
 WebSocket, Token-Scope `user:read:chat`) und beantwortet feste Befehle:
 `!help`, `!about`, `!project`, `!pr`, `!commit`, `!cheer` (löst `viewer.cheered` aus, keine
-Antwort) und `!feedback <Text>` (eine JSON-Zeile in `<state_dir>/feedback.ndjson`,
+Antwort), `!attack` (löst `viewer.attacked` aus, keine Antwort; je Nutzer alle 10 Sekunden,
+insgesamt höchstens eines pro Sekunde, Überzählige werden still verworfen) und `!feedback <Text>` (eine JSON-Zeile in `<state_dir>/feedback.ndjson`,
 Rechte 0600, höchstens 2000 Zeilen; der Text wird nie zurückgesendet, geloggt
 oder in ein Ereignis übernommen). Alles andere im Chat wird verworfen. Jede
 Befehlsart antwortet höchstens alle 30 Sekunden, ein Nutzer wird höchstens alle
@@ -79,7 +88,7 @@ chat:
   commands:
     enabled: true
     greet: true
-    allow: [help, about, project, pr, commit, cheer, feedback]
+    allow: [help, about, project, pr, commit, cheer, attack, feedback]
 ```
 
 Mit `greet: true` (Standard) begrüßt der Herold jede Person bei ihrer ersten

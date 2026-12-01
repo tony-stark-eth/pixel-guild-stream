@@ -58,7 +58,8 @@ export function layoutRoster(
   };
   while (n > 0 && total(n) > avail) n--;
   const shown = entries.slice(0, n);
-  const want = shown.map((e) => measure(e.label));
+  const nameOf = (e: RosterEntry): string => e.short ?? e.label; // rule 30
+  const want = shown.map((e) => measure(nameOf(e)));
   const room = avail - total(n) - gap * n;
   const allowed = waterFill(want, Math.max(0, room));
   const items: RosterItem[] = [];
@@ -66,7 +67,7 @@ export function layoutRoster(
   shown.forEach((entry, i) => {
     const room_i = allowed[i] as number;
     const keep = room_i >= minLabel || room_i >= (want[i] as number);
-    const label = keep && (want[i] as number) > 0 ? fit(entry.label, room_i) : "";
+    const label = keep && (want[i] as number) > 0 ? fit(nameOf(entry), room_i) : "";
     const labelW = label === "" ? 0 : Math.min(room_i, measure(label));
     const w = base(i) + (label === "" ? 0 : gap + labelW);
     items.push({ entry, x, label, labelW, countW: countW[i] as number, w });

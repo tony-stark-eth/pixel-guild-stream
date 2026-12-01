@@ -10,7 +10,7 @@ const T0 = Date.UTC(2026, 0, 1, 9, 5);
 const DT = 1 / 30;
 
 type Ev = StreamEvent;
-const proj = (id: string, label: string, goals: { text: string; due?: string }[] = []) => ({ id, label, theme: "forge", goals });
+const proj = (id: string, label: string, goals: { text: string; due?: string }[] = [], short?: string) => ({ id, label, theme: "forge", goals, ...(short ? { short } : {}) });
 
 function snapshot(
   projects: ReturnType<typeof proj>[],
@@ -46,6 +46,7 @@ function run(st: Stage, seconds: number): void {
 function mk(): Stage {
   const st = createStage({ shared: true });
   st.setLink("live");
+  st.apply(snapshot([], [])); // the first snapshot opens the doors (rule 32); these tests want the hall as it is
   return st;
 }
 const twoProjects = () =>
@@ -119,12 +120,11 @@ describe("rule 26: lead tags and places", () => {
     expect(byId(st, "s1/lead")?.label).toBe("Alpha");
   });
 
-  it("leads stand on their own places: the first at the desk, up to six", () => {
+  it("leads stand at the guild table, the spot by team index, up to six", () => {
     const st = mk();
     const ids = ["a", "b", "c", "d", "e", "f"];
     st.apply(snapshot(ids.map((i) => proj(i, i.toUpperCase())), ids.map((i, n) => ({ session: `s${n}`, project: i }))));
     const spots = ids.map((_, n) => byId(st, `s${n}/lead`)!);
-    expect(spots[0]).toMatchObject(STATIONS.desk.slots[0]!);
     spots.forEach((a, n) => expect({ x: a.x, y: a.y }).toEqual(LEAD_HOMES[n]));
     expect(new Set(spots.map((a) => `${a.x},${a.y}`)).size).toBe(6);
   });
@@ -312,5 +312,66 @@ describe("rule 26: director", () => {
     d.apply(twoProjects());
     expect(d.current()).toBe("a");
     expect(d.view().hud.roster).toBeUndefined();
+  });
+});
+
+describe("rule 30: order in the crowd", () => {
+  it("leads sit together at the guild table, the spot by team index", () => {
+    const st = mk();
+    const ids = ["a", "b", "c", "d", "e"];
+    st.apply(snapshot(ids.map((i) => proj(i, i)), ids.map((i, n) => ({ session: `s${n}`, project: i }))));
+    run(st, 0.1);
+    ids.forEach((_, n) => {
+      const a = byId(st, `s${n}/lead`)!;
+      expect({ x: a.x, y: a.y }).toEqual(LEAD_HOMES[n]);
+      expect(a.team).toBe(n);
+    });
+    // a second session of project b takes the next free spot, not b's
+    st.apply({ type: "session.started", ts: T0, project: "b", session: "s9" });
+    const second = byId(st, "s9/lead")!;
+    run(st, 9);
+    const after = byId(st, "s9/lead")!;
+    expect(second).toBeDefined();
+    expect({ x: after.x, y: after.y }).toEqual(LEAD_HOMES[5]);
+  });
+
+  it("idle figures spread over the whole hall, deterministically", () => {
+    const build = () => {
+      const st = mk();
+      const ids = ["a", "b", "c"];
+      st.apply(snapshot(ids.map((i) => proj(i, i)), ids.map((i, n) => ({ session: `s${n}`, project: i }))));
+      for (let i = 1; i <= 12; i++) st.apply(spawn(ids[i % 3]!, `s${i % 3}`, `sonnet-${i}`));
+      run(st, 12);
+      return st.view().actors.filter((a) => !a.lead && a.pose !== "sit").map((a) => `${a.id}:${a.x},${a.y}`);
+    };
+    const first = build();
+    expect(build()).toEqual(first);
+    const xs = first.map((s) => Number(s.split(":")[1]!.split(",")[0]));
+    expect(xs.length).toBeGreaterThanOrEqual(6);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(300);
+    expect(new Set(first.map((s) => s.split(":")[1])).size).toBe(first.length); // no two on one spot
+  });
+
+  it("name tags fade after 8 s without action and come back when the figure acts", () => {
+    const st = mk();
+    st.apply(snapshot([proj("a", "Alpha")], [{ session: "s1", project: "a", agents: ["lead", "sonnet-1"] }]));
+    run(st, 4);
+    expect(byId(st, "s1/sonnet-1")?.tagAlpha).toBe(1);
+    run(st, 12);
+    const quiet = byId(st, "s1/sonnet-1")!;
+    expect(["sit", "stand", "sleep"]).toContain(quiet.pose);
+    expect(quiet.tagAlpha).toBe(0);
+    expect(byId(st, "s1/lead")?.tagAlpha).toBe(1); // leads never fade
+    st.apply(tool("a", "s1", "sonnet-1", "c1"));
+    run(st, 0.4);
+    expect(byId(st, "s1/sonnet-1")?.tagAlpha).toBe(1);
+  });
+
+  it("the roster carries the short name when the snapshot gives one", () => {
+    const st = mk();
+    st.apply(snapshot([proj("a", "TCG Scanner Pro Edition", [], "TCG"), proj("b", "Beta")], [{ session: "s1", project: "a" }]));
+    const roster = st.view().hud.roster!;
+    expect(roster[0]).toMatchObject({ label: "TCG Scanner Pro Edition", short: "TCG" });
+    expect(roster[1]?.short).toBeUndefined();
   });
 });
