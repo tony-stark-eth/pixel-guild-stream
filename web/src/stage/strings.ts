@@ -113,7 +113,16 @@ export const strings = {
   cartCommits: (count: number): string => `${count} ${count === 1 ? "commit" : "commits"}`,
   prLabel: (number: number): string => `PR #${number}`,
   /** Result cards (rules 20, 21). The recap reuses `counters` for its labels. */
-  card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far", chronicle: "Chronicle of the day" },
+  card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far", chronicle: "Chronicle of the day", loot: "Bug demon slain" },
+  /** Rule 33: ticker lines for the demon (the label comes from the config) and the pop over a viewer's blow. */
+  bossArrived: (label: string): string => `Bug demon in ${label}'s hall! !attack to help`,
+  bossSlain: (label: string): string => `Bug demon slain in ${label}'s hall`,
+  attackPop: "!attack",
+  /** Rule 33: loot card plaque label. */
+  loot: { gold: "gold" },
+  /** Rule 35: ranks by deeds, and the fixed bubble. */
+  ranks: ["Novice", "Journeyman", "Adept", "Veteran", "Master"],
+  rankUp: (rank: string): string => `Rank up: ${rank}`,
   /** Rule 32: the doors, and the chronicle while the guild is away. */
   doorsOpen: "The doors swing open",
   chronicle: {

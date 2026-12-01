@@ -483,3 +483,142 @@ x≈130–260, y≈200–290 (Canvas-Pixel); die rechte Hälfte blieb leer.
   Gain 0,5), nach `cues.ts`; die Lead-Schilder nutzen `short ?? label`
   (Regel 30).
 - Vorschau: `hall.html?case=crowd-order|ticker-idle|doors-open|closing-walkout|chronicle`.
+
+## Regel 33: Bosskampf gegen den Bug-Dämon
+
+- **Auftritt:** Jedes rote `ci.finished` schickt einen Bug-Dämon durch die Tür
+  der Halle des Projekts (höchstens einer je Projekt; ein zweites Rot ändert
+  nichts). Er geht in etwa 3,5 s zu seinem Platz (`BOSS_SPOTS`, `layout.ts`:
+  zuerst frei vor dem Trainingshof, die weiteren nach links). Ein originelles
+  Pixelmonster (Käferpanzer, Hörner, drei Augen, Zangen), etwa doppelt so groß
+  wie eine Figur; in der gemeinsamen Halle (Regel 26) trägt der Panzer die
+  Teamfarbe. `FrameView.bosses?: BossView[]` (`hp` 0..1, `state`
+  `arrive|fight|die`); er steht in der y-Sortierung der Figuren. Über ihm ein
+  HP-Balken mit dem Kurznamen des Projekts (`short ?? label`, höchstens 14
+  Zeichen) auf der Textebene.
+- **Treffer der Agents:** Jedes `tool.started` des Projekts: der Agent dreht
+  sich zum Dämon, ein Schwung und ein Funke fliegen 0,2 s, dann Trefferblitz
+  und "-N" (1 bis 4). Mindestens alle 0,4 s ein Effekt; dazwischen zählt der
+  Schaden still. Agents allein senken die HP nie unter 10 %.
+- **`viewer.attacked`:** Ein Zauberblitz fliegt in 0,5 s vom Fenster (Eule)
+  oder vom rechten Rand zum Dämon, großer Blitz, goldenes "-N" (7 bis 13), der
+  Dämon wackelt 0,4 s und blitzt weiß; Ton `smash`. Ziel ist der Dämon mit den
+  wenigsten HP; ohne Dämon die Übungspuppe bei "Training" (Blitz und kleines
+  Poof, kein Schaden). Zuschauer können ihn bis auf 2 % drücken, töten nicht.
+  Mindestens 0,35 s Abstand, höchstens 8 Schläge zugleich in der Luft. Der
+  Schaden wird erst bei der Landung abgezogen.
+- **Tod:** Das nächste grüne `ci.finished` des Projekts: Todesanimation 1,6 s
+  (Blitzen, Zerfall, Rauch), alle Figuren des Projekts jubeln (Regel 20), die
+  Fanfare des grünen CI spielt, Karte `kind: "loot"` (Überschrift "Bug demon
+  slain", in der gemeinsamen Halle Projektname als Zeile, Plakette "+N gold"
+  mit 10 bis 99), danach Kamera (Regel 34).
+- **Ton:** Effekt `attack` (`EffectView`, `ATTACK_FLIGHT`), Töne `hit` (leise)
+  und `smash` (kurz). Der Alarm des roten CI läutet wie bisher beim Auftritt.
+- **Reload:** `StageMemory.bosses?: {project, hp}[]` (optional, Version 1
+  bleibt). Nach dem Snapshot stehen die Dämonen mit ihrer HP wieder da (ohne
+  Auftritt, ohne Kamera). Bei Pause (Regel 16/29) sind sie unsichtbar und
+  eingefroren, nicht gelöscht.
+- Kein freier Text: nur das Label aus der Konfiguration und Zahlen.
+- Vorschau: `hall.html?case=boss-arrive|boss-fight|boss-slain`.
+
+## Regel 34: Kameraführung
+
+- **Auslöser:** Merge-Karte (Ziel: Truhe am Tor), Dämon tritt auf (folgt ihm),
+  Dämon stirbt, Rangaufstieg (folgt der Figur). Die Kamera fährt in 0,8 s
+  (Smoothstep) bis 1,5-fach heran, bleibt 3 s und fährt in 0,8 s zurück.
+  Höchstens 2 Fahrten je 30 s (÷ `pace`), nie zwei zugleich (weitere
+  Anfragen verfallen), nie bei Pause oder Schließen (eine laufende endet).
+- **Vertrag:** `FrameView.camera?: {x, y, zoom}` (Mitte des sichtbaren
+  Ausschnitts, schon in die Halle geklemmt; fehlt = Gesamtansicht), von der
+  Stage deterministisch aus Zeit und Ereignissen bestimmt.
+- **Pixelsauber:** `camera.ts` rendert die Welt mit ganzzahlig vielen
+  Gerätepixeln je Logikpixel (`floor(1,5 × Scale)`, bei Scale 2 also 3) und
+  schneidet aus; im Halt ist das Verhältnis 1:1. Unterwegs wird mit nächstem
+  Nachbarn abgetastet (kurz leicht ungleiche Pixel). Scale 1 zoomt nie. Texte
+  der Welt (Namen, Blasen, Balken, Zahlen) folgen der Kamera; HUD, Ticker,
+  Karte und Vorhang nie.
+
+## Regel 35: Ränge
+
+- Rang nach `tool.started` je Agent: Novice 0, Journeyman 25, Adept 75,
+  Veteran 200, Master 500 (`RANK_DEEDS`, `rankFor`). Der Lead erhält keinen
+  Rang. `ActorView.rank?: 1..4` (fehlt = Novice).
+- **Aufstieg:** kurzer goldener Ausbruch (`EffectView "rankup"`, 1,4 s), Blase
+  "Rank up: <Rang>" (feste Zeichenketten, `strings.ranks`, 3 s), Ton wie `ok`
+  (höher), Kamera (Regel 34).
+- **Abzeichen:** kleine Platte auf dem Hut (Bronze, Stahl, Gold; Master mit
+  Glanz) mit einem bis drei Punkten, in `figures.ts`.
+- **Reload:** `StageMemory.deeds?: [Schlüssel, Anzahl][]` (höchstens 60
+  Einträge, die größten); ohne neuen Aufstieg.
+- Vorschau: `hall.html?case=rank-up|camera-zoom`.
+
+## Regel 33 bis 35: Feinschliff (Runde 2)
+
+- **Der Dämon ist der Star:** Sprite in 2-facher Pixelgröße (`BOSS_SCALE`, etwa
+  3 × Figurenhöhe, ohne Weichzeichnen), erster Platz vorn in der Mitte
+  (`BOSS_SPOTS[0]` = 320, 306; weitere verteilt, alle auf der Bodenlinie). Er
+  steht in der y-Sortierung vor den Figuren. Ruhende Figuren im Umkreis von
+  `BOSS_CLEAR` (56 px) vor seinem Platz (REST-Punkte mit y > 268) werden nicht
+  mehr belegt, schon dort stehende gehen zum nächsten freien Punkt.
+- **HP-Balken:** 80 px breit, hoch über dem Kopf, darüber der Kurzname, im
+  Balken die Zahl "N/100". Blitz, "-N" und der Text "!attack" liegen tiefer und
+  verdecken ihn nicht. Leerlauf: Atmen (Panzer schwillt, Körper hebt sich) und
+  Blinzeln der Augen alle 3,4 s.
+- **Ticker:** Rotes CI: "Bug demon in <Kurzname>'s hall! !attack to help"
+  statt "CI failed"; Tod: "Bug demon slain in <Kurzname>'s hall" statt "CI
+  passed" (ohne Dämon bleibt "CI passed"). Feste Texte plus Label aus der
+  Konfiguration. Kein Emoji im Canvas (weder Box-Browser noch Pixelschrift haben eine
+  Emoji-Schrift): stattdessen ein kleines Pixelsymbol im Platz der Tonmarke
+  (`TickerLine.icon`: "demon" Dämonenkopf, "swords" gekreuzte Schwerter). Die
+  Chat-Zeilen des Herolds behalten ihre Emoji.
+- **Kamera:** Höchstens eine weitere Fahrt wartet (statt zu verfallen; die mit
+  höherer Priorität gewinnt). Priorität: Tod 3, Auftritt 2, Merge und Rang 1.
+  Ein Tod schneidet sofort ein (weich, von der aktuellen Einstellung aus),
+  verwirft das Wartende und zählt nicht gegen das Limit von 2 je 30 s.
+- **Zuschauerblitz:** Funken bleiben auf dem Flugweg hängen und verlöschen; beim
+  Einschlag steht kurz der feste Text "!attack" über dem Ziel (ohne Namen).
+
+## Regel 33, Streifzüge des Dämons (Runde 3)
+
+- Der Dämon steht nicht still: Er wandert langsam zwischen freien Bodenpunkten
+  der vorderen Hälfte (`BOSS_ROAM`, `BOSS_BOUNDS`: x 70 bis 570, y 286 bis 306),
+  Heimat und Auftrittsort bleibt `BOSS_SPOTS[0]` (vorn Mitte). Je Sprung 2 bis 3 s
+  (Stage-Zufall `fx`, deterministisch), danach 1,2 bis 3 s Pause, halb Brüllen
+  (0,9 s, Maul weit, Klauen hoch), sonst Atmen und Blinzeln; beim Auftritt
+  brüllt er einmal. Er blickt in Laufrichtung. Watschelgang: der Körper senkt
+  sich mit jedem Schritt (Stampfen), Beine wechseln (`BossView.walking`,
+  `roaring`).
+- **Stampfen und Schrecken:** Alle 7 bis 12 s ein Staubpuff; bis zu 4 Figuren
+  im Umkreis (90 × 70 px) hüpfen kurz weg und zurück (0,5 s, `ActorView`
+  x/y-Versatz) mit der festen Blase "!". Platz freihalten (Regel 33): ruhende
+  Figuren meiden aktuelle Stelle und Sprungziel (`BOSS_CLEAR`). Umgestoßene
+  Dinge gibt es nicht; das Stampfen reicht.
+- **Treffer:** Er taumelt zurück (4 px, Zuschauerblitz 9 px, weich in 0,25 s);
+  Blitz, Aufprallblitz und "-N" folgen dem laufenden Dämon (Zielpunkt wird
+  jeden Schritt nachgeführt). Kamera beim Auftritt folgt ihm (Regel 34).
+  HP-Balken und Name wandern mit.
+
+- **Boden und HUD:** Füße und Schatten des Dämons bleiben mindestens 8 px über
+  dem Rahmen des Tickers (`BOSS_BOUNDS.y1` = 302, HUD ab 314); eine
+  Verkleinerung war nicht nötig.
+
+## Regel 33, drei Gestalten für den Dämon (Runde 4)
+
+- `BossVariant`: **imp** (Fehlerteufel: gebückt, zwei gebogene Hörner,
+  Fledermausflügelstummel, Spitzschwanz, breites Grinsen mit Zähnen, zerrissene
+  Schriftrolle, Teamfarbe als Rune auf der Brust), **bug** (breiter Käfer, klarer
+  Kopf, große Kiefer, sechs gegliederte Beine, gespaltener Panzer mit
+  leuchtendem Riss in Teamfarbe, Fühler; Standard), **golem** (Stein und Schleim
+  aus kaputtem Code, ein großes zorniges Auge, flackernde Glitch-Blöcke, Teamfarbe
+  als Glühen). Alle: 1-Pixel-Umriss in Tinte, höchstens 8 Farben, Licht von
+  links oben, etwa 2,5 × Figurenhöhe (Raster 2-fach), Posen Stehen
+  (Atmen, Blinzeln), Gehen (Watscheln, Stampfen), Brüllen, Taumeln, Tod.
+- Auswahl: `BossView.variant?`; fehlt es, gilt der Standard des Painters
+  (`setDefaultBossVariant`, in `main.ts` über `?boss=imp|bug|golem`, sonst
+  `bug`), bis Kevin wählt. Verhalten (Wandern, Treffer, Kamera) bleibt gleich;
+  Trefferpunkt `BOSS_HIT_DY` 30, Balken 94 px über den Füßen.
+- Vorschau: `hall.html?case=boss-variants[&pose=walk|roar|hit]`.
+
+- **Kevins Wahl: der Imp** ist Standard (Stage, Seite ohne `?boss`, Vorschauen);
+  `bug` und `golem` bleiben über `?boss=` wählbar. Die Rune auf der Brust ist
+  jetzt eine Raute mit Punkt in Teamfarbe (kein Buchstabe).

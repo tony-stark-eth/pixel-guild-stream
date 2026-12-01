@@ -5,11 +5,13 @@
 import type { AgentKind, ModelFamily, StreamEvent, ToolKind } from "../../../src/events.ts";
 import { COMMIT_JOKES_SHORT } from "../../../src/fun/commit-jokes.ts";
 import { CYCLE_SECONDS } from "../art/sprites.ts";
-import { FLOOR_BOTTOM, FLOOR_TOP, LEAD_HOMES, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
+import { BOSS_BOUNDS, BOSS_CLEAR, BOSS_HIT_DY, BOSS_ROAM, BOSS_SPOTS, CRITTERS, FLOOR_BOTTOM, FLOOR_TOP, H, LEAD_HOMES, PROPS, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type {
   ActorView,
   Bubble,
+  BossView,
+  CameraView,
   CardView,
   EffectView,
   FrameView,
@@ -22,7 +24,7 @@ import type {
   StationView,
   TickerLine,
 } from "../view.ts";
-import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
+import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
 import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
@@ -107,6 +109,71 @@ const MANA_SAY_FIRST = 6;
 const NIGHT_START_EXHAUSTED = 5;
 const NIGHT_RISE_EXHAUSTED = 40;
 
+/** Rule 33: boss fight. */
+const BOSS_HP = 100;
+/** Agent hits alone never bring a demon below this (10 %); viewers may, down to BOSS_HP_MIN. */
+const BOSS_FLOOR = 10;
+const BOSS_HP_MIN = 2;
+const BOSS_SPEED = 150;
+const BOSS_LABEL_MAX = 14;
+const AGENT_FX_GAP = 0.4;
+const ATTACK_GAP = 0.35;
+const ATTACK_FX_MAX = 8;
+const NO_HIT = 99;
+/** Rule 34: camera direction. */
+const CAM_IN = 0.8;
+const CAM_HOLD = 3;
+const CAM_OUT = 0.8;
+const CAM_WINDOW = 30;
+const CAM_MAX_IN_WINDOW = 2;
+/** Rule 35: ranks by deeds. */
+export const RANK_DEEDS: readonly number[] = [0, 25, 75, 200, 500];
+const DEEDS_KEEP = 60;
+const DEEDS_TRACK = 400;
+
+/** Rule 35: rank 0..4 for a number of deeds. */
+export function rankFor(deeds: number): 0 | 1 | 2 | 3 | 4 {
+  let r = 0;
+  for (let i = 1; i < RANK_DEEDS.length; i++) if (deeds >= (RANK_DEEDS[i] as number)) r = i;
+  return r as 0 | 1 | 2 | 3 | 4;
+}
+
+interface Boss {
+  id: string;
+  team?: number;
+  spot: number;
+  x: number;
+  y: number;
+  facing: -1 | 1;
+  state: "arrive" | "fight" | "die";
+  stateAt: number;
+  bornAt: number;
+  hp: number;
+  hitAt: number;
+  /** Roaming: target, whether it walks, speed, next hop, roar end, remaining knock-back, next scare. */
+  tx: number;
+  ty: number;
+  moving: boolean;
+  speed: number;
+  restUntil: number;
+  roarUntil: number;
+  knock: number;
+  nextScare: number;
+}
+
+/** Rule 34 priorities: boss kill 3, boss arrival 2, merge and rank-up 1. */
+const CAM_PRIO_KILL = 3;
+
+interface Cam {
+  at: number;
+  prio: number;
+  /** Where the zoom began (zoom strength 0..1 and centre), so a cut-in continues smoothly. */
+  from: { x: number; y: number; e: number };
+  /** Where to look; followed live while it returns a point. */
+  focus: () => Point | null;
+  last: Point;
+}
+
 type LegKind = "work" | "idle" | "errand" | "exit";
 
 interface Leg {
@@ -155,6 +222,9 @@ interface Actor {
   project: string;
   /** Index of the lead home (shared hall), -1 for none. */
   home: number;
+  /** Rule 33: startled by the demon at this time, and which way it hops. */
+  hopAt: number;
+  hopDir: -1 | 1;
   /** Rule 30: last moment the figure acted, walked or had a bubble; and the tag opacity. */
   tagAt: number;
   tagA: number;
@@ -217,13 +287,19 @@ interface Proj {
 interface Fx {
   start: number;
   v: EffectView;
+  /** Rule 33: a blow that follows the (moving) demon: bolt, flash and pop. */
+  follow?: Boss;
 }
 
 /** A memory is only trusted when every number is in range. */
 function validMemory(m: StageMemory | undefined): m is StageMemory {
   if (!m || typeof m !== "object" || m.version !== 1 || typeof m.project !== "string") return false;
   const whole = (n: unknown, max = Infinity): boolean => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;
-  return Array.isArray(m.counters) && m.counters.length === 4 && m.counters.every((n) => whole(n)) && whole(m.trophies) && whole(m.notes, NOTES_MAX);
+  const bossesOk = m.bosses === undefined || (Array.isArray(m.bosses) && m.bosses.length <= 8 && m.bosses.every((b) => !!b && typeof b.project === "string" && whole(b.hp, BOSS_HP) && b.hp >= 1));
+  const deedsOk =
+    m.deeds === undefined ||
+    (Array.isArray(m.deeds) && m.deeds.length <= DEEDS_KEEP && m.deeds.every((d) => Array.isArray(d) && d.length === 2 && typeof d[0] === "string" && whole(d[1])));
+  return Array.isArray(m.counters) && m.counters.length === 4 && m.counters.every((n) => whole(n)) && whole(m.trophies) && whole(m.notes, NOTES_MAX) && bossesOk && deedsOk;
 }
 
 function slotAt(station: StationId, i: number): Point {
@@ -317,6 +393,19 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let notes = 0;
   let crowd = 0;
   const counts = { deeds: 0, agents: 0, commits: 0, prs: 0 };
+  /** Rule 33: demons by project id; rule 35: deeds per agent key. */
+  const bosses = new Map<string, Boss>();
+  const deedsOf = new Map<string, number>();
+  let restoreBosses: { project: string; hp: number }[] = [];
+  /** Blows in the air: they land (and take HP) at `at`. Cleared with the hall. */
+  let later: { at: number; run: () => void }[] = [];
+  let lastAgentFx = -Infinity;
+  let lastAttack = -Infinity;
+  const fx = createRng((seed ^ 0xb055) >>> 0);
+  /** Rule 34. */
+  let cam: Cam | null = null;
+  let camStarts: number[] = [];
+  let camPending: { focus: () => Point | null; from: Point; prio: number } | null = null;
   let pendingMemory: StageMemory | null = validMemory(options.memory) ? options.memory : null;
   /** True once remembered counters were taken: snapshot figures are then already counted. */
   let remembered = false;
@@ -332,6 +421,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     remembered = true;
     trophies = m.trophies;
     notes = m.notes;
+    restoreBosses = (m.bosses ?? []).map((b) => ({ ...b }));
+    for (const [k, n] of m.deeds ?? []) deedsOf.set(k, n);
   }
   seedMemory();
 
@@ -422,15 +513,15 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     return true;
   }
 
-  function pushTicker(ts: number, text: string, tone: TickerLine["tone"] = "plain", forProject?: string): void {
+  function pushTicker(ts: number, text: string, tone: TickerLine["tone"] = "plain", forProject?: string, icon?: TickerLine["icon"]): void {
     const pr = shared && forProject !== undefined ? projects.get(forProject) : undefined;
     lastRealLine = t;
-    ticker.unshift({ time: clock(ts), text, tone, ...(pr ? { team: pr.team } : {}) });
+    ticker.unshift({ time: clock(ts), text, tone, ...(pr ? { team: pr.team } : {}), ...(icon ? { icon } : {}) });
     if (ticker.length > TICKER_MAX) ticker.length = TICKER_MAX;
   }
 
-  function addEffect(v: EffectView): void {
-    effects.push({ start: t, v });
+  function addEffect(v: EffectView, follow?: Boss): void {
+    effects.push({ start: t, v, ...(follow ? { follow } : {}) });
   }
 
   function clearHall(): void {
@@ -446,6 +537,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     cards.clear();
     critters.clear();
     idleSecs = 0;
+    later = []; // rule 33: blows in the air are gone; the demons keep their HP
+    cam = null; // rule 34: no zoom while the hall is paused
+    camPending = null;
   }
 
   // ----------------------------------------------------------------- slots
@@ -556,7 +650,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     for (let j = 0; j < REST.length; j++) {
       const i = (start + j) % REST.length;
       const k = `rest:${i}`;
-      if (!claims.has(k)) {
+      if (!claims.has(k) && !bossClears(REST[i] as Point)) {
         claims.set(k, a.key);
         const p = REST[i] as Point;
         return makeLeg({ kind: "idle", station: "table", x: p.x, y: p.y, rest: i, hold: Infinity, seek: true });
@@ -608,6 +702,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       key: `${session}/${agent}`,
       project,
       home: -1,
+      hopAt: -Infinity,
+      hopDir: 1,
       tagAt: t,
       tagA: 1,
       enterAt: 0,
@@ -911,6 +1007,335 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     }
   }
 
+  // --------------------------------------------- camera, boss, ranks (33 to 35)
+
+  const smooth = (u: number): number => {
+    const c = Math.min(1, Math.max(0, u));
+    return c * c * (3 - 2 * c);
+  };
+
+  /** Where the camera is at `now`: zoom strength 0..1 and the unclamped centre. */
+  function camEval(c: Cam): { e: number; x: number; y: number } {
+    const age = (t - c.at) * pace;
+    const p = c.focus();
+    if (p) c.last = p;
+    if (age < CAM_IN) {
+      const k = smooth(age / CAM_IN);
+      return { e: c.from.e + (1 - c.from.e) * k, x: c.from.x + (c.last.x - c.from.x) * k, y: c.from.y + (c.last.y - c.from.y) * k };
+    }
+    if (age < CAM_IN + CAM_HOLD) return { e: 1, x: c.last.x, y: c.last.y };
+    const e = 1 - smooth((age - CAM_IN - CAM_HOLD) / CAM_OUT);
+    return { e, x: W / 2 + (c.last.x - W / 2) * e, y: H / 2 + (c.last.y - H / 2) * e };
+  }
+
+  function rateOk(prio: number): boolean {
+    camStarts = camStarts.filter((x) => t - x < CAM_WINDOW / pace);
+    return prio >= CAM_PRIO_KILL || camStarts.length < CAM_MAX_IN_WINDOW;
+  }
+
+  function startCam(focus: () => Point | null, from: Point, prio: number, begin = { x: W / 2, y: H / 2, e: 0 }): void {
+    camStarts.push(t);
+    cam = { at: t, focus, last: from, prio, from: begin };
+  }
+
+  /**
+   * Rule 34: at most 2 zooms per 30 s; none while paused or closing. One zoom at a time, at most
+   * one more waits; a boss kill (prio 3) always wins: it cuts in at once and ignores the limit.
+   */
+  function requestCamera(focus: () => Point | null, from: Point, prio = 1): void {
+    if (blocked()) return;
+    if (!cam) {
+      if (rateOk(prio)) startCam(focus, from, prio);
+      return;
+    }
+    if (prio >= CAM_PRIO_KILL && cam.prio < CAM_PRIO_KILL) {
+      const now = camEval(cam);
+      camPending = null;
+      startCam(focus, from, prio, now);
+      return;
+    }
+    if (!camPending || prio > camPending.prio) camPending = { focus, from, prio };
+  }
+
+  function cameraView(): CameraView | undefined {
+    if (!cam) return undefined;
+    const ev = camEval(cam);
+    const zoom = 1 + (CAMERA_ZOOM_MAX - 1) * ev.e;
+    const hw = W / zoom / 2;
+    const hh = H / zoom / 2;
+    return { x: Math.min(W - hw, Math.max(hw, ev.x)), y: Math.min(H - hh, Math.max(hh, ev.y)), zoom };
+  }
+
+  /** Ends a finished zoom and starts the waiting one, if the limit allows. */
+  function stepCamera(): void {
+    if (!cam) return;
+    if (blocked()) {
+      cam = null;
+      camPending = null;
+      return;
+    }
+    if ((t - cam.at) * pace < CAM_IN + CAM_HOLD + CAM_OUT) return;
+    cam = null;
+    const next = camPending;
+    camPending = null;
+    if (next && rateOk(next.prio)) startCam(next.focus, next.from, next.prio);
+  }
+
+  /** Rule 33: ground in front of a demon's place stays free of resting figures. */
+  function bossClears(p: Point): boolean {
+    if (p.y <= 268) return false;
+    for (const b of bosses.values()) if (Math.abs(p.x - b.x) < BOSS_CLEAR || (b.moving && Math.abs(p.x - b.tx) < BOSS_CLEAR) || Math.abs(p.x - (BOSS_SPOTS[b.spot] as Point).x) < BOSS_CLEAR / 2) return true;
+    return false;
+  }
+
+  /** Figures resting inside that ground step aside to the next free spot. */
+  function clearForBoss(): void {
+    for (const a of actors.values()) {
+      const l = a.legs[0];
+      if (a.leaving || !l || l.kind !== "idle" || l.rest < 0 || !bossClears(REST[l.rest] as Point)) continue;
+      release(a);
+      a.legs = [restLeg(a)];
+      a.settled = true;
+    }
+  }
+
+  function bossLabel(id: string): string {
+    const text = shared ? (projects.get(id)?.short ?? (projects.get(id)?.label || id)) : title || id;
+    const chars = [...text];
+    return chars.length > BOSS_LABEL_MAX ? `${chars.slice(0, BOSS_LABEL_MAX - 1).join("")}…` : text;
+  }
+
+  function freeSpot(): number {
+    const used = new Set<number>();
+    for (const b of bosses.values()) used.add(b.spot);
+    for (let i = 0; i < BOSS_SPOTS.length; i++) if (!used.has(i)) return i;
+    return bosses.size % BOSS_SPOTS.length;
+  }
+
+  /** Rule 33: every red CI sends a demon through the door; `restoreHp` stands one up again after a reload. */
+  function spawnBoss(id: string, restoreHp?: number): void {
+    const cur = bosses.get(id);
+    if (cur && cur.state !== "die") return;
+    bosses.delete(id);
+    const spot = freeSpot();
+    const at = BOSS_SPOTS[spot] as Point;
+    const restored = restoreHp !== undefined;
+    const b: Boss = {
+      id,
+      ...(shared ? { team: projOf(id).team } : {}),
+      spot,
+      x: restored ? at.x : door.x,
+      y: restored ? at.y : at.y,
+      facing: at.x > W / 2 ? -1 : 1,
+      state: restored ? "fight" : "arrive",
+      stateAt: t,
+      bornAt: t,
+      hp: restored ? restoreHp : BOSS_HP,
+      hitAt: -NO_HIT,
+      tx: at.x,
+      ty: at.y,
+      moving: false,
+      speed: 0,
+      restUntil: t + fx.range(1.5, 3),
+      roarUntil: 0,
+      knock: 0,
+      nextScare: t + fx.range(6, 10),
+    };
+    if (!restored) {
+      b.y = door.y + 20;
+      b.facing = 1;
+      requestCamera(() => (bosses.get(id) ? { x: (bosses.get(id) as Boss).x, y: (bosses.get(id) as Boss).y - 32 } : null), { x: door.x, y: door.y - 26 }, 2);
+    }
+    bosses.set(id, b);
+    clearForBoss();
+  }
+
+  /** Rule 33: the demon wanders between free spots of the front floor, pausing to roar or breathe. */
+  function roam(b: Boss, dt: number): void {
+    if (b.moving) {
+      const dx = b.tx - b.x;
+      const dy = b.ty - b.y;
+      const dist = Math.hypot(dx, dy);
+      const step = b.speed * dt;
+      if (Math.abs(dx) > 0.5) b.facing = dx > 0 ? 1 : -1;
+      if (dist <= step) {
+        b.x = b.tx;
+        b.y = b.ty;
+        b.moving = false;
+        b.restUntil = t + fx.range(1.2, 3);
+        if (fx.chance(0.5)) b.roarUntil = t + 0.9;
+      } else {
+        b.x += (dx / dist) * step;
+        b.y += (dy / dist) * step;
+      }
+    } else if (t >= b.restUntil && t >= b.roarUntil) {
+      const home = BOSS_SPOTS[b.spot] as Point;
+      const near = (p: Point, o: Boss): boolean => o !== b && Math.abs(p.x - o.tx) < 80;
+      const pool = [...BOSS_ROAM, home].filter((p) => Math.hypot(p.x - b.x, p.y - b.y) > 60 && ![...bosses.values()].some((o) => near(p, o)));
+      const pickAt = pool[fx.int(pool.length)];
+      if (!pickAt) {
+        b.restUntil = t + 1;
+      } else {
+        b.tx = pickAt.x;
+        b.ty = pickAt.y;
+        b.moving = true;
+        b.speed = Math.hypot(pickAt.x - b.x, pickAt.y - b.y) / fx.range(2, 3);
+        clearForBoss();
+      }
+    }
+    if (t >= b.nextScare) {
+      b.nextScare = t + fx.range(7, 12);
+      scare(b);
+    }
+  }
+
+  /** The demon stomps: a puff of dust, and figures close by hop back with a "!". */
+  function scare(b: Boss): void {
+    addEffect({ kind: "poof", age: 0, x: b.x + b.facing * 14, y: b.y });
+    let n = 0;
+    for (const a of actors.values()) {
+      if (n >= 4) break;
+      if (!a.drawn || a.leaving || a.alpha < 1 || a.legs[0]?.arrived === false) continue;
+      if (Math.abs(a.x - b.x) > 90 || Math.abs(a.y - b.y) > 70 || t - a.hopAt < 1) continue;
+      a.hopAt = t;
+      a.hopDir = a.x >= b.x ? 1 : -1;
+      a.bubble = { b: { kind: "say", text: "!" }, until: t + 1.2, rank: RANK_SAY };
+      n++;
+    }
+  }
+
+  function stepBosses(dt: number): void {
+    for (const b of bosses.values()) {
+      if (b.state === "arrive") {
+        const at = BOSS_SPOTS[b.spot] as Point;
+        const dx = at.x - b.x;
+        const dy = at.y - b.y;
+        const dist = Math.hypot(dx, dy);
+        const step = BOSS_SPEED * dt;
+        if (dist <= step) {
+          b.x = at.x;
+          b.y = at.y;
+          b.state = "fight";
+          b.stateAt = t;
+          b.facing = at.x > W / 2 ? -1 : 1;
+          b.restUntil = t + fx.range(1.8, 3);
+          b.roarUntil = t + 1; // it roars at the arrival
+        } else {
+          b.x += (dx / dist) * step;
+          b.y += (dy / dist) * step;
+          if (Math.abs(dx) > 0.5) b.facing = dx > 0 ? 1 : -1;
+        }
+      } else if (b.state === "die" && t - b.stateAt >= BOSS_DIE_SECONDS) {
+        bosses.delete(b.id);
+      } else if (b.state === "fight") {
+        roam(b, dt);
+      }
+      if (b.knock !== 0) {
+        const d = b.knock * Math.min(1, dt * 12);
+        b.knock -= d;
+        if (Math.abs(b.knock) < 0.05) b.knock = 0;
+        b.x += d;
+      }
+      if (b.state === "fight") {
+        b.x = Math.min(BOSS_BOUNDS.x1, Math.max(BOSS_BOUNDS.x0, b.x));
+        b.y = Math.min(BOSS_BOUNDS.y1, Math.max(BOSS_BOUNDS.y0, b.y));
+      }
+    }
+    // blows follow the demon they were thrown at, flash and pop included
+    for (const f of effects) {
+      if (f.follow && f.v.kind === "attack" && bosses.get(f.follow.id) === f.follow) {
+        f.v.toX = f.follow.x;
+        f.v.toY = f.follow.y - BOSS_HIT_DY;
+      }
+    }
+    if (later.length > 0) {
+      const due = later.filter((l) => l.at <= t);
+      if (due.length > 0) {
+        later = later.filter((l) => l.at > t);
+        for (const l of due) l.run();
+      }
+    }
+  }
+
+  /** Blow `amount` HP at the demon when the blow lands; agent blows stop at the floor. */
+  function land(b: Boss, amount: number, floor: number, knock = 4): void {
+    if (bosses.get(b.id) !== b || b.state === "die") return;
+    b.knock -= b.facing * knock; // it staggers back a little
+    b.hp = Math.max(floor, b.hp - Math.max(0, Math.min(amount, b.hp - floor)));
+    b.hitAt = t;
+  }
+
+  /** Rule 33: an agent's tool call lands a small hit on its project's demon. */
+  function agentHit(a: Actor, project: string): void {
+    const b = bosses.get(project);
+    if (!b || b.state === "die") return;
+    const amount = Math.max(0, Math.min(1 + fx.int(4), b.hp - BOSS_FLOOR));
+    if (t - lastAgentFx < AGENT_FX_GAP) {
+      land(b, amount, BOSS_FLOOR);
+      return;
+    }
+    lastAgentFx = t;
+    const from = a.drawn || a.alpha > 0 ? { x: a.x, y: a.y - 16 } : { x: door.x, y: door.y - 16 };
+    a.facing = b.x >= a.x ? 1 : -1;
+    addEffect({ kind: "attack", age: 0, fromX: from.x, fromY: from.y, toX: b.x, toY: b.y - BOSS_HIT_DY, amount, big: false }, b);
+    later.push({ at: t + ATTACK_FLIGHT.small, run: () => land(b, amount, BOSS_FLOOR) });
+  }
+
+  /** Rule 33: `!attack` hits the weakest demon, or the training dummy when none is up. */
+  function viewerAttack(): void {
+    if (blocked() || t - lastAttack < ATTACK_GAP) return;
+    if (effects.filter((f) => f.v.kind === "attack").length >= ATTACK_FX_MAX) return;
+    lastAttack = t;
+    let target: Boss | null = null;
+    for (const b of bosses.values()) if (b.state !== "die" && (!target || b.hp < target.hp)) target = b;
+    const window = fx.int(2) === 0;
+    const from = window ? { x: CRITTERS.owl.x, y: CRITTERS.owl.y - 14 } : { x: W + 10, y: 96 + fx.int(60) };
+    if (target) {
+      const boss = target;
+      const amount = Math.max(0, Math.min(7 + fx.int(7), boss.hp - BOSS_HP_MIN));
+      addEffect({ kind: "attack", age: 0, fromX: from.x, fromY: from.y, toX: boss.x, toY: boss.y - BOSS_HIT_DY, amount, big: true }, boss);
+      later.push({ at: t + ATTACK_FLIGHT.big, run: () => land(boss, amount, BOSS_HP_MIN, 9) });
+      return;
+    }
+    const d = PROPS.dummy;
+    addEffect({ kind: "attack", age: 0, fromX: from.x, fromY: from.y, toX: d.x, toY: d.y - 14, amount: 0, big: true });
+    later.push({ at: t + ATTACK_FLIGHT.big, run: () => addEffect({ kind: "poof", age: 0, x: d.x, y: d.y }) });
+  }
+
+  /** Rule 33: green CI slays the demon of that project. */
+  function slayBoss(project: string): boolean {
+    const b = bosses.get(project);
+    if (!b || b.state === "die") return false;
+    b.state = "die";
+    b.stateAt = t;
+    cards.loot(10 + fx.int(90), who(project));
+    requestCamera(() => ({ x: b.x, y: b.y - 32 }), { x: b.x, y: b.y - 32 }, CAM_PRIO_KILL);
+    return true;
+  }
+
+  /** Restores demons from the memory once the project is known (a snapshot). */
+  function restoreDemons(): void {
+    if (restoreBosses.length === 0) return;
+    const list = restoreBosses;
+    restoreBosses = [];
+    for (const r of list) if (shared ? projects.has(r.project) : r.project === project) spawnBoss(r.project, r.hp);
+  }
+
+  /** Rule 35: counts a deed of a non-lead agent; on a new rank a burst, a bubble and a zoom. */
+  function countDeed(a: Actor): void {
+    if (a.lead) return;
+    const before = deedsOf.get(a.key) ?? 0;
+    if (before === 0 && deedsOf.size >= DEEDS_TRACK) return;
+    const n = before + 1;
+    deedsOf.set(a.key, n);
+    const rank = rankFor(n);
+    if (rank <= rankFor(before) || rank === 0) return;
+    addEffect({ kind: "rankup", age: 0, x: a.x, y: a.y });
+    a.bubble = { b: { kind: "say", text: strings.rankUp(strings.ranks[rank] as string) }, until: t + 3, rank: RANK_RESULT };
+    a.lastSay = t;
+    requestCamera(() => (actors.get(a.key) ? { x: a.x, y: a.y - 22 } : null), { x: a.x, y: a.y - 22 });
+  }
+
   // ------------------------------------------------------------- simulation
 
   function resolvePose(a: Actor): { pose: Pose; item: ItemId | null } {
@@ -1179,6 +1604,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       for (const pr of projects.values()) pr.activity *= decay;
     }
     stepLife(dt);
+    if (!blocked()) stepBosses(dt);
+    stepCamera();
     effects = effects.filter((f) => t - f.start < EFFECT_SECONDS[f.v.kind]);
     recomputeDrawn();
   }
@@ -1265,6 +1692,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     gate = false;
     closing = false;
     if (blocked()) return;
+    restoreDemons();
 
     const seen = new Set<string>();
     const idle = new Map<string, boolean>();
@@ -1325,7 +1753,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       viewerCheer();
       return;
     }
-    if (e.type === "viewer.attacked") return; // rule 33, drawn by the boss painter (to do)
+    if (e.type === "viewer.attacked") {
+      viewerAttack();
+      return;
+    }
     if (e.type === "snapshot") {
       applySnapshot(e);
       return;
@@ -1436,6 +1867,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         a.open.add(e.call);
         critters.toolStarted();
         startTool(a, { tool: e.tool, file: e.file ?? null });
+        agentHit(a, e.project); // rule 33
+        countDeed(a); // rule 35
         if (e.file && t - lastFileLine >= FILE_LINE_GAP) {
           lastFileLine = t;
           pushTicker(e.ts, strings.working(rankName(a), e.file), "plain", e.project);
@@ -1507,17 +1940,28 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         cards.merged({ number: e.number, title: e.title, additions: e.additions, deletions: e.deletions, files: e.files }, who(e.project));
         pushTicker(e.ts, strings.prMerged(e.number, e.title), "good", e.project);
         cheerAll(e.project);
+        requestCamera(() => null, { x: PROPS.chest.x, y: PROPS.chest.y - 14 }); // rule 34
         break;
-      case "ci.finished":
+      case "ci.finished": {
+        // rule 33: the ticker tells of the demon instead of the bare CI result
+        let line: string;
+        let icon: TickerLine["icon"];
         if (e.ok) {
           addEffect({ kind: "fanfare", age: 0 });
           cheerAll(e.project);
+          const slain = slayBoss(e.project);
+          line = slain ? strings.bossSlain(bossLabel(e.project)) : strings.ciOk;
+          if (slain) icon = "swords";
         } else {
           addEffect({ kind: "alarm", age: 0 });
           cards.ciFailed(e.pr, who(e.project));
+          spawnBoss(e.project);
+          line = strings.bossArrived(bossLabel(e.project));
+          icon = "demon";
         }
-        pushTicker(e.ts, e.ok ? strings.ciOk : strings.ciFail, e.ok ? "good" : "bad", e.project);
+        pushTicker(e.ts, line, e.ok ? "good" : "bad", e.project, icon);
         break;
+      }
     }
   }
 
@@ -1620,6 +2064,11 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       if (!a.drawn) continue;
       if (leg && leg.kind === "work" && leg.arrived) stations[leg.station].active++;
       const { pose, item } = resolvePose(a);
+      // rule 33: startled by the demon: a quick hop away and back
+      const hu = (t - a.hopAt) / 0.5;
+      const hopS = hu >= 0 && hu < 1 ? Math.sin(hu * Math.PI) : 0;
+      const hopX = a.hopDir * 10 * hopS;
+      const hopY = -7 * hopS;
       const bubble: Bubble | null =
         a.bubble && a.bubble.until > t ? ({ ...a.bubble.b } as Bubble) : a.mana ? { kind: "mana" } : null;
       out.push({
@@ -1628,8 +2077,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         lead: a.lead,
         look: { model: a.model, kind: a.kind, variant: a.variant },
         ...(shared ? { team: projOf(a.project).team } : {}),
-        x: a.x,
-        y: a.y,
+        x: a.x + hopX,
+        y: a.y + hopY,
         facing: a.facing,
         pose,
         phase: (a.phaseT / poseSeconds(pose)) % 1,
@@ -1637,8 +2086,32 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         bubble,
         alpha: a.alpha,
         tagAlpha: a.tagA,
+        ...(!a.lead && rankFor(deedsOf.get(a.key) ?? 0) > 0 ? { rank: rankFor(deedsOf.get(a.key) ?? 0) as 1 | 2 | 3 | 4 } : {}),
       });
     }
+    const bossViews: BossView[] = [];
+    if (!blocked()) {
+      for (const b of bosses.values()) {
+        const since = t - b.hitAt;
+        bossViews.push({
+          id: b.id,
+          ...(b.team !== undefined ? { team: b.team } : {}),
+          label: bossLabel(b.id),
+          x: b.x,
+          y: b.y,
+          facing: b.facing,
+          state: b.state,
+          age: t - b.stateAt,
+          shake: Math.max(0, 1 - since / 0.4),
+          sinceHit: Math.min(NO_HIT, since),
+          hp: b.state === "die" ? 0 : b.hp / BOSS_HP,
+          phase: ((t - b.bornAt) / (b.state === "arrive" || b.moving ? 0.6 : 1.2)) % 1,
+          ...(b.moving ? { walking: true } : {}),
+          ...(b.roarUntil > t && b.state === "fight" ? { roaring: true } : {}),
+        });
+      }
+    }
+    const camera = cameraView();
     const pause: HallView["pause"] = !blocked() ? undefined : status() === "offline" ? "away" : closing ? (closeT >= 0 ? "closing" : undefined) : "break";
     return {
       t,
@@ -1656,6 +2129,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       actors: out,
       critters: critters.view(night, blocked()),
       card: pause === "closing" ? chronicleCard() : cards.view(),
+      ...(bossViews.length > 0 ? { bosses: bossViews } : {}),
+      ...(camera && !blocked() ? { camera } : {}),
       effects: effects.map((f) => ({ ...f.v, age: t - f.start }) as EffectView),
       hud: {
         title,
@@ -1672,12 +2147,18 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function memory(): StageMemory | null {
     if (shared ? projects.size === 0 : project === null) return null;
+    const live = [...bosses.values()].filter((b) => b.state !== "die").map((b) => ({ project: b.id, hp: Math.min(BOSS_HP, Math.max(1, Math.round(b.hp))) }));
+    // a demon still waiting for its snapshot after a reload must not be lost on the next save
+    for (const r of restoreBosses) if (!live.some((l) => l.project === r.project)) live.push({ ...r });
+    const top = [...deedsOf.entries()].sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, DEEDS_KEEP);
     return {
       version: 1,
       project: shared ? "*" : (project as string),
       counters: [counts.deeds, counts.agents, counts.commits, counts.prs],
       trophies,
       notes,
+      ...(live.length > 0 ? { bosses: live } : {}),
+      ...(top.length > 0 ? { deeds: top } : {}),
     };
   }
 

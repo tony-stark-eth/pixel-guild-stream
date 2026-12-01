@@ -9,11 +9,11 @@ import { createRng } from "../stage/rng.ts";
 import type { EffectView, FrameView, ItemId } from "../view.ts";
 
 export type WorkSound = "hammer" | "sword" | "page" | "quill" | "crystal" | "bloop" | "tinker" | "thud";
-export type EventSound = "fanfare" | "alarm" | "chest" | "cart" | "order" | "courier" | "poof" | "fail" | "ok";
+export type EventSound = "fanfare" | "alarm" | "chest" | "cart" | "order" | "courier" | "poof" | "fail" | "ok" | "hit" | "smash";
 export type SoundId = WorkSound | EventSound;
 
 export const WORK_SOUNDS: readonly WorkSound[] = ["hammer", "sword", "page", "quill", "crystal", "bloop", "tinker", "thud"];
-export const EVENT_SOUNDS: readonly EventSound[] = ["fanfare", "alarm", "chest", "cart", "order", "courier", "poof", "fail", "ok"];
+export const EVENT_SOUNDS: readonly EventSound[] = ["fanfare", "alarm", "chest", "cart", "order", "courier", "poof", "fail", "ok", "hit", "smash"];
 
 export interface Cue {
   sound: SoundId;
@@ -81,6 +81,8 @@ export const EVENT_GAP: Record<EventSound, number> = {
   poof: 0.25,
   fail: 1.5,
   ok: 0.5,
+  hit: 0.3,
+  smash: 0.4,
 };
 
 /** Work sounds overall: a bucket of this size, refilled at this rate per second. */
@@ -106,6 +108,8 @@ function whereOf(e: EffectView): string {
   if (e.kind === "courier") return `${e.fromX},${e.fromY},${e.toX},${e.toY}`;
   if (e.kind === "poof") return `${e.x},${e.y}`;
   if (e.kind === "chest" || e.kind === "cart") return e.label;
+  if (e.kind === "attack") return `${e.toX},${e.toY},${e.big}`;
+  if (e.kind === "rankup") return `${e.x},${e.y}`;
   return "";
 }
 
@@ -128,6 +132,10 @@ function panOfEffect(e: EffectView): { pan: number; panTo?: number } {
       return { pan: panOf(320) };
     case "fanfare":
       return { pan: 0 };
+    case "attack":
+      return { pan: panOf(e.fromX), panTo: panOf(e.toX) };
+    case "rankup":
+      return { pan: panOf(e.x) };
   }
 }
 
@@ -187,7 +195,8 @@ export function createCues(seed = 1): CueDeriver {
         continue;
       }
       if (quiet || e.age > (first ? 0.1 : LATE)) continue;
-      const key: SoundId = e.kind === "doors" ? "poof" : e.kind;
+      // rule 33: a blow sounds as a swish and a hit; rule 35: a rank-up chimes like a result
+      const key: SoundId = e.kind === "doors" ? "poof" : e.kind === "attack" ? (e.big ? "smash" : "hit") : e.kind === "rankup" ? "ok" : e.kind;
       if (!due(key, t, EVENT_GAP[key as EventSound])) continue;
       lastAt.set(key, t);
       // rule 32: the doors open with a soft, low poof
@@ -195,7 +204,12 @@ export function createCues(seed = 1): CueDeriver {
         cues.push({ sound: "poof", ...panOfEffect(e), gain: 0.5, pitch: 0.65 });
         continue;
       }
-      cues.push({ sound: e.kind, ...panOfEffect(e), gain: rng.range(0.85, 1), pitch: e.kind === "poof" || e.kind === "courier" ? rng.range(0.9, 1.12) : 1 });
+      cues.push({
+        sound: key,
+        ...panOfEffect(e),
+        gain: e.kind === "attack" && !e.big ? rng.range(0.5, 0.7) : rng.range(0.85, 1),
+        pitch: e.kind === "poof" || e.kind === "courier" || e.kind === "attack" ? rng.range(0.9, 1.12) : e.kind === "rankup" ? 1.25 : 1,
+      });
     }
 
     // Figures: bubbles and the beat of their work.

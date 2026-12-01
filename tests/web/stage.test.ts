@@ -1161,7 +1161,7 @@ describe("memory across a reload", () => {
     a.apply(merged(1));
     a.apply({ type: "order.received", ...base() } as StreamEvent);
     const m = a.memory()!;
-    expect(m).toEqual({ version: 1, project: P, counters: [1, 2, 3, 1], trophies: 1, notes: 1 });
+    expect(m).toEqual({ version: 1, project: P, counters: [1, 2, 3, 1], trophies: 1, notes: 1, deeds: [[`${S}/sonnet-1`, 1]] }); // deeds: rule 35
     expect(JSON.parse(JSON.stringify(m))).toEqual(m);
     const b = mk({ memory: m });
     expect(b.view().hud.counters.map((c) => c.value)).toEqual([1, 3, 3, 1]); // the new lead joins

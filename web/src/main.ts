@@ -17,10 +17,15 @@
  *   sound=off        no audio at all
  *   music=<0..1>     music volume, 0 switches it off
  *   sfx=<0..1>       volume of fire, work and event sounds
+ *   (rule 34) the camera zoom renders the world at an integer multiple of the output
+ *                    scale (3 px per pixel at scale 2) and crops it; HUD and card stay unzoomed
+ *   boss=imp|bug|golem  the look of the bug demon (rule 33), default imp
  *   remember=1       keep the counters across reloads (localStorage
  *                    "ccstream.memory", {version: 2, halls}) even with at= or source=demo; they
  *                    are on by default otherwise
  */
+import { drawBoss, setDefaultBossVariant } from "./art/boss.ts";
+import { createZoomRender } from "./camera.ts";
 import { drawCritter } from "./art/critters.ts";
 import { drawFigure } from "./art/figures.ts";
 import { drawCard } from "./hud/cards.ts";
@@ -29,6 +34,7 @@ import type { SceneAudio } from "./audio/index.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
 import { drawHallBack, drawHallFront } from "./hall/hall.ts";
 import { fontsReady } from "./hud/fonts.ts";
+import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawHud } from "./hud/hud.ts";
 import { drawOverlays } from "./hud/overlays.ts";
 import { H, W } from "./layout.ts";
@@ -85,6 +91,8 @@ async function main(): Promise<void> {
   const tctx = ctx2d(text);
   wctx.imageSmoothingEnabled = false;
 
+  const bossLook = params.get("boss");
+  if (bossLook === "imp" || bossLook === "bug" || bossLook === "golem") setDefaultBossVariant(bossLook);
   const seed = num("seed") ?? 1;
   const project = params.get("project");
   const pace = num("pace");
@@ -134,22 +142,37 @@ async function main(): Promise<void> {
     stage.step(STEP);
   };
 
-  const paint = (view: FrameView): void => {
-    wctx.clearRect(0, 0, W, H);
-    drawHallBack(wctx, view.hall, view.t);
-    // Figures and house residents share one depth order. Must sit between back and front.
+  // Rule 34: camera zoom, see camera.ts.
+  const zoomer = createZoomRender(world, wctx, scale);
+
+  const paintWorld = (ctx: Ctx, view: FrameView): void => {
+    ctx.clearRect(0, 0, W, H);
+    drawHallBack(ctx, view.hall, view.t);
+    // Figures, demons and house residents share one depth order. Must sit between back and front.
     const bodies: { y: number; draw: () => void }[] = [
-      ...view.actors.map((a) => ({ y: a.y, draw: () => drawFigure(wctx, a) })),
-      ...view.critters.map((c) => ({ y: c.y, draw: () => drawCritter(wctx, c) })),
+      ...view.actors.map((a) => ({ y: a.y, draw: () => drawFigure(ctx, a) })),
+      ...view.critters.map((c) => ({ y: c.y, draw: () => drawCritter(ctx, c) })),
+      ...(view.bosses ?? []).map((b) => ({ y: b.y, draw: () => drawBoss(ctx, b, view.t) })),
     ];
     for (const b of bodies.sort((p, q) => p.y - q.y)) b.draw();
-    drawHallFront(wctx, view.hall, view.t);
+    drawHallFront(ctx, view.hall, view.t);
     // Runs every frame: it also draws the resting bell and cart.
-    drawEffects(wctx, view.effects, view.hall, view.t);
+    drawEffects(ctx, view.effects, view.hall, view.t);
+  };
+
+  const paint = (view: FrameView): void => {
+    const zoomed = zoomer.render(view.camera, (ctx) => paintWorld(ctx, view));
 
     tctx.clearRect(0, 0, text.width, text.height);
+    tctx.save();
+    // The text that belongs to the world follows the camera.
+    if (zoomed) tctx.setTransform(zoomed.a, 0, 0, zoomed.a, zoomed.e, zoomed.f);
     drawOverlays(tctx, view.actors, view.hall, scale);
     drawEffectLabels(tctx, view.effects, scale);
+    if (view.bosses) drawBossBars(tctx, view.bosses, scale);
+    drawDamagePops(tctx, view.effects, scale);
+    tctx.restore();
+    // The card, the curtain and the HUD are never zoomed.
     if (view.card) drawCard(tctx, view.card, view.t, scale);
     // The curtain covers the hall and its labels; the HUD stays visible.
     if (view.curtain !== undefined && view.curtain > 0) {
