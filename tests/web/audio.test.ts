@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { createComposer, inScale } from "../../web/src/audio/compose.ts";
 import { DEBT, EVENT_GAP, WORK_PER_SECOND, WORK_BUCKET, WORK_RULES, createCues, panOf } from "../../web/src/audio/cues.ts";
 import type { Cue } from "../../web/src/audio/cues.ts";
 import type { ActorView, EffectView, FrameView, ItemId, LinkStatus, StationId } from "../../web/src/view.ts";
@@ -179,15 +178,14 @@ describe("cues: figures", () => {
 describe("cues: ambience and pauses", () => {
   it("follows the hall: busy, idle, paused", () => {
     const cues = createCues(1);
-    expect(cues.derive(frame(0)).ambience).toEqual({ fire: 1, bubbling: 0.12, music: 1 });
+    expect(cues.derive(frame(0)).ambience).toEqual({ fire: 1, bubbling: 0.12 });
     const busy = cues.derive(frame(STEP, { kitchen: 3 })).ambience;
     expect(busy.bubbling).toBeGreaterThan(0.9);
     const idle = cues.derive(frame(2 * STEP, { idle: true })).ambience;
     expect(idle.fire).toBeLessThan(1);
-    expect(idle.music).toBeLessThan(1);
     for (const status of ["paused", "offline"] as const) {
       const quiet = cues.derive(frame(3 * STEP, { status })).ambience;
-      expect(quiet).toEqual({ fire: 0.12, bubbling: 0, music: 0 });
+      expect(quiet).toEqual({ fire: 0.12, bubbling: 0 });
     }
   });
 
@@ -202,56 +200,5 @@ describe("cues: ambience and pauses", () => {
     // A new stage: the running effect is not announced, a fresh one is.
     expect(cues.derive(frame(0, { effects: [{ kind: "order", age: 1.5 }] })).cues).toEqual([]);
     expect(names(cues.derive(frame(STEP, { effects: [{ kind: "cart", age: 0, label: "PR #2" }] })).cues)).toEqual(["cart"]);
-  });
-});
-
-describe("composer", () => {
-  it("is the same for the same seed and different for another", () => {
-    const a = createComposer(7);
-    const b = createComposer(7);
-    const c = createComposer(8);
-    const pa = [a.next(), a.next(), a.next()];
-    const pb = [b.next(), b.next(), b.next()];
-    expect(pa).toEqual(pb);
-    expect([c.next(), c.next(), c.next()]).not.toEqual(pa);
-  });
-
-  it("stays in D dorian, in a singable range, inside the phrase", () => {
-    const c = createComposer(3);
-    for (let i = 0; i < 200; i++) {
-      const p = c.next();
-      expect(p.notes.length).toBeGreaterThan(5);
-      for (const n of p.notes) {
-        expect(inScale(n.midi)).toBe(true);
-        expect(n.midi).toBeGreaterThanOrEqual(36);
-        expect(n.midi).toBeLessThanOrEqual(84);
-        expect(n.t).toBeGreaterThanOrEqual(0);
-        expect(n.t).toBeLessThan(p.length);
-        expect(n.vel).toBeGreaterThan(0);
-        expect(n.vel).toBeLessThanOrEqual(1);
-        expect(n.dur).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it("is slow, breathes after every phrase and rests long now and then", () => {
-    const c = createComposer(5);
-    let music = 0;
-    let silence = 0;
-    let long = 0;
-    for (let i = 0; i < 300; i++) {
-      const p = c.next();
-      expect(p.length).toBeGreaterThan(7);
-      expect(p.length).toBeLessThan(13);
-      expect(p.rest).toBeGreaterThanOrEqual(2.5);
-      expect(p.rest).toBeLessThanOrEqual(16);
-      if (p.rest >= 9) long++;
-      music += p.length;
-      silence += p.rest;
-      // Never more than about four notes a second.
-      expect(p.notes.length / p.length).toBeLessThan(4);
-    }
-    expect(long).toBeGreaterThan(40);
-    expect(silence / (music + silence)).toBeGreaterThan(0.3);
   });
 });

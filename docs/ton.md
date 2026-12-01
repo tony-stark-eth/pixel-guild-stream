@@ -9,8 +9,10 @@ Material. Der Ton hängt wie die Painter nur an `FrameView`
 | Datei | Inhalt | DOM |
 |---|---|---|
 | `web/src/audio/cues.ts` | leitet aus zwei aufeinanderfolgenden Bildern ab, was klingen soll; begrenzt die Dichte | nein |
-| `web/src/audio/compose.ts` | generative Tavernenmusik als Notenfolge (Seed) | nein |
-| `web/src/audio/voices.ts` | Synthese der Einzelklänge und der gezupften Saite | ja |
+| `web/src/audio/tune.ts` | Tavernenmusik als Notenfolge: Phrasen, Takt für Takt geplant (Seed) | nein |
+| `web/src/audio/conductor.ts` | Spielart und Pegel aus `FrameView`, Siegesakkord, Ducking | nein |
+| `web/src/audio/music.ts` | Klang der Musik: Laute, Flöte, Trommel, Tamburin | ja |
+| `web/src/audio/voices.ts` | Synthese der Einzelklänge | ja |
 | `web/src/audio/beds.ts` | einmal berechnete Schleifen (Knistern, Raum, Kessel), Hall-Impuls | ja |
 | `web/src/audio/index.ts` | `createAudio()`: Mischung, Busse, Begrenzer | ja |
 | `web/sound.html` | Klangbogen: ein Knopf je Klang, Schalter für Feuer, Kessel, Musik | ja |
@@ -33,10 +35,17 @@ vorgerechnete Teil bleibt deshalb stumm.
 3. **Ereignisse:** Fanfare, Alarmglocke, Truhe, Karren, Auftrag (Papier und
    kleiner Gong), Bote, Puff, Fehlschlag (zwei tiefe Schläge), Meldung am Pult
    (zwei helle Töne).
-4. **Musik:** D-dorisch, 64 bis 78 Schläge je Minute, Phrasen von vier Takten
-   (rund 9 s) mit Bass, Arpeggio und manchmal Melodie; danach 2,5 bis 6 s
-   Pause, nach drei bis fünf Phrasen 9 bis 16 s. Gut ein Drittel der Zeit ist
-   still.
+4. **Musik (Regel 36):** Laute (Karplus-Strong), Bass, weiche Flöte,
+   Rahmentrommel und Tamburin. Phrasen zu 8 Takten im 4/4, D-dorisch oder
+   G-mixolydisch, 80 bis 100 BPM, jede frisch aus dem Seed gewürfelt: in zehn
+   Minuten wiederholt sich keine. Spielarten (taktweise umgeschaltet):
+   `normal` (im Leerlauf Pegel 0,75), `break` (Pause: halbe Dichte, kein
+   Tamburin), `closing` (nach dem Hinausgehen in 8 s ausgeblendet), `away`
+   und offline (still), Boss (eigener Strom, D-phrygisch, 104 bis 116 BPM,
+   Achtelpuls). Wird der Dämon erschlagen, ersetzt ein kurzer Siegesakkord die
+   Fanfare des grünen CI. 4 s Einblenden nach Start und nach jeder Stille.
+   Ducking: Ereignisklänge drücken die Musik um 6 dB (1 s halten, 0,5 s
+   freigeben), Arbeitsklänge um 2 dB.
 
 Dichte: höchstens 3,5 Arbeitsklänge je Sekunde (Eimer mit 2 Marken). Hammer
 und Schwert dürfen ihn um eine Marke überziehen, damit ihr Takt nicht
@@ -52,14 +61,15 @@ nie über −1 dBFS). Arbeit, Ereignisse und Musik speisen einen kleinen
 Hallraum. Pegel stehen in `MIX` (`index.ts`), der Abgleich der Einzelklänge in
 `trim` (`voices.ts`).
 
-Gemessen am 2026-12-01 (44,1 kHz, `OfflineAudioContext`):
+Gemessen am 2026-12-02 (44,1 kHz, `OfflineAudioContext`; Spitzen sind Sample-Spitzen; Musik seit Regel 36, `MIX.music` 0,0193, frühere Werte mit der alten Musik standen bei −21,8 und −20,9):
 
 | Was | Lautheit | Spitze |
 |---|---|---|
-| Gesamtmischung, Demo 60 s (Seed 1 ab 140 s) | −21,8 LUFS | −3,7 dBTP |
-| Gesamtmischung, Demo 60 s (Seed 3 ab 330 s, mit Ansturm) | −20,9 LUFS | −4,3 dBTP |
-| nur Geräusche (`music=0`) | −23,0 LUFS | −3,6 dBTP |
-| nur Musik (`sfx=0`) | −25,3 LUFS | −11,5 dBTP |
+| Gesamtmischung, Demo 60 s (Seed 1 ab 140 s) | −22,4 LUFS | −4,1 dBFS |
+| Gesamtmischung, Demo 60 s (Seed 3 ab 330 s, mit Ansturm) | −22,2 LUFS | −0,8 dBFS |
+| nur Geräusche (`music=0`, Seed 1) | −22,6 LUFS | −4,1 dBFS |
+| Musikbett allein, 60 s `normal` (mit 4 s Einblenden) | −34,0 LUFS (ab 10 s −33,9) | −17,2 dBFS |
+| Musikbett allein, `break` / Boss | −37,2 / −32,5 LUFS | −21,4 / −17,2 dBFS |
 | Feuer allein: aktiv / Leerlauf / Pause | −27,7 / −30,9 / −46,3 LUFS | −7,6 dB |
 | Kessel allein, volle Küche | −27,6 LUFS | −11,5 dB |
 | Ereignisse (Fanfare, Glocke, Truhe, Karren, Auftrag) | | −4,4 bis −5,5 dB |
@@ -89,7 +99,9 @@ Niemand im Team der Agents kann hören; geprüft wird durch Messen.
    `sound.html` öffnen: Klangbogen zum Anhören.
 2. Rendern zu WAV (Download): `sound.html?render=sounds` (alle Einzelklänge im
    Abstand von 5 s, Reihenfolge wie die Knöpfe), `render=beds`,
-   `render=music&seconds=180`, `render=mix&seconds=60&at=140`, dazu `seed`,
+   `render=music&seconds=60&variant=normal|break|boss`,
+   `render=mix&seconds=60&at=140`, `render=probe` (40 s zum Anhören, am Ende
+   Dämon und Bossmusik), dazu `seed`,
    `music`, `sfx`.
 3. Messen: `ffmpeg -i mix.wav -af ebur128=peak=true -f null -` (Lautheit,
    Spitze), `-af volumedetect` je Ausschnitt (`-ss`, `-t`),
