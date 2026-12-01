@@ -5,7 +5,7 @@ import type { Stage, StageMemory } from "../../web/src/stage/api.ts";
 import { createStage } from "../../web/src/stage/index.ts";
 import type { ActorView, EffectView, StationId } from "../../web/src/view.ts";
 import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL } from "../../web/src/view.ts";
-import { NAMES, SAY } from "../../web/src/stage/strings.ts";
+import { DREAMS, NAMES, SAY } from "../../web/src/stage/strings.ts";
 import { expectInvariants } from "./invariants.ts";
 
 const P = "demo";
@@ -361,7 +361,8 @@ describe("rule 10: departure", () => {
     st.apply(started("sonnet-1", "run", undefined, "open"));
     st.apply(spawned("sonnet-2"));
     run(st, 100);
-    expect(actor(st, "sonnet-2")?.pose).toBe("sit");
+    expect(actor(st, "sonnet-2")?.pose).toBe("sleep"); // at its seat, as a resident, dozing
+    expect(atStation(actor(st, "sonnet-2"), "table")).toBe(true);
     expect(actor(st, "sonnet-1")?.pose).toBe("work"); // open call: not yet
   });
 
@@ -564,7 +565,8 @@ describe("rule 15: calm", () => {
     st.apply({ type: "session.idle", ...base() });
     expect(st.view().hall.idle).toBe(true);
     run(st, 6);
-    expect(actor(st, "sonnet-1")?.pose).toBe("sit");
+    expect(actor(st, "sonnet-1")?.pose).toBe("sleep");
+    expect(atStation(actor(st, "sonnet-1"), "table")).toBe(true);
     st.apply({ type: "session.active", ...base() });
     expect(st.view().hall.idle).toBe(false);
   });
@@ -1372,5 +1374,173 @@ describe("rule 25: speech bubbles", () => {
       return JSON.stringify(out);
     };
     expect(frames(2)).toBe(frames(2));
+  });
+});
+
+describe("rule 27: sleep and dreams", () => {
+  const dreamOf = (st: Stage, agent: string) => {
+    const b = actor(st, agent)?.bubble;
+    return b?.kind === "dream" ? b.text : null;
+  };
+
+  it("lists: at least 20 dreams, each at most 22 characters, all different", () => {
+    expect(DREAMS.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(DREAMS).size).toBe(DREAMS.length);
+    for (const d of DREAMS) expect(d.length).toBeLessThanOrEqual(22);
+  });
+
+  it("session.idle: everybody of the session sleeps where it stands, the lead at its place", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    run(st, 8);
+    const before = actor(st, "sonnet-1")!;
+    st.apply({ type: "session.idle", ...base() });
+    run(st, 0.1);
+    const lead = actor(st, "lead")!;
+    expect(lead.pose).toBe("sleep");
+    expect(near(lead, slotsOf("desk")[0]!)).toBe(true);
+    const after = actor(st, "sonnet-1")!;
+    expect(after.pose).toBe("sleep");
+    expect(near(after, before)).toBe(true); // no walk just to sleep
+  });
+
+  it("a session in another project keeps working", () => {
+    const st = createStage({ shared: true });
+    st.setLink("live");
+    st.apply({ type: "session.started", ts: T0, project: "a", session: "sa" });
+    st.apply({ type: "session.started", ts: T0, project: "b", session: "sb" });
+    run(st, 6);
+    st.apply({ type: "session.idle", ts: T0, project: "a", session: "sa" });
+    run(st, 0.1);
+    const poses = (id: string) => st.view().actors.find((x) => x.id === id)?.pose;
+    expect(poses("sa/lead")).toBe("sleep");
+    expect(poses("sb/lead")).not.toBe("sleep");
+  });
+
+  it("the next event of the session wakes everybody: a stretch of 0.6 s, then as before", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    run(st, 6);
+    st.apply({ type: "session.idle", ...base() });
+    run(st, 1);
+    expect(actor(st, "sonnet-1")?.pose).toBe("sleep");
+    st.apply({ type: "order.received", ...base() });
+    run(st, 0.1);
+    expect(actor(st, "sonnet-1")?.pose).toBe("stand");
+    expect(actor(st, "sonnet-1")?.bubble?.kind).not.toBe("dream");
+    run(st, 0.7);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("stand");
+    expect(["sit", "stand", "walk"]).toContain(actor(st, "sonnet-1")?.pose);
+  });
+
+  it("a single figure without an open call falls asleep after 90 s, divided by pace", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    st.apply(started("sonnet-2", "run", undefined, "open"));
+    run(st, 85);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("sleep");
+    run(st, 10);
+    expect(actor(st, "sonnet-1")?.pose).toBe("sleep");
+    expect(actor(st, "sonnet-2")?.pose).toBe("work"); // an open call keeps it awake
+    const fast = mk({ pace: 10 });
+    fast.apply(spawned("sonnet-1"));
+    run(fast, 10);
+    expect(actor(fast, "sonnet-1")?.pose).toBe("sleep");
+  });
+
+  it("an event for the single sleeper wakes it, others stay asleep", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    st.apply(spawned("sonnet-2"));
+    run(st, 95);
+    expect(actor(st, "sonnet-1")?.pose).toBe("sleep");
+    st.apply({ type: "thinking", ...base(), agent: "sonnet-1", ms: 2000 });
+    st.apply({ type: "agent.spawned", ...base(), agent: "sonnet-3", model: "sonnet", kind: "general", depth: 1 });
+    run(st, 0.1);
+    expect(actor(st, "sonnet-1")?.pose).toBe("stand");
+    expect(actor(st, "sonnet-2")?.pose).toBe("sleep");
+    run(st, 3);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("sleep"); // a 90 s timer restarts at the wake-up
+  });
+
+  it("dreams: fixed phrases, 4 s, one per figure every 25 s, two at once in the hall", () => {
+    const st = mk();
+    for (let i = 1; i <= 5; i++) st.apply(spawned(`sonnet-${i}`));
+    run(st, 6);
+    st.apply({ type: "session.idle", ...base() });
+    run(st, 2.1);
+    const dreaming = () => st.view().actors.filter((a) => a.bubble?.kind === "dream");
+    expect(dreaming()).toHaveLength(2);
+    for (const a of dreaming()) expect(DREAMS.includes((a.bubble as { text: string }).text)).toBe(true);
+    let max = 0;
+    const first = new Map<string, number>();
+    run(st, 60, () => {
+      const d = dreaming();
+      max = Math.max(max, d.length);
+      for (const a of d) if (!first.has(a.id)) first.set(a.id, st.view().t);
+    });
+    expect(max).toBeLessThanOrEqual(2);
+    const lead = actor(st, "lead")!;
+    expect(lead.pose).toBe("sleep");
+    // every sleeper dreams again later, never twice within 25 s: sample one figure
+    const times: number[] = [];
+    let was = false;
+    const st2 = mk();
+    st2.apply({ type: "session.idle", ...base() });
+    run(st2, 80, () => {
+      const on = dreamOf(st2, "lead") !== null;
+      if (on && !was) times.push(st2.view().t);
+      was = on;
+    });
+    expect(times.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(25);
+  });
+
+  it("a dream lasts 4 s", () => {
+    const st = mk();
+    st.apply({ type: "session.idle", ...base() });
+    let start = -1;
+    let end = -1;
+    run(st, 12, () => {
+      const on = dreamOf(st, "lead") !== null;
+      const t = st.view().t;
+      if (on && start < 0) start = t;
+      if (!on && start >= 0 && end < 0) end = t;
+    });
+    expect(end - start).toBeGreaterThan(3.9);
+    expect(end - start).toBeLessThan(4.2);
+  });
+
+  it("the sleep phase loops over 4 s", () => {
+    const st = mk();
+    run(st, 6); // the lead is at its place
+    st.apply({ type: "session.idle", ...base() });
+    run(st, 1);
+    const p0 = actor(st, "lead")!.phase;
+    run(st, 2);
+    const p1 = actor(st, "lead")!.phase;
+    expect(Math.abs(p1 - p0)).toBeGreaterThan(0.4);
+    run(st, 2);
+    expect(Math.abs(actor(st, "lead")!.phase - p0)).toBeLessThan(0.05);
+  });
+
+  it("pause clears sleepers like everybody else", () => {
+    const st = mk();
+    st.apply({ type: "session.idle", ...base() });
+    run(st, 1);
+    st.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    expect(st.view().actors).toHaveLength(0);
+  });
+
+  it("is deterministic for a seed", () => {
+    const frames = (seed: number) => {
+      const st = mk({ seed });
+      for (let i = 1; i <= 4; i++) st.apply(spawned(`sonnet-${i}`));
+      st.apply({ type: "session.idle", ...base() });
+      const out: unknown[] = [];
+      run(st, 40, () => out.push(st.view().actors.map((a) => a.bubble)));
+      return JSON.stringify(out);
+    };
+    expect(frames(3)).toBe(frames(3));
   });
 });

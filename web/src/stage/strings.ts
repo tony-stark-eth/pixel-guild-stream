@@ -43,6 +43,35 @@ export const SAY = {
   message: ["A message!", "Word arrives!", "Mail for me!"],
 } as const;
 
+/** Rule 27: what sleeping figures dream of. At most 22 characters each, at least 20 of them. */
+export const DREAMS: readonly string[] = [
+  "green CI forever",
+  "conflict-free merges",
+  "infinite context",
+  "zero flaky tests",
+  "a dragon made of YAML",
+  "tabs = spaces. Peace.",
+  "bugs fixing themselves",
+  "coffee that never ends",
+  "semicolons everywhere",
+  "a PR approved at once",
+  "docs that are true",
+  "a cat on the keyboard",
+  "0 TODOs left",
+  "the build is fast",
+  "rubber duck wisdom",
+  "a quiet pager",
+  "a perfect refactor",
+  "unlimited tokens",
+  "tests pass first try",
+  "a legacy code dragon",
+  "snacks in the pantry",
+  "a clean git history",
+  "calm Friday deploys",
+  "regex that just works",
+  "a friendly linter",
+];
+
 export const strings = {
   counters: { deeds: "Deeds", agents: "Agents", commits: "Commits", prs: "PRs" },
   /** HUD title of the shared hall (rule 26). */

@@ -49,7 +49,7 @@ export interface Sprite {
   shadow: number;
 }
 
-export const POSES: readonly Pose[] = ["stand", "walk", "work", "sit", "think", "carry", "cheer", "meditate"];
+export const POSES: readonly Pose[] = ["stand", "walk", "work", "sit", "think", "carry", "cheer", "meditate", "sleep"];
 export const ITEMS: readonly ItemId[] = [
   "book",
   "lens",
@@ -74,6 +74,7 @@ export const CYCLE_SECONDS: Record<Pose, number> = {
   carry: 0.5,
   cheer: 0.6,
   meditate: 2.4,
+  sleep: 4,
 };
 
 // ---------------------------------------------------------------------------
@@ -930,6 +931,18 @@ function sitRigs(): Rig[] {
   return [base, base, base, { ...base, eyes: "closed" }, base, toss, { ...toss, fx: dice, eyes: "happy" }, base];
 }
 
+/** Rule 27: head down, slow breathing (8 frames over 4 s), now and then a small z that floats up. */
+function sleepRigs(): Rig[] {
+  const base: Rig = { legs: "stand", front: "down", back: "down", eyes: "closed", hy: 1 };
+  const z = (x: number, y: number): Px[] => [px(x, y, 3, 1, "white"), px(x + 1, y + 1, 1, 1, "white"), px(x, y + 2, 3, 1, "white")];
+  const bobs = [2, 2, 3, 3, 3, 3, 2, 2];
+  const zs: (Px[] | undefined)[] = [undefined, z(23, 12), z(24, 9), z(25, 6), z(24, 3), undefined, undefined, undefined];
+  return bobs.map((bob, i) => {
+    const fx = zs[i];
+    return fx ? { ...base, bob, fx } : { ...base, bob };
+  });
+}
+
 function meditateRigs(): Rig[] {
   const base: Rig = { legs: "cross", front: "downFwd", back: "down", bob: 4, eyes: "closed", staff: "float" };
   return [
@@ -1053,6 +1066,9 @@ function rigsFor(pose: Pose, item: ItemId | null): Rig[] {
       break;
     case "meditate":
       base = meditateRigs();
+      break;
+    case "sleep":
+      base = sleepRigs();
       break;
   }
   return base.map((rig) => holding(rig, item, pose));

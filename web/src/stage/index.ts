@@ -24,7 +24,7 @@ import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
 import { createRng } from "./rng.ts";
-import { CLASS_BY_KIND, CLASS_UNKNOWN, NAMES, SAY, clock, hash, strings } from "./strings.ts";
+import { CLASS_BY_KIND, CLASS_UNKNOWN, DREAMS, NAMES, SAY, clock, hash, strings } from "./strings.ts";
 
 const MIN_DWELL = 3;
 const FILE_BUBBLE = 2.5;
@@ -37,6 +37,13 @@ const RANK_SAY = 2;
 const RANK_FILE = 3;
 const RANK_RESULT = 4;
 const FAIL_BUBBLE = 1;
+/** Rule 27: sleep and dreams. */
+const REST_SLEEP = 90;
+const STRETCH_SECONDS = 0.6;
+const DREAM_SECONDS = 4;
+const DREAM_GAP = 25;
+const DREAM_FIRST = 2;
+const DREAM_MAX = 2;
 const THINK_MIN = 1.5;
 const THINK_MAX = 4;
 const THINK_DEFAULT = 2;
@@ -131,6 +138,12 @@ interface Actor {
   /** Fixed first name from the list in strings.ts (rule 25). */
   name: string;
   lastSay: number;
+  /** Rule 27: asleep since the session went idle, or after a long rest. */
+  sleep: "session" | "rest" | null;
+  sleepSince: number;
+  wokeAt: number;
+  stretchUntil: number;
+  lastDream: number;
   lead: boolean;
   model: ModelFamily;
   kind: AgentKind;
@@ -523,6 +536,11 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       label: "",
       name: "",
       lastSay: -Infinity,
+      sleep: null,
+      sleepSince: 0,
+      wokeAt: t,
+      stretchUntil: 0,
+      lastDream: -Infinity,
       lead,
       model,
       kind: opts.kind ?? (lead ? "lead" : "general"),
@@ -668,6 +686,32 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   function touch(a: Actor): void {
     a.lastEvent = t;
     a.resident = false;
+    wake(a);
+  }
+
+  /** Rule 27: a short stretch, then on as before. */
+  function wake(a: Actor): void {
+    if (a.sleep === null) return;
+    a.sleep = null;
+    a.wokeAt = t;
+    a.stretchUntil = t + STRETCH_SECONDS;
+    if (a.bubble && a.bubble.b.kind === "dream") a.bubble = null;
+  }
+
+  function fallAsleep(a: Actor, kind: "session" | "rest"): void {
+    if (a.sleep === null) a.sleepSince = t;
+    a.sleep = kind;
+  }
+
+  /** At most one dream per figure every 25 s, two in the hall. */
+  function maybeDream(a: Actor): void {
+    if (t - a.sleepSince < DREAM_FIRST || t - a.lastDream < DREAM_GAP) return;
+    if (a.bubble && a.bubble.until > t && a.bubble.rank > RANK_SAY) return;
+    let active = 0;
+    for (const o of actors.values()) if (o.bubble && o.bubble.b.kind === "dream" && o.bubble.until > t) active++;
+    if (active >= DREAM_MAX) return;
+    a.lastDream = t;
+    a.bubble = { b: { kind: "dream", text: pick(DREAMS) }, until: t + DREAM_SECONDS, rank: RANK_SAY };
   }
 
   /** The agent is told to do something new right now (rule 3). */
@@ -749,6 +793,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       }
     }
     const still = !leg || leg.arrived;
+    if (a.sleep !== null && still && leg?.kind !== "exit") return { pose: "sleep", item: null };
+    if (a.stretchUntil > t && still && pose !== "meditate") return { pose: "stand", item };
     if (a.cheerUntil > t && still && pose !== "meditate") pose = "cheer";
     else if (pose === "stand" && a.thinkUntil > t) pose = "think";
     return { pose, item };
@@ -795,6 +841,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         const limit = (a.open.size > 0 ? EXPIRE_OPEN : EXPIRE_IDLE) / pace;
         if (t - a.lastEvent > limit) makeResident(a);
       }
+    }
+    if (a.sleep === null && !a.leaving && a.open.size === 0 && t - Math.max(a.lastEvent, a.wokeAt) >= REST_SLEEP / pace) {
+      fallAsleep(a, "rest");
     }
     const exiting = a.legs[0]?.kind === "exit" && a.legs[0].arrived;
     if (!exiting && a.alpha < 1) a.alpha = Math.min(1, a.alpha + dt / FADE_SECONDS);
@@ -945,6 +994,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         a.lastPose = pose;
         a.phaseT = 0;
       }
+      if (pose === "sleep") maybeDream(a);
       a.phaseT += dt;
     }
     sendResidentsHome();
@@ -1086,6 +1136,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       seedMemory();
     } else if (e.project !== project) return;
     if (blocked()) return;
+    // Rule 27: the next event of a session wakes its sleeping figures.
+    if ("session" in e && e.type !== "session.idle" && e.type !== "session.ended") {
+      for (const a of actors.values()) if (a.session === e.session && a.sleep === "session") wake(a);
+    }
 
     switch (e.type) {
       case "session.started": {
@@ -1095,6 +1149,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       }
       case "session.idle":
         sessionIdle.set(e.session, true);
+        for (const a of actors.values()) if (a.session === e.session && !a.leaving) fallAsleep(a, "session");
         break;
       case "session.active":
         sessionIdle.set(e.session, false);

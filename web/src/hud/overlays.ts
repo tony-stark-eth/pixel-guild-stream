@@ -84,11 +84,11 @@ function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: R
   let w = 15;
   const h = 11;
   let text = "";
-  if (b.kind === "file" || b.kind === "say") {
+  if (b.kind === "file" || b.kind === "say" || b.kind === "dream") {
     const name = b.kind === "file" ? (b.text.split("/").pop() ?? b.text) : b.text;
-    ctx.font = `400 ${fpx(13, s)}px ${FONT_PIXEL}`;
+    ctx.font = `${b.kind === "dream" ? "italic " : ""}400 ${fpx(13, s)}px ${FONT_PIXEL}`;
     text = fitText(ctx, name, 110 * s);
-    w = Math.ceil(ctx.measureText(text).width / s) + 9;
+    w = Math.ceil(ctx.measureText(text).width / s) + (b.kind === "dream" ? 13 : 9);
   }
   const r: Rect = { x: Math.round(Math.min(W - w - 2, Math.max(2, a.x - w / 2))), y: bottom - h - 3, w, h };
   for (let tries = 0; tries < 3 && placed.some((p) => hits(p, r)); tries++) r.y -= h + 2;
@@ -111,6 +111,29 @@ function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: R
       ctx.fillStyle = C.text;
       ctx.fillText(text, cx * s, cy * s + 1);
       break;
+    case "dream": {
+      // a cloud: rounded body, puffs along the top, two small rings instead of a tail
+      const edge = C.purple;
+      const fill = "#f3eeff";
+      box(ctx, s, r.x + 1, r.y + 1.5, r.w, r.h, "rgba(10,6,14,0.35)");
+      box(ctx, s, r.x + 2, r.y, r.w - 4, r.h, edge);
+      box(ctx, s, r.x, r.y + 2, r.w, r.h - 4, edge);
+      box(ctx, s, r.x + 1, r.y + 1, r.w - 2, r.h - 2, edge);
+      for (let px = r.x + 4; px + 4 < r.x + r.w - 2; px += 7) {
+        box(ctx, s, px, r.y - 1.5, 4, 2, edge);
+        box(ctx, s, px + 1, r.y - 0.5, 2, 2, fill);
+      }
+      box(ctx, s, r.x + 2, r.y + 1, r.w - 4, r.h - 2, fill);
+      box(ctx, s, r.x + 1, r.y + 2, r.w - 2, r.h - 4, fill);
+      box(ctx, s, tailX - 1.5, r.y + r.h, 3, 2, edge);
+      box(ctx, s, tailX - 0.5, r.y + r.h + 0.5, 1, 1, fill);
+      box(ctx, s, tailX - 0.5, r.y + r.h + 2.5, 2, 2, edge);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#4a3d73";
+      ctx.fillText(text, cx * s, cy * s + 1);
+      break;
+    }
     case "ok":
       bubbleFrame(ctx, s, r, C.green, C.greenDark, tailX);
       box(ctx, s, cx - 4, cy, 2, 2, X.white);

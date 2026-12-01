@@ -17,11 +17,14 @@ interface Ctx {
   /** Agents the lead keeps busy: min + 0..span-1. */
   min: number;
   span: number;
+  /** Quiet from `quietAt` to `wakeAt`: no new work, the session goes idle in between (rule 27). */
+  quietAt?: number;
+  wakeAt?: number;
 }
 const MAIN: Ctx = { project: PROJECT, session: SESSION, min: 4, span: 5 };
 const SIDES: readonly Ctx[] = [
   { project: "tcg-scanner", session: "s2", min: 1, span: 3 },
-  { project: "poe2", session: "s3", min: 1, span: 2 },
+  { project: "poe2", session: "s3", min: 1, span: 2, quietAt: 40, wakeAt: 330 },
 ];
 
 const TOOL_MIX: readonly (readonly [ToolKind, number])[] = [
@@ -189,7 +192,7 @@ export function demoSource(seed: number): EventSource {
       depth: 1,
       parent: "lead",
     });
-    const life = short ? 4 + rng.next() * 11 : 60 + rng.next() * 180;
+    const life = short ? 4 + rng.next() * 11 : ctx.quietAt !== undefined ? 15 + rng.next() * 10 : 60 + rng.next() * 180;
     at(0.3 + rng.next() * 1.2, () => {
       work(agent, cur + life, () => {
         const r = rng.next();
@@ -208,7 +211,16 @@ export function demoSource(seed: number): EventSource {
   }
 
   /** The lead keeps four to eight agents busy. */
+  /** True (and the caller must stop) while this project sleeps; it is called again at wake-up. */
+  function sleeping(again: () => void): boolean {
+    const { quietAt, wakeAt } = ctx;
+    if (quietAt === undefined || wakeAt === undefined || cur < quietAt || cur >= wakeAt) return false;
+    at(wakeAt - cur + 0.2, again);
+    return true;
+  }
+
   function staffing(): void {
+    if (sleeping(staffing)) return;
     const target = ctx.min + rng.int(ctx.span);
     if (al().length < target) {
       toolCall("lead", "delegate", () => undefined);
@@ -218,6 +230,7 @@ export function demoSource(seed: number): EventSource {
   }
 
   function leadWork(): void {
+    if (sleeping(leadWork)) return;
     if (rng.chance(0.5)) think("lead");
     const tool = rng.pick<ToolKind>(["read", "read", "search", "write", "run", "run"]);
     repeatCalls("lead", tool, 2 + rng.int(3), () => at(4 + rng.next() * 16, leadWork));
@@ -316,9 +329,13 @@ export function demoSource(seed: number): EventSource {
       github();
       for (const c of SIDES) {
         withCtx(c, () => {
+          if (c.quietAt !== undefined && c.wakeAt !== undefined) {
+            at(c.quietAt + 35, () => send({ type: "session.idle", ts: ts(), project: ctx.project, session: ctx.session }));
+            at(c.wakeAt, () => send({ type: "session.active", ts: ts(), project: ctx.project, session: ctx.session }));
+          }
           at(3 + rng.next() * 3, leadWork);
           at(6 + rng.next() * 6, staffing);
-          orders();
+          if (c.quietAt === undefined) orders();
           github();
         });
       }
