@@ -127,3 +127,38 @@ describe("Redactor", () => {
     expect(types(r.push({ ...o(4), kind: "assistant", model: "claude-sonnet-4", thinkingMs: null }))).toEqual(["agent.spawned"]);
   });
 });
+
+describe("Redactor alias tables (warm restart)", () => {
+  const SID2 = "99999999-2222-3333-4444-555555555555";
+  const fact = (sessionId: string, ts: number, agentId: string | null = null): RawFact =>
+    ({ sessionId, agentId, projectPath: ROOT, ts, kind: "assistant", model: "claude-opus-4", thinkingMs: null }) as RawFact;
+
+  function first() {
+    const { r } = make();
+    r.push(fact(SID, 1000));
+    r.push(fact(SID2, 1001));
+    r.push(fact(SID2, 1002, "agentX"));
+    r.push(fact(SID2, 1003, "agentY"));
+    return r;
+  }
+
+  it("reuses session and agent aliases after a restore, whatever the order", () => {
+    const tables = first().exportAliases();
+    const { r } = make();
+    r.restoreAliases(JSON.parse(JSON.stringify(tables)));
+    const started = r.push(fact(SID2, 2000));
+    expect(started[0]).toMatchObject({ type: "session.started", session: "s2" });
+    const spawned = r.push(fact(SID2, 2001, "agentY"));
+    expect(spawned.find((e) => e.type === "agent.spawned")).toMatchObject({ agent: "opus-2" });
+    const other = r.push(fact(SID, 2002));
+    expect(other[0]).toMatchObject({ session: "s1" });
+    // a new agent and a new session do not collide with the restored ones
+    expect(r.push(fact(SID2, 2003, "agentZ")).find((e) => e.type === "agent.spawned")).toMatchObject({ agent: "opus-3" });
+    expect(r.push(fact("77777777-2222-3333-4444-555555555555", 2004))[0]).toMatchObject({ session: "s3" });
+  });
+
+  it("starts fresh without a restore", () => {
+    const { r } = make();
+    expect(r.push(fact(SID2, 2000))[0]).toMatchObject({ session: "s1" });
+  });
+});
