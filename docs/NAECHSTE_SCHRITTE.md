@@ -237,3 +237,20 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Jetzt startet `ccstream run` in tmux mit `GITHUB_TOKEN="$(gh auth token)"`
   (5000 je Stunde). Der Token steht nirgends in Dateien oder Logs.
 - Offen: Der Poller sollte ein erschöpftes Limit einmal als Warnung melden.
+
+## Stand 2026-12-01, 23:10 (main nach PR #13)
+
+- Live: gemeinsame Halle, Teamfarben, Gildennamen, Blasen, Schlaf/Träume,
+  Commit-Sprüche (`!commit`), Mana erschöpft (Regel 28), Pausen-Szene
+  (Regel 29), Kessel entzerrt, Begrüßung (auch stille Zuschauer).
+- Einspielen: Stand committen, im Worktree
+  `~/.cache/claude-tmp/cc-session-visualize-stream/wt` bauen, `web/dist` per
+  rsync, `stream/reload.sh ccstream-box`. Kernänderungen brauchen einen
+  Neustart von tmux `ccstream-run` mit `GITHUB_TOKEN="$(gh auth token)"`,
+  danach `ccstream resume`. PR-Merge: `waitpr.sh <n>` im selben Ordner.
+- Agents höchstens zwei, vitest `--pool=forks --maxWorkers=2`.
+- Nächste Schritte (Lead): 1. Poller meldet erschöpftes GitHub-Limit einmal.
+  2. Karten mit Teamfarben-Streifen. 3. Stream-Titel nach aktivstem Projekt
+  (höchstens alle 15 min). 4. Backoff bei Twitch-Fehlern.
+- Offen bei Kevin: Löschen von `scratchpad/tools/poe.head` und `poe.tail`
+  unter `/tmp` (88 MB).
