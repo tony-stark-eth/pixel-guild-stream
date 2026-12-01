@@ -35,6 +35,7 @@ function build(opts: { env?: string | null; chat?: Record<string, unknown> | nul
   const calls: { url: string; body: string }[] = [];
   const timers: { fn: () => void; id: number }[] = [];
   const warns: string[] = [];
+  const chatters = { get: (): string[] => [] };
   const sockets: { onmessage: ((e: { data: unknown }) => void) | null; onclose: unknown; onopen: unknown; onerror: unknown; close(): void }[] = [];
   let id = 0;
   app = createApp(loaded, {
@@ -44,6 +45,9 @@ function build(opts: { env?: string | null; chat?: Record<string, unknown> | nul
     chatDeps: {
       fetch: (async (url: string, init: RequestInit) => {
         calls.push({ url, body: String(init.body) });
+        if (url.includes("/chat/chatters")) {
+          return new Response(JSON.stringify({ data: chatters.get().map((u) => ({ user_id: u })), pagination: {} }), { status: 200 });
+        }
         return new Response(null, { status: 200 });
       }) as unknown as typeof fetch,
       setTimer: (fn) => {
@@ -62,7 +66,7 @@ function build(opts: { env?: string | null; chat?: Record<string, unknown> | nul
       },
     },
   });
-  return { app, calls, timers, warns, d, sockets };
+  return { app, calls, timers, warns, d, sockets, chatters };
 }
 const pr = (n: number) => ({ type: "pr.opened" as const, ts: Date.now(), project: "demo", number: n, title: `T${n}` });
 
@@ -73,7 +77,7 @@ describe("chat config", () => {
       enabled: false,
       events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],
       min_gap_seconds: 30,
-      commands: { enabled: false, greet: true, allow: ["help", "about", "project", "pr", "commit", "cheer", "feedback"] },
+      commands: { enabled: false, greet: true, greet_lurkers: true, allow: ["help", "about", "project", "pr", "commit", "cheer", "feedback"] },
     });
     expect(StreamConfig.safeParse({ ...base, chat: { min_gap_seconds: 5 } }).success).toBe(false);
     expect(StreamConfig.safeParse({ ...base, chat: { events: ["commit.pushed"] } }).success).toBe(false);
@@ -200,7 +204,7 @@ describe("chat commands in the app", () => {
     expect(JSON.stringify(events)).not.toContain("SECRETIDEA");
   });
   it("greets a new chatter once through the real path, never the broadcaster", async () => {
-    const b = build({ chat: { enabled: true, commands: { enabled: true } } });
+    const b = build({ chat: { enabled: true, commands: { enabled: true, greet_lurkers: false } } });
     await b.app.start();
     b.sockets[0]!.onmessage!({ data: JSON.stringify({ metadata: meta("session_welcome"), payload: { session: { id: "s1" } } }) });
     b.app.gate.resume();
@@ -212,6 +216,21 @@ describe("chat commands in the app", () => {
     expect(out).toHaveLength(1);
     expect(out[0]).toMatch(/^👋 Welcome to the guild hall!/);
     expect(out[0]).not.toContain("viewer1");
+  });
+  it("polls the chatter list: first list silent, later newcomers greeted", async () => {
+    const b = build({ chat: { enabled: true, commands: { enabled: true } } });
+    let list = ["old1", "42"];
+    b.chatters.get = () => list;
+    await b.app.start();
+    await wait(50);
+    b.app.gate.resume();
+    expect(sent(b)).toEqual([]);
+    expect(b.calls.some((c) => c.url.startsWith("https://api.twitch.tv/helix/chat/chatters?broadcaster_id=42&moderator_id=42"))).toBe(true);
+    list = ["old1", "42", "new1"];
+    b.timers.at(-1)!.fn();
+    await wait(100);
+    expect(sent(b)).toHaveLength(1);
+    expect(sent(b)[0]).toMatch(/^👋 Welcome/);
   });
   it("does not open a socket when commands are off or the app is not `run`", async () => {
     for (const o of [{ chat: { enabled: true } }, { chat: cmds, withChatFlag: false }]) {

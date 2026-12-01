@@ -136,6 +136,8 @@ export interface TwitchApi {
   readonly credentials: Readonly<TwitchCredentials>;
   /** POST JSON to a Helix URL. On 401: refresh once (or reuse a refresh that just happened), retry once. */
   postJson(url: string, body: unknown): Promise<ApiResult>;
+  /** GET a Helix URL with the same 401 handling as `postJson`. */
+  getJson(url: string): Promise<ApiResult>;
 }
 
 export interface TwitchClient {
@@ -211,16 +213,16 @@ export function createTwitchClient(opts: TwitchClientOptions): TwitchClient {
     return refreshing;
   };
 
-  const attempt = async (url: string, body: unknown): Promise<ApiResult> => {
+  const attempt = async (method: "GET" | "POST", url: string, body?: unknown): Promise<ApiResult> => {
     try {
       const res = await opts.fetch(url, {
-        method: "POST",
+        method,
         headers: {
           Authorization: `Bearer ${creds.accessToken}`,
           "Client-Id": creds.clientId,
-          "Content-Type": "application/json",
+          ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
         },
-        body: JSON.stringify(body),
+        ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
       });
       let parsed: unknown = null;
       try {
@@ -234,17 +236,20 @@ export function createTwitchClient(opts: TwitchClientOptions): TwitchClient {
     }
   };
 
+  const withRefresh = async (method: "GET" | "POST", url: string, body?: unknown): Promise<ApiResult> => {
+    const used = creds.accessToken;
+    let r = await attempt(method, url, body);
+    if (r.status === 401) {
+      // Another caller may have refreshed meanwhile: then just retry.
+      if (creds.accessToken !== used || (await refresh())) r = await attempt(method, url, body);
+    }
+    return r;
+  };
+
   const api: TwitchApi = {
     credentials: creds,
-    async postJson(url, body) {
-      const used = creds.accessToken;
-      let r = await attempt(url, body);
-      if (r.status === 401) {
-        // Another caller may have refreshed meanwhile: then just retry.
-        if (creds.accessToken !== used || (await refresh())) r = await attempt(url, body);
-      }
-      return r;
-    },
+    postJson: (url, body) => withRefresh("POST", url, body),
+    getJson: (url) => withRefresh("GET", url),
   };
 
   return {

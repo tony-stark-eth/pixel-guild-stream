@@ -286,6 +286,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let crowd = 0;
   const counts = { deeds: 0, agents: 0, commits: 0, prs: 0 };
   let pendingMemory: StageMemory | null = validMemory(options.memory) ? options.memory : null;
+  /** True once remembered counters were taken: snapshot figures are then already counted. */
+  let remembered = false;
 
   /** Takes the remembered numbers once, as soon as the project is known. */
   function seedMemory(): void {
@@ -295,6 +297,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     pendingMemory = null;
     if (m.project !== (shared ? "*" : project)) return;
     [counts.deeds, counts.agents, counts.commits, counts.prs] = m.counters as [number, number, number, number];
+    remembered = true;
     trophies = m.trophies;
     notes = m.notes;
   }
@@ -600,7 +603,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     a.label = labelOf(a);
     actors.set(a.key, a);
     if (!sessionIdle.has(session)) sessionIdle.set(session, false);
-    counts.agents++;
+    // After a reload the snapshot rebuilds figures the remembered counter already holds.
+    if (!opts.silent || !remembered) counts.agents++;
     if (!opts.silent) {
       addEffect({ kind: "poof", age: 0, x: door.x, y: door.y });
       if (!lead) {

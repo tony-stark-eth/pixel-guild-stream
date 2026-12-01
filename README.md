@@ -93,3 +93,10 @@ Extra-Zeile. Gemerkt wird nur die Nutzer-Id, im Speicher (höchstens 5000).
 `src/fun/commit-jokes.ts` (kuratiert, nicht zweimal derselbe unter den letzten
 zehn). Bei Pause antwortet der Befehl wie `!project` mit `⏸ The guild is resting.`.
 Quelle: Commit messages: ngerakines/commitment (MIT), Lizenztext in der Datei.
+
+Mit `greet_lurkers: true` (Standard, wirkt nur mit `greet`) fragt der Herold
+alle 60 Sekunden die Liste der Anwesenden ab (`Get Chatters`, Scope
+`moderator:read:chatters`, höchstens 5 Seiten) und begrüßt auch stille
+Zuschauer, mit derselben Merkliste und Drossel. Die erste Liste nach dem Start
+wird nur gemerkt, damit ein Neustart nicht alle begrüßt. Bei 403 wird einmal
+gewarnt und die Abfrage abgeschaltet.

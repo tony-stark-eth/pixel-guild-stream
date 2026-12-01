@@ -228,3 +228,12 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Gegenmaßnahmen: Box auf 3,5 GB begrenzt (`docker update`, dauerhaft in
   `stream/run.sh`). Agents nur noch mit `--pool=forks --poolOptions.forks.maxForks=2`,
   höchstens ein Browser zugleich, höchstens zwei Agents parallel.
+
+## GitHub-Limit (2026-12-01, 22:20)
+
+- Ohne Token erlaubt GitHub 60 Anfragen je Stunde; der Poller braucht bei drei
+  Repos und 60 s Takt etwa 540. Folge: Ab etwa 21:00 kamen keine PR-Zeilen
+  mehr in den Chat (TCG #35, #36, News #262 fehlen).
+- Jetzt startet `ccstream run` in tmux mit `GITHUB_TOKEN="$(gh auth token)"`
+  (5000 je Stunde). Der Token steht nirgends in Dateien oder Logs.
+- Offen: Der Poller sollte ein erschöpftes Limit einmal als Warnung melden.
