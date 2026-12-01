@@ -67,8 +67,10 @@ const gatePath = (stateDir: string): string => path.join(stateDir, "gate.json");
 export function readGate(stateDir: string): GateFile {
   try {
     const j = JSON.parse(fs.readFileSync(gatePath(stateDir), "utf8")) as Partial<GateFile>;
-    if (typeof j.paused === "boolean" && typeof j.reason === "string" && typeof j.since === "number") {
-      return { paused: j.paused, reason: j.reason, since: j.since };
+    // The running gate writes reason null when it opens itself (e.g. a warm restart).
+    const reason = (j as { reason?: unknown }).reason;
+    if (typeof j.paused === "boolean" && (typeof reason === "string" || reason === null) && typeof j.since === "number") {
+      return { paused: j.paused, reason: reason ?? (j.paused ? "startup" : "resumed"), since: j.since };
     }
   } catch {
     // fall through

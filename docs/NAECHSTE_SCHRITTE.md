@@ -254,3 +254,22 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   (höchstens alle 15 min). 4. Backoff bei Twitch-Fehlern.
 - Offen bei Kevin: Löschen von `scratchpad/tools/poe.head` und `poe.tail`
   unter `/tmp` (88 MB).
+
+## Stand 2026-12-01, 23:25 (main nach PR #14)
+
+- Neu live: GitHub-Limit-Warnung im Log, Twitch-Backoff (30 s bis 15 min),
+  Ergebniskarten in Teamfarbe, warmer Neustart, `stream/navigate.sh`.
+- Stream-Titel (`chat.title`) ist gebaut, aber lokal aus. Einschalten erst,
+  wenn Kevin den Text gesehen hat (Vorschlag: „AI agents build software, live
+  as a pixel guild | Now: {project} | Claude Code“).
+- Regel von Kevin: **Stream nie neu starten** (Zuschauer gehen verloren).
+  - Szene/Optik: rsync + `stream/reload.sh ccstream-box`.
+  - Szenen-Adresse: `stream/navigate.sh ccstream-box <url>`, nicht neu aufsetzen.
+  - Speicher der Box: `docker update`.
+  - Kern: tmux `ccstream-run` neu starten. Warmer Neustart: Gate bleibt offen,
+    wenn es beim Stop offen war, weniger als 120 s vergehen und die
+    Datenschutz-Policy (Projekte, Sessions, never, blocklist) gleich bleibt.
+    Log: `gate: warm restart, stays open`. Sonst wie bisher `ccstream resume`.
+  - Nur Encoder-Änderungen brauchen einen Box-Neustart: offline und nach Rückfrage.
+- Nächster Schritt: Plan für Unterhaltung und Optik als Artifact, dann auf
+  Kevins Entscheidung warten.
