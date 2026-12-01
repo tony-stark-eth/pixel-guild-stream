@@ -123,6 +123,34 @@ Station und Gegenstand je Werkzeugart: `STATION_FOR_TOOL`, `ITEM_FOR_TOOL`.
     Zeile je 3 s. Uhrzeit aus dem Zeitstempel des Ereignisses.
 19. **Zähler.** `Deeds` (beendete Werkzeugaufrufe), `Agents` (aufgetreten),
     `Commits`, `PRs` (gemergt).
+20. **Karte (M3).** Höchstens eine `card` zur Zeit. `pr.merged`: Karte
+    `merged`, 8 s, Überschrift fest, `title` = `#<nummer> <titel>` (auf 60
+    Zeichen gekürzt; ohne Titel nur `#<nummer>`), Zahlen `added`, `removed`,
+    `files`, soweit das Ereignis sie trägt. `ci.finished` mit `ok: false`:
+    Karte `failed`, 6 s, `title` = `PR #<nummer>` wenn bekannt, sonst keiner;
+    keine Zahlen. Kommt ein Ereignis, während eine Karte steht, wartet es in
+    einer Schlange (höchstens 3, weitere fallen weg; `merged` verdrängt eine
+    wartende `failed` nicht). Die Effekte `chest` und `alarm` bleiben. Pause
+    leert Karte und Schlange.
+21. **Rückblick (M3).** Ist die Halle 45 s (geteilt durch `pace`) in Ruhe
+    (`hall.idle`) und keine Karte steht, erscheint die Karte `recap`, 10 s,
+    danach alle 90 s wieder, solange die Ruhe dauert. Inhalt: die vier Zähler
+    aus Regel 19. Sie erscheint nur, wenn mindestens ein Zähler größer als 0
+    ist. Im Demo-Modus und live gleich.
+22. **Hausbewohner (M3).** Die Katze ist immer da, außer in der Pause. Bei
+    Arbeit schläft sie am Kamin (ein fester Punkt nahe `kitchen`, den niemand
+    sonst belegt). Ist die Halle 20 s in Ruhe, steht sie auf und streift:
+    Ziel aus einer festen Liste von Punkten auf dem Boden, dort 4 bis 10 s
+    `sit` oder `look`, dann weiter; Tempo 40 % von `WALK_SPEED`. Kehrt Arbeit
+    zurück, geht sie zum Kamin und schläft. Der Besen-Geist (`wisp`) erscheint
+    nach 30 s Ruhe mit `poof` an der Tür, fegt in Bahnen über den Boden
+    (`sweep`, 30 % Tempo) und verschwindet mit `poof`, sobald ein Agent ein
+    Werkzeug nutzt. Die Eule sitzt im Turmfenster, solange `night` über 0,5
+    liegt (`alpha` blendet). Hausbewohner zählen nirgends mit, verdrängen
+    keine Figur und erzeugen keine Ticker-Zeile.
+23. **Nacht (M3).** `hall.night` steigt in der Ruhe über 120 s (geteilt durch
+    `pace`) linear von 0 auf 1, beginnend 20 s nach Beginn der Ruhe. Bei
+    Arbeit fällt es in 3 s auf 0. In der Pause bleibt der Wert stehen.
 
 Bewegung: geradlinig zum Ziel mit `WALK_SPEED`, y bleibt im Boden. Kein
 Ausweichen; die Tiefe regelt die Sortierung nach y.
@@ -178,6 +206,23 @@ Ausweichen; die Tiefe regelt die Sortierung nach y.
   "The guild is resting".
 - **Schriftgrößen** (Ausgabe 720p): Namensschild 13 px, Stationsschild 13 px,
   Ticker 15 px, Zähler 22 px, Titel 24 px. Nichts unter 12 px.
+
+### Leben in der Halle (M3)
+
+- **Karten** sind der Moment, den ein Zuschauer als Clip teilt. Groß (etwa
+  300×110 logische Pixel, oben mittig über der Halle, unter der Titelzeile),
+  Pergament mit Siegel und Band, Überschrift in der Pixelschrift, Titel in
+  der Serifenschrift, Zahlen als kleine Plaketten. `merged` golden und
+  festlich, `failed` dunkelrot mit gesprungenem Siegel, `recap` ruhig wie ein
+  Aushang. Einblenden 0,4 s (von oben, leichtes Nachfedern), Ausblenden 0,6 s.
+  Die Karte darf Figuren verdecken, nie Titelzeile, Ticker oder Zähler.
+- **Katze:** klein (etwa 14×10), eine klare Silhouette mit Schwanz; im
+  Schlaf ein atmender Kringel. **Besen-Geist:** ein kleines leuchtendes
+  Wesen mit Besen, leicht durchscheinend, freundlich. **Eule:** nur Kopf und
+  Schultern im Fenster, blinzelt selten. Alle drei ohne Namensschild.
+- **Nacht:** kein Schwarz. Blau-violette Abdunklung über der Lichtebene,
+  Mond und ein paar Sterne im Fenster, Fackeln als Glut, das Kaminfeuer wird
+  zur Hauptlichtquelle mit langem warmem Schein. Figuren bleiben lesbar.
 
 ## 6. Abnahme
 

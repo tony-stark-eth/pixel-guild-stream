@@ -126,6 +126,62 @@ export interface HallView {
   notes: number;
   /** Session idle: torches low, the fire glows. */
   idle: boolean;
+  /**
+   * 0..1. 0 is the lit working hall; 1 is deep night: moon and stars in the
+   * windows, torches down to embers, the fire as the main light. Rises slowly
+   * while the hall is idle and falls back within seconds when work resumes.
+   */
+  night: number;
+}
+
+/**
+ * House residents: they live in the hall and make it feel inhabited when no
+ * agent works. They stand for nothing in a session: no name tag, no item, no
+ * counter, no ticker line.
+ */
+export type CritterKind =
+  | "cat" // always there; naps by the fire while the hall is busy
+  | "wisp" // a small broom spirit; sweeps the floor while the hall is idle
+  | "owl"; // sits in the tower window at night
+
+export type CritterPose = "walk" | "sit" | "sleep" | "sweep" | "look";
+
+export interface CritterView {
+  /** Stable key. Not shown. */
+  id: string;
+  kind: CritterKind;
+  /** Point between the feet, like a figure. */
+  x: number;
+  y: number;
+  facing: -1 | 1;
+  pose: CritterPose;
+  /** 0..1, loops while the pose lasts. */
+  phase: number;
+  /** 0..1, fades in and out. */
+  alpha: number;
+}
+
+/**
+ * A large card on the text layer. At most one at a time.
+ *
+ * `heading` and the stat labels are fixed words from stage/strings.ts.
+ * `title` is a pull request title from the public repository (already
+ * sanitised by the event core); nothing else may go there.
+ */
+export interface CardView {
+  kind:
+    | "merged" // PR merged: the big moment. 8 s.
+    | "failed" // CI red. 6 s.
+    | "recap"; // idle hall: what happened so far. 10 s.
+  /** Seconds since the card appeared. */
+  age: number;
+  /** How long it stays in total, including 0.4 s in and 0.6 s out. */
+  seconds: number;
+  heading: string;
+  /** e.g. "#42 Add the card scanner". At most 60 characters. */
+  title?: string;
+  /** At most 4, e.g. { label: "added", value: "+120" }. */
+  stats: { label: string; value: string }[];
 }
 
 export type LinkStatus = "live" | "demo" | "paused" | "offline";
@@ -158,7 +214,10 @@ export interface FrameView {
   hall: HallView;
   /** Unsorted. The compositor sorts by y. */
   actors: ActorView[];
+  /** Unsorted. Drawn with the figures, sorted by y. */
+  critters: CritterView[];
   effects: EffectView[];
+  card: CardView | null;
   hud: HudView;
 }
 
@@ -200,10 +259,12 @@ export const STATION_FOR_TOOL: Record<ToolKind, StationId> = {
  *   world layer (640×360, scaled up without smoothing):
  *     drawHallBack(ctx, hall, t)            web/src/hall/hall.ts
  *     drawFigure(ctx, actor)  for each, by y web/src/art/figures.ts
+ *     drawCritter(ctx, critter)  same y sort web/src/art/critters.ts
  *     drawHallFront(ctx, hall, t)           web/src/hall/hall.ts
  *     drawEffects(ctx, effects, hall, t)    web/src/hall/effects.ts
  *   overlay layer (output resolution, crisp text; coordinates × scale):
  *     drawOverlays(ctx, actors, hall, scale) web/src/hud/overlays.ts  (name tags, bubbles, station signs)
+ *     drawCard(ctx, card, t, scale)          web/src/hud/cards.ts     (large result card; before the HUD)
  *     drawHud(ctx, hud, t, scale)            web/src/hud/hud.ts       (title, ticker, counters, pause curtain)
  */
 export type Ctx = CanvasRenderingContext2D;
@@ -211,4 +272,6 @@ export type DrawFigure = (ctx: Ctx, actor: ActorView) => void;
 export type DrawHall = (ctx: Ctx, hall: HallView, t: number) => void;
 export type DrawEffects = (ctx: Ctx, effects: readonly EffectView[], hall: HallView, t: number) => void;
 export type DrawOverlays = (ctx: Ctx, actors: readonly ActorView[], hall: HallView, scale: number) => void;
+export type DrawCritter = (ctx: Ctx, critter: CritterView) => void;
+export type DrawCard = (ctx: Ctx, card: CardView, t: number, scale: number) => void;
 export type DrawHud = (ctx: Ctx, hud: HudView, t: number, scale: number) => void;

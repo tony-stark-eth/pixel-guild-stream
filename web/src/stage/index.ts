@@ -993,8 +993,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     return {
       t,
       // The board shows the goals from the config plus the orders that came in.
-      hall: { theme, stations, trophies, notes: Math.min(NOTES_MAX, goals.length + notes), idle: hallIdle() },
+      hall: { theme, stations, trophies, notes: Math.min(NOTES_MAX, goals.length + notes), idle: hallIdle(), night: 0 },
       actors: out,
+      critters: [],
+      card: null,
       effects: effects.map((f) => ({ ...f.v, age: t - f.start }) as EffectView),
       hud: {
         title,

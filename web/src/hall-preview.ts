@@ -78,7 +78,7 @@ const STATION_IDS = Object.keys(STATIONS) as StationId[];
 function emptyHall(): HallView {
   const stations = {} as HallView["stations"];
   for (const id of STATION_IDS) stations[id] = { active: 0, overflow: 0 };
-  return { theme: "forge", stations, trophies: 3, notes: 2, idle: false };
+  return { theme: "forge", stations, trophies: 3, notes: 2, idle: false, night: 0 };
 }
 
 let serial = 0;
@@ -150,7 +150,7 @@ function busy(): FrameView {
   hall.stations.gate.active = 1;
   hall.trophies = 5;
   hall.notes = 4;
-  return { t: 0, hall, actors, effects: [], hud: { ...HUD, crowd: 12 } };
+  return { t: 0, hall, actors, critters: [], effects: [], card: null, hud: { ...HUD, crowd: 12 } };
 }
 
 function idle(): FrameView {
@@ -162,7 +162,9 @@ function idle(): FrameView {
     t: 0,
     hall,
     actors: [actor("desk", 0, "fable", "stand", null, { lead: true }), actor("table", 0, "sonnet", "sit", null), actor("table", 3, "haiku", "sit", null, { facing: -1 })],
+    critters: [],
     effects: [],
+    card: null,
     hud: { ...HUD, status: "live", ticker: HUD.ticker.slice(1) },
   };
 }
@@ -182,7 +184,7 @@ function build(name: string, age: number): FrameView {
       const hall = emptyHall();
       hall.trophies = 12;
       hall.notes = 6;
-      return { t: 0, hall, actors: [], effects: [], hud: { ...HUD, ticker: [] } };
+      return { t: 0, hall, actors: [], critters: [], effects: [], card: null, hud: { ...HUD, ticker: [] } };
     }
     case "idle":
       return idle();
