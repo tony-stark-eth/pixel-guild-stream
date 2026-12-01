@@ -183,3 +183,33 @@ export const PROPS = {
   /** Training dummy. */
   dummy: { x: 502, y: 234 },
 } as const;
+
+/**
+ * House residents (M3). The stage moves them, the painters draw them. The
+ * names are the contract; the art side may tune the values.
+ */
+export const CRITTERS = {
+  /** Where the cat naps while the hall is busy. No figure slot is here. */
+  catNap: { x: 328, y: 272 },
+  /** Where the cat wanders to while the hall is idle. */
+  catSpots: [
+    { x: 150, y: 286 },
+    { x: 224, y: 292 },
+    { x: 300, y: 296 },
+    { x: 420, y: 292 },
+    { x: 520, y: 290 },
+    { x: 96, y: 270 },
+  ],
+  /** The broom spirit sweeps these lines from end to end, front to back. */
+  wispLanes: [
+    { y: 296, x0: 60, x1: 580 },
+    { y: 278, x0: 580, x1: 60 },
+  ],
+  /** The owl in the tower window: the point under its body. */
+  owl: { x: 554, y: 150 },
+} as const satisfies {
+  catNap: Point;
+  catSpots: readonly Point[];
+  wispLanes: readonly { y: number; x0: number; x1: number }[];
+  owl: Point;
+};
