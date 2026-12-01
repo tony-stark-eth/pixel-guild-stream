@@ -1,31 +1,49 @@
 # Nächste Schritte
 
-Stand: 2026-12-01. Phase M0 (Konzept, Review, zehn Looks). Noch kein Code, und
-vor Kevins Look-Auswahl wird auch keiner geschrieben.
+Stand: 2026-12-01. M0 ist abgeschlossen, Kevin hat **Look 03 Abenteurergilde**
+gewählt. M1 (Ereignis-Kern) läuft auf dem Branch `m1-event-core`.
 
-## Stand
+## M1: Stand
 
-- Konzept Fassung 2 mit eingearbeitetem Review: `docs/konzept.md`, `docs/review.md`.
-- Zehn animierte SVG-Mockups in `docs/visual-proposals/mockups/`, Auswahlseite
-  `docs/visual-proposals/index.html`, veröffentlicht als privates Artifact:
-  https://claude.ai/artifact/S1XPBo6QiYN2TbTSX3HApn (erneut veröffentlichen mit
-  demselben `file_path`, `root` = `docs/visual-proposals`).
-- Empfehlung des Leads: 04 Raumschiff, dann 03 Gilde, 06 Fabrik bei sehr vielen
-  Agents. Bleibender Fortschritt aus 10 lässt sich in jede Welt übernehmen.
-- `~/Projects/.gitignore` schließt dieses Verzeichnis aus, dort nicht committet.
-- Wartet auf Kevins Look-Auswahl.
+- Gerüst und Verträge vom Lead (Commit 98279b1): `src/events.ts` (öffentliche
+  Ereignisse), `src/raw.ts` (interne Fakten), `src/config/schema.ts`,
+  `src/ports.ts` (Modulschnittstellen). Node 24 führt `.ts` direkt aus, zod 4,
+  vitest 5, TypeScript 7.
+- Vier Sonnet-Agents bauen parallel, ohne zu committen:
+  `src/adapter` (Transkript-Tailer, Allowlist-Parser),
+  `src/redact` (Schwärzung, Klassifizierer, Scanner),
+  `src/github` + `src/gate` + `src/server`,
+  `src/config` + `src/cli` + Dockerfile + Compose-Generator.
+
+## M1: danach
+
+1. Berichte lesen, Diffs je Modul selbst prüfen, `npm run check` im Hauptlauf.
+   Vertragsänderungen an `raw.ts` abgleichen (der Adapter darf ergänzen).
+2. Integration (Lead entwirft, Sonnet setzt um): `src/app.ts` verdrahtet
+   Tailer → Redactor → Gate → Server; CLI-Befehle `run`, `tail`, `record`,
+   `replay` (Wiederholung nur aus geschwärzten Ereignisdateien).
+3. Kanarien-Test Ende zu Ende: synthetische Session mit Geheimnissen in jedem
+   Textfeld läuft durch die ganze Pipeline, kein Treffer im Ausgang.
+4. Probelauf mit einer echten, freigegebenen Session: lokale
+   `stream.config.yaml` (nicht im Repo), `ccstream tail`. Ausgabe nur nach
+   Ereignisarten zählen und stichprobenartig ansehen.
+5. PR öffnen, CI grün, mergen. Konzept Abschnitt 8 aktualisieren.
+6. `mcp__home-kompakt__request_compact` nach dem Merge.
+
+## Danach: M2
+
+Renderer-Ausschnitt im Gilden-Look (Konzept Abschnitt 10): PixiJS, 720p30, eine
+Halle, Gildenmeister, Abenteurer aus einem Figuren-Baukasten, Stationen,
+Auftragsbrett, Ticker. Gespeist aus einer aufgezeichneten Ereignisdatei.
 
 ## Offene Entscheidungen (Kevin)
 
-- Look: Nummer aus den zehn Vorschlägen, Mischen erlaubt.
 - Detailstufe je Projekt (Vorschlag `labels`).
 
-## Nach der Auswahl
+## Verweise
 
-M1 Ereignis-Kern laut Konzept Abschnitt 8 (Container, Allowlist-Adapter, Whitelist,
-Schwärzung, GitHub-Ereignisse, automatische Pause, Notschalter, Kanarien-Test)
-mit Sonnet-Agents, Feature-Branch und PR. Vorher zwei Stunden Spike zu
-AgentsTV und Pixel Agents (Parser, Lizenzen).
+- Auswahlseite der zehn Looks: https://claude.ai/artifact/S1XPBo6QiYN2TbTSX3HApn
+- `~/Projects/.gitignore` schließt dieses Verzeichnis aus, dort nicht committet.
 
 ## Arbeitsweise
 
