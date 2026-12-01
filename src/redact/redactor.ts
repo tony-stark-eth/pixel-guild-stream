@@ -98,7 +98,15 @@ export class Redactor implements FactRedactor {
         break;
       case "assistant": {
         const a = this.#agent(s, fact.agentId, fact.model, out, fact.ts);
-        if (fact.model !== null) a.model = modelFamily(fact.model);
+        if (fact.model !== null) {
+          const family = modelFamily(fact.model);
+          if (family !== a.model) {
+            // A known agent with a new model: agent.spawned doubles as the update.
+            // This is also how the lead's model becomes known at all.
+            a.model = family;
+            out.push(this.#spawned(s, a, fact.ts));
+          }
+        }
         if (fact.thinkingMs !== null) {
           out.push({
             type: "thinking",

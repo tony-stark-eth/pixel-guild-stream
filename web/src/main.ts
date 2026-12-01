@@ -10,6 +10,7 @@
  *   scale=<n>        output scale; default: the largest that fits the window
  *   at=<seconds>     demo only: compute up to this time, paint once, set
  *                    document.title = "ready" (for screenshots)
+ *   run              with at: keep running from there
  */
 import { drawFigure } from "./art/figures.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
@@ -93,7 +94,7 @@ async function main(): Promise<void> {
     for (let t = 0; t < at; t += STEP) tick();
     paint(stage.view());
     document.title = "ready";
-    return;
+    if (!params.has("run")) return;
   }
 
   let last = performance.now();

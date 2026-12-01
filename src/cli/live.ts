@@ -186,7 +186,10 @@ export async function runReplay(loaded: LoadedConfig, opts: LiveOptions): Promis
     }
   };
   gate.onRelease((e) => {
-    if (e.type === "gate.resumed") schedule();
+    if (e.type !== "gate.resumed") return;
+    // Like the live pipeline: a snapshot follows every resume.
+    server.send(snapshot());
+    schedule();
   });
   await server.start();
   await gate.start();
