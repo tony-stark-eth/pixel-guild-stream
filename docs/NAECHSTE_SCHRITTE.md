@@ -5,7 +5,7 @@ vor Kevins Look-Auswahl wird auch keiner geschrieben.
 
 ## Läuft gerade im Hintergrund
 
-- Reviewer (Opus) schreibt `docs/review.md` (deutsch, Rangliste, max. 700 Wörter).
+- Review ist fertig und eingearbeitet (Konzept Fassung 2, Commit b7ccc68). Schritt 3 unten ist erledigt.
 - Fünf Forks zeichnen je zwei animierte SVG-Mockups nach
   `docs/visual-proposals/mockups/`:
   `01-pixel-werkstatt`, `02-iso-miniaturstadt`, `03-abenteurergilde`,
@@ -42,8 +42,6 @@ vor Kevins Look-Auswahl wird auch keiner geschrieben.
 
 - Look: Nummer aus den zehn Vorschlägen, Mischen erlaubt.
 - Detailstufe je Projekt (Vorschlag `labels`).
-- Wiederholung alter Sessions von Anfang an im Stream (Vorschlag ja, aber erst
-  nach Klärung im Review: alte Sessions entstanden vor den Regeln).
 
 ## Nach der Auswahl
 
