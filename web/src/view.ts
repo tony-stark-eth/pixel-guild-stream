@@ -95,6 +95,11 @@ export interface ActorView {
    * Lead tags never fade.
    */
   tagAlpha?: number;
+  /**
+   * Rule 35: rank by deeds, 1 Journeyman, 2 Adept, 3 Veteran, 4 Master. Absent
+   * means Novice (0) and always for the lead. Painted as a small badge on the hat.
+   */
+  rank?: 1 | 2 | 3 | 4;
 }
 
 /** One-shot happenings. `age` is seconds since the effect began. */
@@ -114,7 +119,19 @@ export type EffectView =
   /** A puff where a figure appeared or left. Lasts 0.6 s. */
   | { kind: "poof"; age: number; x: number; y: number }
   /** Rule 32: the doors at the left arch swing open and warm light falls in. Lasts 2.5 s. */
-  | { kind: "doors"; age: number };
+  | { kind: "doors"; age: number }
+  /**
+   * Rule 33: a blow flies from (fromX, fromY) to (toX, toY). `big` is a viewer's
+   * `!attack` (arrow or bolt, long flight, big flash); otherwise an agent's small
+   * hit. The flash and the "-amount" pop (when amount > 0) show at the target
+   * after the flight (`ATTACK_FLIGHT`). Lasts 1.3 s.
+   */
+  | { kind: "attack"; age: number; fromX: number; fromY: number; toX: number; toY: number; amount: number; big: boolean }
+  /** Rule 35: a short golden burst where an agent ranked up. Lasts 1.4 s. */
+  | { kind: "rankup"; age: number; x: number; y: number };
+
+/** Rule 33: seconds a blow is in the air before it lands, small hit and viewer attack. */
+export const ATTACK_FLIGHT = { small: 0.2, big: 0.5 } as const;
 
 export const EFFECT_SECONDS: Record<EffectView["kind"], number> = {
   fanfare: 4,
@@ -125,6 +142,8 @@ export const EFFECT_SECONDS: Record<EffectView["kind"], number> = {
   courier: 1.5,
   poof: 0.6,
   doors: 2.5,
+  attack: 1.3,
+  rankup: 1.4,
 };
 
 export interface StationView {
@@ -201,6 +220,7 @@ export interface CardView {
     | "merged" // PR merged: the big moment. 8 s.
     | "failed" // CI red. 6 s.
     | "recap" // idle hall: what happened so far. 10 s.
+    | "loot" // rule 33: the bug demon is slain. 6 s.
     | "chronicle"; // rule 32: chronicle of the day while the guild is away. Stays for the whole pause.
   /** Seconds since the card appeared. */
   age: number;
@@ -217,6 +237,57 @@ export interface CardView {
   team?: number;
 }
 
+/**
+ * Rule 33: a bug demon in the hall, one per project at most. `hp` is 0..1.
+ * Drawn in the y sort with the figures; the HP bar and the label are on the text layer.
+ */
+/** Rule 33: the demon's look; "imp" is the default (Kevin's pick); "bug" and "golem" stay selectable. */
+export type BossVariant = "imp" | "bug" | "golem";
+
+export interface BossView {
+  /** Stable key (the project id). Not shown. */
+  id: string;
+  /** Shared hall (rule 26): the project's team colour tints the demon. */
+  team?: number;
+  /** Project short label (`short ?? label`) from the config, shown over the bar. */
+  label: string;
+  /** Point between the feet. */
+  x: number;
+  y: number;
+  facing: -1 | 1;
+  /** "arrive" walks in from the door, "fight" stands, "die" plays the death for 1.6 s and is then gone. */
+  state: "arrive" | "fight" | "die";
+  /** Seconds since `state` began. */
+  age: number;
+  /** 0..1, how hard it shakes right now (decays within 0.4 s after a hit). */
+  shake: number;
+  /** Seconds since the last blow landed (hit flash while below 0.15). Large when none yet. */
+  sinceHit: number;
+  hp: number;
+  /** 0..1, loops while it stands or walks. */
+  phase: number;
+  /** Rule 33: absent means the painter's default (`?boss=` in main.ts, else "imp"). */
+  variant?: BossVariant;
+  /** It walks between its places (waddling, stomping), also while `state` is "fight". Absent means standing. */
+  walking?: boolean;
+  /** It roars (mouth wide, claws up) for a moment between hops. */
+  roaring?: boolean;
+}
+
+/** Rule 34: where the camera looks. Absent means the full view. */
+export interface CameraView {
+  /** Centre of the visible region, logical pixels, already clamped so the region lies inside the hall. */
+  x: number;
+  y: number;
+  /** 1..1.5. The painter may use a smaller integer-friendly value; the HUD is never zoomed. */
+  zoom: number;
+}
+
+export const CAMERA_ZOOM_MAX = 1.5;
+
+/** Rule 33: seconds the death animation lasts; the stage keeps the dying demon in the view this long. */
+export const BOSS_DIE_SECONDS = 1.6;
+
 export type LinkStatus = "live" | "demo" | "paused" | "offline";
 
 export interface TickerLine {
@@ -226,6 +297,8 @@ export interface TickerLine {
   tone: "plain" | "good" | "bad";
   /** Shared hall (rule 26): the project the line is about, painted as a coloured dot. */
   team?: number;
+  /** Rule 33: a small pixel icon in the place of the tone mark ("demon" head, "swords" crossed). */
+  icon?: "demon" | "swords";
 }
 
 /** Number of team colours the painters know. A seventh project reuses colour 0. */
@@ -278,6 +351,10 @@ export interface FrameView {
    * Covers the hall and its labels, not the HUD. Absent means open.
    */
   curtain?: number;
+  /** Rule 33: bug demons in the hall (also while dying). Absent means none. */
+  bosses?: BossView[];
+  /** Rule 34: the camera direction; absent means the full view. HUD and ticker are not zoomed. */
+  camera?: CameraView;
 }
 
 /** Which item belongs to which kind of work. */

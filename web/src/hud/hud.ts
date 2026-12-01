@@ -239,6 +239,27 @@ function drawRoster(ctx: Ctx, hud: HudView, s: number, left: number, right: numb
 
 // ── ticker ──────────────────────────────────────────────────────────────────
 
+/** Rule 33: a 7 x 6 pixel icon in the tone slot: a demon head (horns, eyes) or crossed swords. */
+function tickerIcon(ctx: Ctx, s: number, icon: "demon" | "swords", x: number, y: number): void {
+  if (icon === "demon") {
+    box(ctx, s, x, y, 1, 2, C.textSoft);
+    box(ctx, s, x + 6, y, 1, 2, C.textSoft);
+    box(ctx, s, x + 1, y + 1, 5, 5, X.bad);
+    box(ctx, s, x + 1, y + 1, 5, 1, C.redDark);
+    box(ctx, s, x + 2, y + 3, 1, 1, C.gold);
+    box(ctx, s, x + 4, y + 3, 1, 1, C.gold);
+    box(ctx, s, x + 2, y + 5, 3, 1, C.ink);
+    return;
+  }
+  for (let k = 0; k < 6; k++) {
+    box(ctx, s, x + k, y + 5 - k, 1, 1, C.steelDark);
+    box(ctx, s, x + 6 - k, y + 5 - k, 1, 1, C.steel);
+  }
+  box(ctx, s, x, y + 4, 2, 1, C.goldDark);
+  box(ctx, s, x + 5, y + 4, 2, 1, C.goldDark);
+  box(ctx, s, x + 3, y + 2, 1, 1, X.white);
+}
+
 function drawTicker(ctx: Ctx, hud: HudView, s: number): void {
   const x = 8;
   const y = FLOOR_BOTTOM + 6;
@@ -269,9 +290,12 @@ function drawTicker(ctx: Ctx, hud: HudView, s: number): void {
       box(ctx, s, tx + 1, y + 8.5 + i * 12, 3, 3, teamHex(line.team));
       tx += 8;
     }
-    box(ctx, s, tx, y + 8 + i * 12, 3, 3, mark);
-    box(ctx, s, tx + 1, y + 7 + i * 12, 1, 5, mark);
-    box(ctx, s, tx - 1, y + 9 + i * 12, 5, 1, mark);
+    if (line.icon) tickerIcon(ctx, s, line.icon, tx - 1, y + 6.5 + i * 12);
+    else {
+      box(ctx, s, tx, y + 8 + i * 12, 3, 3, mark);
+      box(ctx, s, tx + 1, y + 7 + i * 12, 1, 5, mark);
+      box(ctx, s, tx - 1, y + 9 + i * 12, 5, 1, mark);
+    }
     ctx.font = `${i === 0 ? 700 : 400} ${fpx(15, s)}px ${FONT_PIXEL}`;
     ctx.fillStyle = line.tone === "good" ? X.good : line.tone === "bad" ? X.bad : C.text;
     ctx.fillText(fitText(ctx, line.text, (x + w - 12 - (tx + 8)) * s), (tx + 8) * s, base);

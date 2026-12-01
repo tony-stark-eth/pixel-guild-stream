@@ -244,3 +244,41 @@ export const CRITTERS = {
 
 /** Rule 29: the break sign hanging at the quest board (logical pixels). */
 export const PAUSE_SIGN = { x: 99, y: 122, w: 72, h: 24 } as const;
+
+/**
+ * Rule 33: where a bug demon stands (feet), by order of arrival. The first is
+ * the free ground in front of the training yard; the others spread to the left.
+ * A demon is about twice a figure's size.
+ */
+export const BOSS_SPOTS: readonly Point[] = [
+  { x: 320, y: 302 },
+  { x: 196, y: 302 },
+  { x: 444, y: 302 },
+  { x: 100, y: 300 },
+  { x: 540, y: 302 },
+  { x: 604, y: 300 },
+];
+
+/** Rule 33: the demon is drawn this many times larger than its sprite grid (about 2.5 × a figure). */
+export const BOSS_SCALE = 2;
+/** Rule 33: resting figures within this many pixels of a demon's place step aside. */
+export const BOSS_CLEAR = 56;
+
+/** Rule 33: where a blow lands on a demon, above its feet (the chest). */
+export const BOSS_HIT_DY = 30;
+
+/**
+ * Rule 33: free floor the demon wanders between (front half of the hall, in plain view). Its
+ * home and arrival spot is BOSS_SPOTS[0]; `BOSS_BOUNDS` clamps every position, also after a knock-back.
+ */
+export const BOSS_ROAM: readonly Point[] = [
+  { x: 320, y: 302 },
+  { x: 210, y: 298 },
+  { x: 430, y: 298 },
+  { x: 130, y: 294 },
+  { x: 520, y: 296 },
+  { x: 270, y: 290 },
+  { x: 380, y: 290 },
+];
+/** The demon's shadow ends 4 px below its feet, so with y1 302 it stays 8 px above the HUD (rule 33). */
+export const BOSS_BOUNDS = { x0: 70, x1: 570, y0: 286, y1: 302 } as const;

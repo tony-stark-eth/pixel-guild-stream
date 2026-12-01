@@ -92,6 +92,21 @@ const TONES: Record<CardView["kind"], Tone> = {
     title: X.cardRedDark,
     soft: C.textSoft,
   },
+  // rule 33: the demon's loot, a green ribbon on gold paper
+  loot: {
+    paper: C.parchmentLight,
+    paperLight: X.white,
+    paperEdge: C.parchmentEdge,
+    frame: X.cardGold,
+    frameLight: X.cardGoldLight,
+    frameDark: X.cardGoldDark,
+    ribbon: C.green,
+    ribbonLight: X.good,
+    ribbonDark: C.greenDark,
+    ribbonText: X.cardGoldLight,
+    title: C.text,
+    soft: C.textSoft,
+  },
   recap: {
     paper: C.parchment,
     paperLight: C.parchmentLight,
@@ -251,6 +266,7 @@ function wrap(ctx: Ctx, text: string, maxWidth: number, maxLines: number): strin
 }
 
 function statColor(kind: CardView["kind"], value: string): string {
+  if (kind === "loot") return X.cardGoldDark;
   if (kind !== "merged") return C.text;
   if (value.startsWith("+")) return X.good;
   if (value.startsWith("-") || value.startsWith("−")) return X.bad;
@@ -331,7 +347,7 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
     }
   }
 
-  sheet(ctx, s, ox, y, w, h, tone, card.kind === "merged" ? 3 : card.kind === "failed" ? 5 : 7);
+  sheet(ctx, s, ox, y, w, h, tone, card.kind === "merged" ? 3 : card.kind === "failed" ? 5 : card.kind === "loot" ? 9 : 7);
 
   if (card.kind === "recap" || card.kind === "chronicle") {
     for (const px of [ox + 14, ox + w - 15]) {
@@ -403,7 +419,7 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
   }
 
   // the seal on the lower right corner; a recap has none
-  if (card.kind === "merged") {
+  if (card.kind === "merged" || card.kind === "loot") {
     seal(ctx, s, ox + w - 22, y + h - 20, X.cardGold, X.cardGoldLight, X.cardGoldDark, C.red, C.redDark, false, t);
     seal(ctx, s, ox + 22, y + h - 20, C.red, X.sealLiveLight, C.redDark, X.cardGold, X.cardGoldDark, false, t + 0.5);
     // sparkles around the card

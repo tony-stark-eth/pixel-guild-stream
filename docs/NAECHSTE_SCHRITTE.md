@@ -286,3 +286,19 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   mit Affiliate-Status (broadcaster_type ist leer); bis dahin nur Münzen.
 - Musik (O6): ja, direkt einbauen (−23 LUFS, leiser bei Effekten).
 - poe.head/poe.tail unter /tmp gelöscht.
+
+## Einspielen ab PR #17
+
+- `stream/deploy-live.sh web|core|all` (aus main heraus): baut die Szene im Worktree
+  und lädt die Box-Seite neu, oder startet die Pipeline warm neu. Box und Encoder
+  bleiben unberührt. `core` bricht ab, wenn src/ nicht origin/main entspricht.
+- Warmer Neustart behält die Gilde: Snapshot und Aliase werden beim Stop gesichert
+  und sofort wieder ausgeliefert, also keine leere Halle mehr.
+- Feierabend: `node src/cli/main.ts closing` (Figuren gehen hinaus, Chronik in
+  Szene und Chat). Weiter geht es mit `resume`.
+
+## Wunsch Kevin 2026-12-02: Fantasy-Anime-Stil (später)
+
+- Kevin fände einen Fantasy-Anime-Look insgesamt cooler als den jetzigen Pixel-Stil.
+- Erst später, und zuerst nur Mockups (Halle, Figuren, Fehlerteufel) zur Auswahl,
+  nichts umbauen, bevor er einen Entwurf gewählt hat.

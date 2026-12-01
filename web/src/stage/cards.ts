@@ -8,6 +8,7 @@ import { strings } from "./strings.ts";
 
 const MERGED_SECONDS = 8;
 const FAILED_SECONDS = 6;
+const LOOT_SECONDS = 6;
 const RECAP_SECONDS = 10;
 const RECAP_AFTER = 45;
 const RECAP_EVERY = 90;
@@ -23,6 +24,7 @@ interface Card {
   heading: string;
   title?: string;
   stats: Stat[];
+  lines?: string[];
   age: number;
   team?: number;
 }
@@ -44,6 +46,8 @@ export interface MergedInfo {
 export interface Cards {
   merged(info: MergedInfo, who?: Who): void;
   ciFailed(pr?: number, who?: Who): void;
+  /** Rule 33: the bug demon is slain; `gold` is a number, `label` the project label (shared hall). */
+  loot(gold: number, who?: Who): void;
   /** `idleSecs` is how long the hall has been at rest (0 while it works). */
   step(dt: number, idle: boolean, idleSecs: number, counters: readonly { label: string; value: number }[]): void;
   clear(): void;
@@ -99,6 +103,17 @@ export function createCards(pace: number): Cards {
         ...(who ? { team: who.team } : {}),
       });
     },
+    loot(gold, who) {
+      push({
+        kind: "loot",
+        seconds: LOOT_SECONDS,
+        heading: strings.card.loot,
+        stats: [{ label: strings.loot.gold, value: `+${gold}` }],
+        ...(who ? { lines: [cut(who.label)] } : {}),
+        age: 0,
+        ...(who ? { team: who.team } : {}),
+      });
+    },
     step(dt, idle, idleSecs, counters) {
       if (card) {
         card.age += dt;
@@ -133,6 +148,7 @@ export function createCards(pace: number): Cards {
         heading: card.heading,
         ...(card.title !== undefined ? { title: card.title } : {}),
         stats: card.stats.map((s) => ({ ...s })),
+        ...(card.lines !== undefined ? { lines: [...card.lines] } : {}),
         ...(card.team !== undefined ? { team: card.team } : {}),
       };
     },

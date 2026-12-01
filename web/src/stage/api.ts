@@ -37,6 +37,13 @@ export interface StageMemory {
   trophies: number;
   /** Order notes on the board that came from orders (without the goals). */
   notes: number;
+  /**
+   * Rule 33: bug demons still alive, by project id, with their HP (1..100). They stand again
+   * at the next snapshot. Without this a reload would heal and dismiss every demon.
+   */
+  bosses?: { project: string; hp: number }[];
+  /** Rule 35: deeds (tool.started) per agent key, so ranks survive a reload. At most 60 entries. */
+  deeds?: [string, number][];
 }
 
 export interface Stage {

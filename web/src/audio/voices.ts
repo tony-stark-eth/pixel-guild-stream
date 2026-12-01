@@ -194,6 +194,24 @@ const courier = (kit: Kit, d: AudioNode, t: number, c: Cue): void => {
   }
 };
 
+/** Rule 33: an agent's small hit: a quick swish and a dull knock on the shell. */
+const hit = (kit: Kit, d: AudioNode, t: number, c: Cue): void => {
+  burst(kit, d, { t, attack: 0.03, decay: 0.05, peak: 0.1, filter: "bandpass", freq: 1500 * c.pitch, freqTo: 3200 * c.pitch, q: 1.2 });
+  const land = t + 0.17;
+  tone(kit, d, { t: land, freq: 210 * c.pitch, freqTo: 120, attack: 0.002, decay: 0.07, peak: 0.34 });
+  burst(kit, d, { t: land, attack: 0.001, decay: 0.03, peak: 0.25, filter: "bandpass", freq: 1800 * c.pitch, q: 2 });
+};
+
+/** Rule 33: a viewer's `!attack`: a rising whoosh, then a crunch on the shell and a bright ring. */
+const smash = (kit: Kit, d: AudioNode, t: number, c: Cue): void => {
+  burst(kit, d, { t, attack: 0.3, decay: 0.12, peak: 0.18, filter: "bandpass", freq: 700 * c.pitch, freqTo: 4200 * c.pitch, q: 1.4 });
+  tone(kit, d, { t, freq: 400 * c.pitch, freqTo: 1500 * c.pitch, glide: 0.4, type: "triangle", attack: 0.1, decay: 0.34, peak: 0.07 });
+  const land = t + 0.5;
+  tone(kit, d, { t: land, freq: 150 * c.pitch, freqTo: 70, attack: 0.002, decay: 0.16, peak: 0.5 });
+  burst(kit, d, { t: land, attack: 0.001, decay: 0.09, peak: 0.45, filter: "lowpass", freq: 1400 * c.pitch });
+  partials(kit, d, land, 1400 * c.pitch, [1, 1.5, 2.2], [1, 0.5, 0.3], [0.3, 0.22, 0.15], 0.14);
+};
+
 const order = (kit: Kit, d: AudioNode, t: number): void => {
   // The scroll flutters through the hall and lands on the board: a small gong.
   for (let i = 0; i < 4; i++) {
@@ -333,6 +351,8 @@ const SOUNDS: Record<SoundId, { play: OneShot; travel: number; trim: number }> =
   thud: { play: thud, travel: 0, trim: 0.6 },
   fail: { play: fail, travel: 0, trim: 0.3 },
   ok: { play: ok, travel: 0, trim: 1.4 },
+  hit: { play: hit, travel: 0, trim: 0.9 },
+  smash: { play: smash, travel: 0, trim: 0.7 },
   poof: { play: poof, travel: 0, trim: 1.8 },
   courier: { play: courier, travel: 1.2, trim: 1.8 },
   order: { play: order, travel: 1.45, trim: 1.0 },

@@ -9,7 +9,7 @@
 import { C } from "../art/palette.ts";
 import { FLOOR_BOTTOM, PROPS, STATIONS, TOP_BAND, W } from "../layout.ts";
 import type { Ctx, DrawEffects, EffectView } from "../view.ts";
-import { EFFECT_SECONDS } from "../view.ts";
+import { ATTACK_FLIGHT, EFFECT_SECONDS } from "../view.ts";
 import { X } from "./colors.ts";
 import { FONT_PIXEL } from "../hud/fonts.ts";
 import { disc, frac, glow, hash, px } from "./hall.ts";
@@ -433,6 +433,124 @@ function paintDoors(ctx: Ctx, age: number): void {
   ctx.restore();
 }
 
+
+/** Rule 33: a small star of rays that grows and fades. */
+function burstStar(ctx: Ctx, x: number, y: number, q: number, reach: number, rays: number, c1: string, c2: string): void {
+  ctx.save();
+  ctx.globalAlpha = 1 - q;
+  for (let k = 0; k < rays; k++) {
+    const ang = (k / rays) * Math.PI * 2 + 0.3;
+    const r = reach * (0.35 + q * 0.65);
+    px(ctx, x + Math.cos(ang) * r - 1, y + Math.sin(ang) * r - 1, 2, 2, k % 2 ? c1 : c2);
+    if (q < 0.5) px(ctx, x + Math.cos(ang) * r * 0.6 - 0.5, y + Math.sin(ang) * r * 0.6 - 0.5, 1, 1, X.white);
+  }
+  ctx.restore();
+}
+
+/** Rule 33: the swing and the spark of an agent, the arrow-borne magic bolt of a viewer, and the flash where it lands. */
+function paintAttack(ctx: Ctx, e: Extract<EffectView, { kind: "attack" }>): void {
+  const flight = e.big ? ATTACK_FLIGHT.big : ATTACK_FLIGHT.small;
+  const dir = e.toX >= e.fromX ? 1 : -1;
+  if (e.age < flight) {
+    const p = clamp01(e.age / flight);
+    const lift = e.big ? 20 : 6;
+    const at = (u: number): [number, number] => [e.fromX + (e.toX - e.fromX) * u, e.fromY + (e.toY - e.fromY) * u - Math.sin(u * Math.PI) * lift];
+    if (e.big) {
+      for (let k = 1; k <= 9; k++) {
+        const u = p - k * 0.03;
+        if (u < 0) break;
+        const [tx, ty] = at(u);
+        ctx.save();
+        ctx.globalAlpha = 1 - k / 10;
+        px(ctx, tx - 1, ty - 1, k < 4 ? 3 : 2, k < 4 ? 3 : 2, k % 2 ? C.crystal : X.white);
+        ctx.restore();
+      }
+      // sparkles shed along the path: they hang where the bolt was and twinkle out
+      for (let k = 0; k < 16; k++) {
+        const u = p - 0.02 - k * 0.04;
+        if (u < 0) break;
+        const [sx, sy] = at(u);
+        const dx = (hash(k * 3.1 + 1) - 0.5) * 10;
+        const dy = (hash(k * 5.3 + 2) - 0.5) * 10 + k * 0.6;
+        if (Math.floor(e.age * 14 + k) % 3 === 0) continue;
+        ctx.save();
+        ctx.globalAlpha = 1 - k / 17;
+        px(ctx, sx + dx, sy + dy, 1, 1, k % 2 ? X.white : C.glow);
+        if (k % 4 === 1) {
+          px(ctx, sx + dx - 1, sy + dy, 3, 1, C.crystal);
+          px(ctx, sx + dx, sy + dy - 1, 1, 3, C.crystal);
+        }
+        ctx.restore();
+      }
+      const [x, y] = at(p);
+      glow(ctx, x, y, 16, C.crystal, 0.18);
+      disc(ctx, x, y, 3, C.crystal);
+      disc(ctx, x, y, 2, X.white);
+      px(ctx, x - dir * 6, y - 1, 3, 2, C.glow);
+    } else {
+      const [x, y] = at(p);
+      px(ctx, x - 1, y - 1, 3, 3, C.glow);
+      px(ctx, x, y, 1, 1, X.white);
+      const [tx, ty] = at(Math.max(0, p - 0.12));
+      px(ctx, tx, ty, 1, 1, C.gold);
+    }
+    // the swing at the source: a crescent in front of the agent
+    if (!e.big && e.age < 0.16) {
+      ctx.save();
+      ctx.globalAlpha = 1 - e.age / 0.16;
+      const sweep = e.age / 0.16;
+      for (let a = -3; a <= 3; a++) {
+        const ang = (a / 3) * 1.0 + (sweep - 0.5) * 1.1;
+        px(ctx, e.fromX + dir * (8 + Math.cos(ang) * 9 - 6) - 1, e.fromY + Math.sin(ang) * 9 - 1, 2, 2, Math.abs(a) < 2 ? X.white : C.steel);
+      }
+      ctx.restore();
+    }
+    return;
+  }
+  const q = clamp01((e.age - flight) / (e.big ? 0.45 : 0.3));
+  if (q >= 1) return;
+  const size = e.big ? 1 : 0.55;
+  if (q < 0.4) {
+    ctx.save();
+    ctx.globalAlpha = 1 - q / 0.4;
+    disc(ctx, e.toX, e.toY, (e.big ? 9 : 5) * (1 - q * 0.8), X.white);
+    ctx.restore();
+  }
+  glow(ctx, e.toX, e.toY, 30 * size, C.glow, 0.28 * (1 - q));
+  burstStar(ctx, e.toX, e.toY, q, 18 * size, e.big ? 12 : 6, C.gold, X.white);
+  if (e.big) {
+    ctx.save();
+    ctx.globalAlpha = (1 - q) * 0.8;
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2;
+      px(ctx, e.toX + Math.cos(ang) * (6 + q * 22) - 1, e.toY + Math.sin(ang) * (6 + q * 22) * 0.7 - 1, 2, 2, C.crystal);
+    }
+    ctx.restore();
+  }
+}
+
+/** Rule 35: a short golden burst, sparks rising, a ring spreading. */
+function paintRankUp(ctx: Ctx, e: Extract<EffectView, { kind: "rankup" }>): void {
+  const p = clamp01(e.age / EFFECT_SECONDS.rankup);
+  const cy = e.y - 22;
+  glow(ctx, e.x, cy, 34, C.gold, 0.28 * (1 - p));
+  ctx.save();
+  ctx.globalAlpha = 1 - p * p;
+  for (let k = 0; k < 14; k++) {
+    const ang = (k / 14) * Math.PI * 2;
+    const r = 6 + easeOut(p) * 24;
+    px(ctx, e.x + Math.cos(ang) * r - 1, cy + Math.sin(ang) * r * 0.7 - 1, 2, 2, k % 2 ? C.gold : C.glow);
+  }
+  for (let k = 0; k < 8; k++) {
+    const life = frac(p * 1.1 + hash(k * 2.3) * 0.4);
+    const sx = e.x + (hash(k * 4.1) - 0.5) * 26;
+    const sy = cy + 8 - life * 34;
+    px(ctx, sx, sy, 1, 3, X.white);
+    px(ctx, sx - 1, sy + 1, 3, 1, C.glow);
+  }
+  ctx.restore();
+}
+
 export const drawEffects: DrawEffects = (ctx, effects, _hall, _t) => {
   let cart: CartState = { x: PROPS.cart.x, roll: 0, loaded: false, drop: 0 };
   let cartAge = -1;
@@ -472,6 +590,12 @@ export const drawEffects: DrawEffects = (ctx, effects, _hall, _t) => {
         break;
       case "doors":
         paintDoors(ctx, e.age);
+        break;
+      case "attack":
+        paintAttack(ctx, e);
+        break;
+      case "rankup":
+        paintRankUp(ctx, e);
         break;
       case "cart":
         break;

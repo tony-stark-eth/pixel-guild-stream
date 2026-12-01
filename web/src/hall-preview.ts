@@ -1,6 +1,8 @@
 /**
  * Preview of hall, effects and HUD with fixed FrameViews.
  *
+ *   hall.html?case=boss-variants[&pose=walk|roar|hit]   three demon looks side by side (rule 33)
+ *   hall.html?case=boss-arrive|boss-fight|boss-slain|rank-up|camera-zoom                 (etappe 2, rules 33 to 35)
  *   hall.html?case=crowd-order|ticker-idle|doors-open|chronicle   (etappe 1, rules 30 to 32)
  *   hall.html?case=busy|idle|paused|offline|fanfare|alarm|chest|cart|order|courier|crowd|empty
  *                 |night|residents|critters|card-merged|card-merged-team|card-failed|card-recap
@@ -15,14 +17,18 @@
  *
  * Sets document.title to "ready" after the first painted frame.
  */
+import { drawBoss } from "./art/boss.ts";
+import { createZoomRender } from "./camera.ts";
 import { drawCritter } from "./art/critters.ts";
 import { SKIN, TUNIC } from "./art/palette.ts";
-import { CRITTERS, DEFAULT_SCALE, H, LEAD_HOMES, REST, STATIONS, W } from "./layout.ts";
-import type { ActorView, CardView, CritterPose, CritterView, Ctx, DrawFigure, EffectView, FrameView, HallView, HudView, ItemId, Pose, StationId } from "./view.ts";
+import { BOSS_HIT_DY, BOSS_SPOTS, CRITTERS, DEFAULT_SCALE, H, LEAD_HOMES, PROPS, REST, STATIONS, W } from "./layout.ts";
+import { ATTACK_FLIGHT, BOSS_DIE_SECONDS } from "./view.ts";
+import type { ActorView, BossView, CardView, CritterPose, CritterView, Ctx, DrawFigure, EffectView, FrameView, HallView, HudView, ItemId, Pose, StationId } from "./view.ts";
 import { drawCard } from "./hud/cards.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
 import { drawHallBack, drawHallFront } from "./hall/hall.ts";
 import { fontsReady } from "./hud/fonts.ts";
+import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawHud } from "./hud/hud.ts";
 import { drawOverlays } from "./hud/overlays.ts";
 
@@ -257,8 +263,148 @@ function pauseScene(pause: "break" | "away" | "closing", status: "paused" | "off
   };
 }
 
+// ── etappe 2: boss, ranks, camera (rules 33 to 35) ──────────────────────────
+
+const ease = (u: number): number => {
+  const c = Math.min(1, Math.max(0, u));
+  return c * c * (3 - 2 * c);
+};
+
+function bossAt(spot: number, patch: Partial<BossView> = {}): BossView {
+  const at = BOSS_SPOTS[spot] as { x: number; y: number };
+  return { id: `demo-${spot}`, team: 0, label: "kern", x: at.x, y: at.y, facing: -1, state: "fight", age: 3, shake: 0, sinceHit: 99, hp: 1, phase: 0, ...patch };
+}
+
+/** Rule 33: the demon breaks in through the door and walks to its place; the alarm rings. */
+function bossArrive(age: number): FrameView {
+  const view = withEffect({ kind: "alarm", age: Math.min(age, 3.9) });
+  const p = Math.min(1, age / 3.4);
+  const at = BOSS_SPOTS[0] as { x: number; y: number };
+  view.hud.status = "live";
+  view.actors = view.actors.map((a) => ({ ...a, team: a.lead ? 0 : 1 }));
+  view.bosses = [bossAt(0, { state: p < 1 ? "arrive" : "fight", x: 24 + (at.x - 24) * p, y: 260 + (at.y - 260) * p, facing: 1, age: age, hp: 1, phase: (age / 0.8) % 1 })];
+  view.card = cardOf("failed", age);
+  view.hud = { ...view.hud, ticker: [{ time: "19:06", text: "Bug demon in kern's hall! !attack to help", tone: "bad", team: 0, icon: "demon" }, ...HUD.ticker.slice(0, 2)] };
+  return view;
+}
+
+/** Rule 33: an agent's small hit and a viewer's bolt in flight at the same time. */
+function bossFight(age: number): FrameView {
+  const view = busy();
+  view.hud = { ...view.hud, crowd: 0, status: "live" };
+  view.hall.stations.kitchen.overflow = 0;
+  const demon = bossAt(0);
+  const flight = ATTACK_FLIGHT.big;
+  const a = age % 1.6;
+  const landed = a - flight;
+  const forge = view.actors.find((x) => x.item === "hammer") as ActorView;
+  view.effects = [
+    { kind: "attack", age: a, fromX: CRITTERS.owl.x, fromY: CRITTERS.owl.y - 14, toX: demon.x - 20 + ((a * 40) % 80), toY: demon.y - BOSS_HIT_DY, amount: 11, big: true },
+    { kind: "attack", age: (a + 0.8) % 1.3, fromX: forge.x, fromY: forge.y - 16, toX: demon.x, toY: demon.y - BOSS_HIT_DY, amount: 3, big: false },
+  ];
+  // it is roaming: it walks (and turns) while the bolt homes in on it
+  const walk = a / 0.6;
+  view.bosses = [{ ...demon, x: demon.x - 20 + ((a * 40) % 80), facing: 1, walking: true, hp: 0.55 - (landed > 0 ? 0.11 : 0), sinceHit: landed > 0 ? landed : 99, shake: landed > 0 ? Math.max(0, 1 - landed / 0.4) : 0, phase: walk % 1 }];
+  return view;
+}
+
+/** Rule 33: the demon dies, the guild cheers, the loot card drops, the fanfare plays. */
+function bossSlain(age: number): FrameView {
+  const view = withEffect({ kind: "fanfare", age });
+  view.hud.status = "live";
+  view.actors = view.actors.map((a) => ({ ...a, pose: "cheer" as const, bubble: null }));
+  const dying = Math.min(age, BOSS_DIE_SECONDS + 0.5);
+  view.bosses = dying > BOSS_DIE_SECONDS ? [] : [bossAt(0, { state: "die", age: dying, hp: 0 })];
+  view.card = {
+    kind: "loot",
+    age,
+    seconds: 6,
+    heading: "Bug demon slain",
+    stats: [{ label: "gold", value: "+47" }],
+    lines: ["kern"],
+    team: 0,
+  };
+  return view;
+}
+
+/** Rule 35: the four ranks in a row, and a figure that has just ranked up. */
+function rankUp(age: number): FrameView {
+  const view = idle();
+  view.hall.idle = false;
+  view.actors = [actor("desk", 0, "fable", "stand", null, { lead: true })];
+  const xs = [118, 166, 214, 262, 310];
+  const models = ["sonnet", "haiku", "opus", "sonnet", "haiku"] as const;
+  xs.forEach((x, i) => {
+    const a = actor("table", 0, models[i] as ActorView["look"]["model"], "stand", null, { x, y: 262 });
+    if (i > 0) a.rank = i as 1 | 2 | 3 | 4;
+    view.actors.push(a);
+  });
+  const hero = actor("forge", 0, "sonnet", "work", "hammer", { rank: 3, bubble: { kind: "say", text: "Rank up: Veteran" } });
+  view.actors.push(hero);
+  view.effects = [{ kind: "rankup", age: Math.min(age, 1.3), x: hero.x, y: hero.y }];
+  return view;
+}
+
+/** Rule 34: the camera looks at the chest at the gate while a merge card hangs on top. */
+function cameraZoom(age: number): FrameView {
+  const view = withEffect({ kind: "chest", age: 1 + age * 0.2, label: "PR #128" });
+  view.hud.status = "live";
+  view.card = cardOf("merged", Math.max(age, 0.6));
+  const e = age < 0.8 ? ease(age / 0.8) : age < 3.8 ? 1 : 1 - ease((age - 3.8) / 0.8);
+  const zoom = 1 + 0.5 * e;
+  const hw = W / zoom / 2;
+  const hh = H / zoom / 2;
+  const fx = PROPS.chest.x;
+  const fy = PROPS.chest.y - 14;
+  view.camera = { x: Math.min(W - hw, Math.max(hw, W / 2 + (fx - W / 2) * e)), y: Math.min(H - hh, Math.max(hh, H / 2 + (fy - H / 2) * e)), zoom };
+  return view;
+}
+
+/** Rule 33: the three looks side by side on the front floor. `pose=walk|roar|hit` shows another pose. */
+function bossVariants(age: number): FrameView {
+  const view = idle();
+  view.hall.idle = false;
+  view.hud.status = "live";
+  const pose = params.get("pose");
+  const looks = [
+    { variant: "imp", label: "A Imp", x: 130 },
+    { variant: "bug", label: "B Bug", x: 320 },
+    { variant: "golem", label: "C Golem", x: 510 },
+  ] as const;
+  view.actors = [view.actors[0] as ActorView, { ...(view.actors[1] as ActorView), x: 40, y: 290 }];
+  view.bosses = looks.map((l, i) =>
+    bossAt(0, {
+      id: `v${i}`,
+      variant: l.variant,
+      label: l.label,
+      team: i === 0 ? 0 : i === 1 ? 3 : 1,
+      x: l.x,
+      y: 300,
+      facing: 1,
+      hp: [0.8, 0.55, 0.9][i] as number,
+      phase: ((pose === "walk" ? age / 0.6 : age / 1.2) + i * 0.3) % 1,
+      ...(pose === "walk" ? { walking: true } : {}),
+      ...(pose === "roar" ? { roaring: true } : {}),
+      ...(pose === "hit" ? { sinceHit: 0.1, shake: 0.7 } : {}),
+    }),
+  );
+  return view;
+}
+
 function build(name: string, age: number): FrameView {
   switch (name) {
+    case "boss-variants":
+      return bossVariants(age);
+    case "boss-arrive":
+      return bossArrive(age);
+    case "boss-fight":
+      return bossFight(age);
+    case "boss-slain":
+      return bossSlain(age);
+    case "rank-up":
+      return rankUp(age);
+    case "camera-zoom":
+      return cameraZoom(age);
     case "night": {
       const view = idle();
       view.hall.night = 1;
@@ -453,6 +599,7 @@ async function main(): Promise<void> {
   const wctx = ctx2d(world);
   const tctx = ctx2d(text);
   wctx.imageSmoothingEnabled = false;
+  const zoomer = createZoomRender(world, wctx, out);
 
   const [drawFigure] = await Promise.all([loadFigures(), fontsReady()]);
   const name = params.get("case") ?? "busy";
@@ -472,21 +619,31 @@ async function main(): Promise<void> {
     if (params.has("night")) view.hall.night = Math.max(0, Math.min(1, num("night", 0)));
     if (params.has("card")) view.card = cardOf(params.get("card") ?? "", age);
 
-    wctx.clearRect(0, 0, W, H);
-    drawHallBack(wctx, view.hall, view.t);
-    const sorted = [...(showFigures ? view.actors.map((a) => ({ y: a.y, actor: a, critter: null })) : []), ...view.critters.map((c) => ({ y: c.y, actor: null, critter: c }))].sort(
-      (p, q) => p.y - q.y,
-    );
-    for (const e of sorted) {
-      if (e.actor) drawFigure(wctx, e.actor);
-      else if (e.critter) drawCritter(wctx, e.critter);
-    }
-    drawHallFront(wctx, view.hall, view.t);
-    drawEffects(wctx, view.effects, view.hall, view.t);
+    const zoomed = zoomer.render(view.camera, (ctx) => {
+      ctx.clearRect(0, 0, W, H);
+      drawHallBack(ctx, view.hall, view.t);
+      const sorted = [
+        ...(showFigures ? view.actors.map((a) => ({ y: a.y, actor: a, critter: null, boss: null })) : []),
+        ...view.critters.map((c) => ({ y: c.y, actor: null, critter: c, boss: null })),
+        ...(view.bosses ?? []).map((b) => ({ y: b.y, actor: null, critter: null, boss: b })),
+      ].sort((p, q) => p.y - q.y);
+      for (const e of sorted) {
+        if (e.actor) drawFigure(ctx, e.actor);
+        else if (e.critter) drawCritter(ctx, e.critter);
+        else if (e.boss) drawBoss(ctx, e.boss, view.t);
+      }
+      drawHallFront(ctx, view.hall, view.t);
+      drawEffects(ctx, view.effects, view.hall, view.t);
+    });
 
     tctx.clearRect(0, 0, text.width, text.height);
+    tctx.save();
+    if (zoomed) tctx.setTransform(zoomed.a, 0, 0, zoomed.a, zoomed.e, zoomed.f);
     drawOverlays(tctx, showFigures ? view.actors : [], view.hall, out);
     drawEffectLabels(tctx, view.effects, out);
+    if (view.bosses) drawBossBars(tctx, view.bosses, out);
+    drawDamagePops(tctx, view.effects, out);
+    tctx.restore();
     if (view.card) drawCard(tctx, view.card, view.t, out);
     drawHud(tctx, view.hud, view.t, out);
     document.title = "ready";
