@@ -58,7 +58,8 @@ export const WORK_RULES: Record<ItemId, WorkRule | null> = {
   hammer: { sound: "hammer", at: 0.5, every: 1, gap: 0.2, rank: 0, spread: 0.08 },
   sword: { sound: "sword", at: 0.5, every: 1, gap: 0.28, rank: 1, spread: 0.06 },
   // The cauldron bubbles on its own (a bed); the single blips stay rare.
-  flask: { sound: "bloop", at: 0.25, every: 1, gap: 0.9, rank: 5, spread: 0.2 },
+  // Half of all work happens here (shell commands): keep the blips sparse.
+  flask: { sound: "bloop", at: 0.25, every: 3, gap: 2.4, rank: 7, spread: 0.25 },
   wrench: { sound: "tinker", at: 0.75, every: 1, gap: 0.5, rank: 4, spread: 0.1 },
   crate: { sound: "thud", at: 0.02, every: 2, gap: 0.8, rank: 6, spread: 0.1 },
   parcel: { sound: "thud", at: 0.5, every: 2, gap: 0.8, rank: 6, spread: 0.1 },
