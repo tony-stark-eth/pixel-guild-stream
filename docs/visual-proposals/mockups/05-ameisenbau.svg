@@ -1,0 +1,235 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="sans-serif" font-size="12">
+<title>Look 05 · Ameisenbau</title>
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#a9d8ee"/><stop offset="1" stop-color="#f7edcf"/>
+  </linearGradient>
+  <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#7d4e2c"/><stop offset="1" stop-color="#4b2d19"/>
+  </linearGradient>
+  <radialGradient id="fung" cx=".68" cy=".62" r=".75">
+    <stop offset="0" stop-color="#e6ffb0"/><stop offset=".5" stop-color="#b9d67a"/><stop offset="1" stop-color="#8c9a52"/>
+  </radialGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#b4ff8a" stop-opacity=".9"/><stop offset="1" stop-color="#b4ff8a" stop-opacity="0"/></radialGradient>
+  <pattern id="grass" width="14" height="16" patternUnits="userSpaceOnUse">
+    <path d="M1,16 L3,3 L5,16 M6,16 L9,0 L11,16 M11,16 L13,6 L14,16" fill="#5f9e3f" stroke="#4d8833" stroke-width=".6"/>
+  </pattern>
+  <pattern id="grain" width="46" height="38" patternUnits="userSpaceOnUse">
+    <circle cx="6" cy="8" r="1.1" fill="#2e1b0e" opacity=".5"/><circle cx="29" cy="5" r=".9" fill="#c79a66" opacity=".5"/>
+    <circle cx="18" cy="24" r="1.3" fill="#2e1b0e" opacity=".4"/><circle cx="39" cy="30" r="1" fill="#c79a66" opacity=".45"/>
+  </pattern>
+  <!-- ant, origin at the feet, facing right; paint dot via color -->
+  <g id="ant" stroke-linecap="round">
+    <g stroke="#1f120b" stroke-width="1.4" fill="none">
+      <path d="M-3,-5 L-7,0 M0,-5 L0,0 M3,-5 L7,0"/><path d="M10,-9 L14,-14 M11,-8 L16,-11"/>
+    </g>
+    <ellipse cx="-9" cy="-6.500" rx="7" ry="4.600" fill="#2b1a10"/>
+    <ellipse cx="0" cy="-6" rx="4.600" ry="3.600" fill="#3d2618"/>
+    <circle cx="8" cy="-7" r="4.200" fill="#2b1a10"/>
+    <circle cx="-9" cy="-8" r="2.500" fill="currentColor"/>
+    <circle cx="9.600" cy="-8" r=".9" fill="#fff"/>
+  </g>
+  <g id="leaves">
+    <rect x="0" y="0" width="9" height="16" rx="3" fill="#5f9e3f"/><rect x="11" y="2" width="8" height="14" rx="3" fill="#8cc45a"/>
+    <rect x="21" y="0" width="9" height="16" rx="3" fill="#3f7d34"/><rect x="32" y="3" width="8" height="13" rx="3" fill="#a9d27a"/>
+  </g>
+  <g id="shroom"><rect x="-2" y="-12" width="4" height="12" fill="#f3f0d8"/><path d="M-9,-11 Q0,-26 9,-11 Z" fill="#7dff9a" stroke="#3fae5c"/></g>
+</defs>
+
+<!-- sky and surface -->
+<rect width="960" height="100" fill="url(#sky)"/>
+<path d="M0,84 Q120,58 250,80 T520,74 T800,78 T960,66 V100 H0 Z" fill="#b9d9b0" opacity=".7"/>
+<g fill="#fff" opacity=".85">
+  <animateTransform attributeName="transform" type="translate" values="0 0;40 0;0 0" dur="40s" repeatCount="indefinite"/>
+  <ellipse cx="610" cy="22" rx="30" ry="8"/><ellipse cx="632" cy="16" rx="20" ry="8"/><ellipse cx="170" cy="20" rx="26" ry="7"/>
+</g>
+<!-- antenna stalk above ground -->
+<path d="M708,98 C706,74 712,54 708,34" fill="none" stroke="#5d8c3a" stroke-width="3"/>
+<path d="M708,78 Q722,66 730,70 M708,62 Q696,52 688,56" fill="none" stroke="#5d8c3a" stroke-width="2.500"/>
+<circle cx="708" cy="32" r="4.500" fill="#ffd166" stroke="#b9852a"/>
+<g fill="none" stroke="#2f7fb8" stroke-width="2" stroke-linecap="round">
+  <path d="M698,24 Q708,14 718,24"><animate attributeName="opacity" values="1;.1;1" dur="2s" repeatCount="indefinite"/></path>
+  <path d="M692,19 Q708,3 724,19"><animate attributeName="opacity" values=".1;1;.1" dur="2s" repeatCount="indefinite"/></path>
+</g>
+<!-- mounds: one per project -->
+<path d="M92,98 Q134,60 176,98 Z" fill="#9a6a3c"/><path d="M92,98 Q134,60 176,98 Z" fill="url(#grain)"/>
+<path d="M782,98 Q824,64 866,98 Z" fill="#9a6a3c"/><path d="M782,98 Q824,64 866,98 Z" fill="url(#grain)"/>
+<path d="M458,98 Q500,60 540,50 Q562,44 584,52 Q626,64 660,98 Z" fill="#a67443"/>
+<path d="M458,98 Q500,60 540,50 Q562,44 584,52 Q626,64 660,98 Z" fill="url(#grain)"/>
+<rect y="84" width="960" height="16" fill="url(#grass)"/>
+
+<!-- earth -->
+<rect y="98" width="960" height="358" fill="url(#soil)"/>
+<path d="M0,98 H960 V110 Q840,118 720,110 T480,112 T240,108 T0,114 Z" fill="#2f1d10" opacity=".55"/>
+<path d="M0,196 Q120,182 240,200 T480,192 T720,204 T960,188 V456 H0 Z" fill="#000" opacity=".1"/>
+<path d="M0,330 Q160,316 320,334 T640,326 T960,338 V456 H0 Z" fill="#000" opacity=".13"/>
+<rect y="98" width="960" height="358" fill="url(#grain)"/>
+<g fill="#8d7359"><ellipse cx="330" cy="262" rx="12" ry="7"/><ellipse cx="640" cy="250" rx="9" ry="6"/><ellipse cx="60" cy="300" rx="14" ry="8"/>
+  <ellipse cx="900" cy="330" rx="13" ry="8"/><ellipse cx="420" cy="410" rx="16" ry="8"/><ellipse cx="610" cy="424" rx="10" ry="6"/><ellipse cx="324" cy="130" rx="8" ry="5"/></g>
+<g fill="#5c4633"><ellipse cx="900" cy="420" rx="9" ry="5"/><ellipse cx="50" cy="420" rx="10" ry="6"/><ellipse cx="600" cy="222" rx="6" ry="4"/><ellipse cx="40" cy="220" rx="7" ry="4"/></g>
+<g fill="none" stroke="#a8875f" stroke-width="1.500" opacity=".7">
+  <path d="M300,100 q4,22 -6,40 q-4,12 2,24 M300,126 q10,8 18,6"/><path d="M930,100 q-6,26 2,48 M928,124 q-10,8 -16,6"/><path d="M24,100 q6,18 0,36"/>
+</g>
+
+<!-- tunnel and chamber outlines -->
+<g fill="none" stroke="#2f1d10" stroke-linecap="round">
+  <g stroke-width="26">
+    <path d="M562,68 C558,140 524,200 502,258"/><path d="M285,205 C360,190 450,172 546,152"/>
+    <path d="M398,318 C340,338 300,356 268,366"/><path d="M568,318 C628,338 660,356 684,366"/>
+    <path d="M708,200 C660,186 600,172 552,160"/><path d="M168,236 C148,280 148,308 162,334"/>
+    <path d="M792,332 C812,292 806,262 786,232"/>
+  </g>
+  <g stroke-width="17"><path d="M134,94 C130,112 100,122 78,142"/><path d="M824,96 C830,112 868,124 884,142"/></g>
+</g>
+<g fill="#2f1d10">
+  <ellipse cx="482" cy="302" rx="101" ry="53"/><ellipse cx="208" cy="200" rx="85" ry="41"/><ellipse cx="188" cy="372" rx="93" ry="45"/>
+  <ellipse cx="762" cy="374" rx="93" ry="47"/><ellipse cx="766" cy="206" rx="65" ry="35"/>
+  <ellipse cx="64" cy="152" rx="38" ry="20"/><ellipse cx="894" cy="154" rx="40" ry="20"/>
+</g>
+<!-- tunnel and chamber fills -->
+<g fill="none" stroke="#e6c896" stroke-linecap="round">
+  <g stroke-width="20">
+    <path d="M562,68 C558,140 524,200 502,258"/><path d="M285,205 C360,190 450,172 546,152"/>
+    <path d="M398,318 C340,338 300,356 268,366"/><path d="M568,318 C628,338 660,356 684,366"/>
+    <path d="M708,200 C660,186 600,172 552,160"/><path d="M168,236 C148,280 148,308 162,334"/>
+    <path d="M792,332 C812,292 806,262 786,232"/>
+  </g>
+  <g stroke-width="11"><path d="M134,94 C130,112 100,122 78,142"/><path d="M824,96 C830,112 868,124 884,142"/></g>
+</g>
+<g fill="#ecd3a6">
+  <ellipse cx="482" cy="302" rx="98" ry="50"/><ellipse cx="208" cy="200" rx="82" ry="38"/><ellipse cx="188" cy="372" rx="90" ry="42"/>
+  <ellipse cx="766" cy="206" rx="62" ry="32"/><ellipse cx="64" cy="152" rx="35" ry="17"/><ellipse cx="894" cy="154" rx="37" ry="17"/>
+</g>
+<ellipse cx="762" cy="374" rx="90" ry="44" fill="url(#fung)"/>
+<ellipse cx="562" cy="56" rx="11" ry="4" fill="#2f1d10"/>
+
+<!-- secondary colonies: a little life -->
+<use href="#ant" transform="translate(58,163) scale(.9)" color="#e07a3f"/><use href="#ant" transform="translate(904,165) scale(-.9,.9)" color="#9b7bd6"/>
+
+<!-- leaf library (read) -->
+<path d="M150,199 H264 M158,222 H258" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/>
+<use href="#leaves" x="152" y="182"/><use href="#leaves" x="196" y="182"/><use href="#leaves" x="162" y="205"/><use href="#leaves" x="206" y="205"/>
+<rect x="240" y="183" width="9" height="15" rx="3" fill="#8cc45a" transform="rotate(14 244 198)"/>
+<use href="#ant" transform="translate(262,232) scale(-1.100,1.100)" color="#c9b28a"/>
+
+<!-- workshop (write) -->
+<ellipse cx="158" cy="402" rx="44" ry="6" fill="#b58f62"/>
+<path d="M116,392 Q150,360 200,384 Q160,410 116,392 Z" fill="#a9d27a" stroke="#5d8c3a" stroke-width="1.500"/>
+<path d="M122,391 L196,385" stroke="#5d8c3a" stroke-width="1.200"/>
+<path d="M140,381 l16,-2 M144,387 l26,-3 M148,394 l18,-2" stroke="#2b1a10" stroke-width="1.600" stroke-linecap="round"/>
+<circle cx="170" cy="391" r="2" fill="#2b1a10"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></circle>
+<rect x="100" y="343" width="122" height="18" rx="3" fill="#fbfbf4" stroke="#26384a" stroke-width="1.500"/>
+<text x="161" y="356" text-anchor="middle" font-family="monospace" fill="#26384a">passive-tree.ts</text>
+<use href="#ant" transform="translate(238,400) scale(-1.300,1.300)" color="#2ec4b6"/>
+
+<!-- test chamber (test) -->
+<circle cx="812" cy="388" r="46" fill="url(#glow)"><animate attributeName="opacity" values=".9;.45;.9" dur="3.500s" repeatCount="indefinite"/></circle>
+<use href="#shroom" x="794" y="410"/><use href="#shroom" x="812" y="412" transform="translate(812,412) scale(1.300) translate(-812,-412)"/><use href="#shroom" x="830" y="406"/>
+<text x="770" y="363" font-size="19" font-weight="bold" fill="#17551f" stroke="#eaffc8" stroke-width="3" paint-order="stroke">42/42</text>
+<use href="#ant" transform="translate(734,407) scale(1.300)" color="#2ec4b6"/>
+
+<!-- root antenna (web) -->
+<path d="M792,190 C792,150 716,140 708,100" fill="none" stroke="#f0e2c0" stroke-width="4" stroke-linecap="round"/>
+<path d="M776,152 q-10,10 -6,22 M740,132 q4,12 16,14" fill="none" stroke="#f0e2c0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="792" cy="192" r="5" fill="#8be0ff" stroke="#2f7fb8"><animate attributeName="r" values="4;7;4" dur="2s" repeatCount="indefinite"/></circle>
+<circle r="3" fill="#8be0ff"><animateMotion path="M708,100 C716,140 792,150 792,190" dur="2s" repeatCount="indefinite"/></circle>
+<use href="#ant" transform="translate(760,228) scale(1.300)" color="#2ec4b6"/>
+
+<!-- queen's chamber: Fable -->
+<g fill="#fff8e6" stroke="#cdb489"><ellipse cx="404" cy="322" rx="6" ry="4"/><ellipse cx="416" cy="328" rx="6" ry="4"/><ellipse cx="408" cy="334" rx="6" ry="4"/><ellipse cx="424" cy="318" rx="6" ry="4"/></g>
+<g transform="translate(472,330) scale(2.300)">
+  <ellipse cx="-12" cy="-7.500" rx="10" ry="6.500" fill="#2b1a10"/>
+  <path d="M-18,-9 h12 M-17,-6 h11" stroke="#f4b942" stroke-width="1.200"/>
+  <use href="#ant" color="#f4b942"/>
+  <path d="M4.500,-10.500 L4.500,-15 L6.500,-12.500 L8.200,-15.500 L10,-12.500 L12,-15 L12,-10.500 Z" fill="#f4b942" stroke="#b9852a" stroke-width=".4"/>
+</g>
+<rect x="512" y="297" width="48" height="18" rx="6" fill="#b9e08a" stroke="#5d8c3a" stroke-width="1.500"></rect>
+<text x="536" y="310" text-anchor="middle" fill="#274d17" font-weight="bold">order</text>
+<use href="#ant" transform="translate(548,338) scale(-1.150,1.150)" color="#c9b28a"/>
+
+<!-- travelling ants -->
+<g color="#c9b28a">
+  <g><animateMotion path="M285,205 C360,190 450,172 546,152 C548,190 522,224 502,258" dur="11s" rotate="auto" repeatCount="indefinite"/>
+    <use href="#ant" transform="scale(1.100)"/><rect x="15" y="-15" width="7" height="8" rx="2" fill="#8cc45a"/></g>
+  <g><animateMotion path="M285,205 C360,190 450,172 546,152 C548,190 522,224 502,258" dur="11s" begin="-4.500s" rotate="auto" repeatCount="indefinite"/>
+    <use href="#ant" transform="scale(1.100)"/><rect x="15" y="-15" width="7" height="8" rx="2" fill="#5f9e3f"/></g>
+  <g><animateMotion path="M568,318 C628,338 660,356 684,366 C660,356 628,338 568,318" dur="9s" begin="-2s" rotate="auto" repeatCount="indefinite"/>
+    <use href="#ant" transform="scale(1.100)"/><circle cx="18" cy="-10" r="3.500" fill="#fff3c9"/></g>
+  <g><animateMotion path="M168,236 C148,280 148,308 162,334 C148,308 148,280 168,236" dur="8s" begin="-1.500s" rotate="auto" repeatCount="indefinite"/>
+    <use href="#ant" transform="scale(1.100)"/><rect x="15" y="-15" width="7" height="8" rx="2" fill="#a9d27a"/></g>
+  <g><animateMotion path="M792,332 C812,292 806,262 786,232 C806,262 812,292 792,332" dur="8s" begin="-5s" rotate="auto" repeatCount="indefinite"/>
+    <use href="#ant" transform="scale(1.100)"/><circle cx="18" cy="-10" r="3.500" fill="#b4ff8a"/></g>
+  <g><animateMotion path="M708,200 C660,186 600,172 552,160 C600,172 660,186 708,200" dur="10s" begin="-3s" rotate="auto" repeatCount="indefinite"/>
+    <use href="#ant" transform="scale(1.100)"/><circle cx="18" cy="-10" r="3.500" fill="#8be0ff"/></g>
+</g>
+<!-- sonnet-4 carries a report back to Fable -->
+<g><animateMotion path="M268,366 C300,356 340,338 398,318 L430,332" dur="9s" begin="-4.500s" rotate="auto" repeatCount="indefinite"/>
+  <use href="#ant" transform="scale(1.300)" color="#2ec4b6"/><rect x="20" y="-20" width="9" height="11" rx="1" fill="#fff" stroke="#8a7a5c"/></g>
+<g><animateMotion path="M268,366 C300,356 340,338 398,318 L430,332" dur="9s" begin="-4.500s" repeatCount="indefinite"/>
+  <rect x="-40" y="-44" width="68" height="17" rx="3" fill="#fbfbf4" stroke="#26384a"/><text x="-6" y="-31" text-anchor="middle" font-family="monospace" fill="#26384a">sonnet-4</text></g>
+<!-- parcel PR #128 on its way to the surface -->
+<g><animateMotion path="M502,258 C524,200 558,140 562,58 Q604,52 648,92" dur="11s" begin="-6s" rotate="auto" repeatCount="indefinite"/>
+  <use href="#ant" transform="scale(1.300)" color="#f4b942"/><rect x="16" y="-22" width="13" height="12" fill="#d9a866" stroke="#7a4c2b"/></g>
+<g><animateMotion path="M502,258 C524,200 558,140 562,58 Q604,52 648,92" dur="11s" begin="-6s" repeatCount="indefinite"/>
+  <rect x="16" y="-9" width="66" height="19" rx="2" fill="#d9a866" stroke="#7a4c2b" stroke-width="1.500"/>
+  <path d="M16,0.500 H82 M30,-9 V10" stroke="#7a4c2b" stroke-width=".8" opacity=".6"/>
+  <text x="52" y="5" text-anchor="middle" font-weight="bold" fill="#3b2413">PR #128</text></g>
+
+<!-- name tags -->
+<g font-family="monospace" fill="#26384a" text-anchor="middle">
+  <rect x="204" y="364" width="68" height="17" rx="3" fill="#fbfbf4" stroke="#26384a"/><text x="238" y="377">sonnet-1</text>
+  <rect x="690" y="371" width="68" height="17" rx="3" fill="#fbfbf4" stroke="#26384a"/><text x="724" y="384">sonnet-2</text>
+  <rect x="708" y="190" width="68" height="17" rx="3" fill="#fbfbf4" stroke="#26384a"/><text x="742" y="203">sonnet-3</text>
+  <rect x="440" y="270" width="54" height="18" rx="3" fill="#f4b942" stroke="#7a5510"/><text x="467" y="283" font-weight="bold" fill="#3a2800">Fable</text>
+</g>
+
+<!-- enamel labels for the stations -->
+<g font-weight="bold" fill="#26384a" text-anchor="middle" letter-spacing=".4">
+  <g fill="#fbfbf4" stroke="#26384a" stroke-width="1.500">
+    <rect x="131" y="138" width="154" height="19" rx="3"/><rect x="120" y="420" width="136" height="19" rx="3"/>
+    <rect x="685" y="424" width="154" height="19" rx="3"/><rect x="818" y="246" width="116" height="19" rx="3"/>
+    <rect x="366" y="228" width="108" height="19" rx="3"/><rect x="440" y="106" width="100" height="19" rx="3"/>
+  </g>
+  <text x="208" y="152">LEAF LIBRARY · read</text><text x="188" y="434">WORKSHOP · write</text>
+  <text x="762" y="438">TEST CHAMBER · test</text><text x="876" y="260">ANTENNA · web</text>
+  <text x="420" y="242">QUEEN · lead</text><text x="490" y="120">EXIT · ship</text>
+</g>
+
+<!-- plant signs on the surface -->
+<rect x="250" y="58" width="5" height="40" fill="#8a8f96"/><rect x="420" y="58" width="5" height="40" fill="#8a8f96"/>
+<rect x="216" y="10" width="244" height="50" rx="5" fill="#fbfbf4" stroke="#26384a" stroke-width="2.500"/>
+<rect x="221" y="15" width="234" height="40" rx="3" fill="none" stroke="#26384a" stroke-width=".8"/>
+<text x="230" y="33" font-size="17" font-weight="bold" fill="#26384a">PoE2 Build Planner</text>
+<text x="230" y="50" fill="#3d566e">Goal: import passive tree v0.4</text>
+<rect x="78" y="54" width="4" height="44" fill="#8a8f96"/>
+<rect x="30" y="35" width="100" height="21" rx="4" fill="#fbfbf4" stroke="#26384a" stroke-width="1.500"/><text x="80" y="50" text-anchor="middle" fill="#26384a">TCG Scanner</text>
+<rect x="878" y="62" width="4" height="36" fill="#8a8f96"/>
+<rect x="800" y="43" width="128" height="21" rx="4" fill="#fbfbf4" stroke="#26384a" stroke-width="1.500"/><text x="864" y="58" text-anchor="middle" fill="#26384a">News Aggregator</text>
+<rect x="800" y="10" width="146" height="23" rx="4" fill="#fbfbf4" stroke="#c0392b" stroke-width="2"/>
+<circle cx="814" cy="21.500" r="4.500" fill="#c0392b"><animate attributeName="opacity" values="1;.25;1" dur="1.400s" repeatCount="indefinite"/></circle>
+<text x="824" y="26" font-weight="bold" fill="#c0392b">LIVE · 30s delay</text>
+
+<!-- field notebook strip -->
+<rect y="452" width="960" height="6" fill="#000" opacity=".25"/>
+<rect y="456" width="960" height="84" fill="#f6efdc"/>
+<path d="M0,479 H960 M0,496 H960 M0,513 H960 M0,530 H960" stroke="#a9c6dc" stroke-width="1"/>
+<path d="M44,456 V540" stroke="#d9837a" stroke-width="1.500"/>
+<g fill="#cfc4a6"><circle cx="20" cy="472" r="5"/><circle cx="20" cy="500" r="5"/><circle cx="20" cy="528" r="5"/></g>
+<g font-family="serif" font-style="italic" fill="#2b3a55">
+  <text x="56" y="475" font-size="15" font-weight="bold">Field notes, colony PoE2</text>
+  <g font-size="14">
+    <text x="56" y="493">– sonnet-2 ran tests · <tspan fill="#2e7d32" font-weight="bold">42/42 green</tspan></text>
+    <text x="56" y="510">– <tspan font-weight="bold">PR #128 merged</tspan></text>
+    <text x="56" y="527">– Fable spawned sonnet-4 · fix flaky import</text>
+  </g>
+</g>
+<path d="M262,488 l5,6 l11,-13" fill="none" stroke="#2e7d32" stroke-width="2.200" stroke-linecap="round"/>
+<g font-family="serif" text-anchor="middle" fill="#9c3b2e">
+  <g fill="#f6efdc" stroke="#9c3b2e" stroke-width="2">
+    <rect x="566" y="466" width="84" height="64" rx="4" transform="rotate(-2 608 498)"/><rect x="660" y="466" width="84" height="64" rx="4" transform="rotate(1.500 702 498)"/>
+    <rect x="754" y="466" width="84" height="64" rx="4" transform="rotate(-1 796 498)"/><rect x="848" y="466" width="84" height="64" rx="4" transform="rotate(2 890 498)"/>
+  </g>
+  <g font-size="26" font-weight="bold"><text x="608" y="499">14</text><text x="702" y="499">312</text><text x="796" y="499">3</text><text x="890" y="499">9</text></g>
+  <g font-size="14"><text x="608" y="519">Commits</text><text x="702" y="519">Tests</text><text x="796" y="519">PRs</text><text x="890" y="519">Agents</text></g>
+</g>
+</svg>

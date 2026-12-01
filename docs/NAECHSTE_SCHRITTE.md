@@ -3,40 +3,17 @@
 Stand: 2026-12-01. Phase M0 (Konzept, Review, zehn Looks). Noch kein Code, und
 vor Kevins Look-Auswahl wird auch keiner geschrieben.
 
-## Läuft gerade im Hintergrund
+## Stand
 
-- Review ist fertig und eingearbeitet (Konzept Fassung 2, Commit b7ccc68). Schritt 3 unten ist erledigt.
-- Fünf Forks zeichnen je zwei animierte SVG-Mockups nach
-  `docs/visual-proposals/mockups/`:
-  `01-pixel-werkstatt`, `02-iso-miniaturstadt`, `03-abenteurergilde`,
-  `04-raumschiff`, `05-ameisenbau`, `06-fabrik`, `07-ascii-dungeon`,
-  `08-profikueche`, `09-spieltisch`, `10-solarpunk-garten`.
-
-## Danach, in dieser Reihenfolge
-
-1. Mockups prüfen: alle zehn Dateien vorhanden, gültiges XML, je ein kleiner
-   Screenshot (`google-chrome --headless --disable-gpu --hide-scrollbars
-   --screenshot=<scratchpad>/NN.png --window-size=960,540 file://…svg`).
-   Grobe Fehler vom jeweiligen Fork nachbessern lassen (SendMessage).
-2. `docs/visual-proposals/index.html`: den Platzhalter `<!--PICK-->` durch die
-   Empfehlung ersetzen (zwei, drei Sätze plus `<ol>` mit Links `#look-NN`).
-   Vorläufige Favoriten nach Konzept: 04 Raumschiff (lesbar, Drama, mittlerer
-   Aufwand), 03 Gilde (Lead/Arbeiter als Geschichte), 10 Garten (Fortschritt
-   bleibt), dazu 05/06 als die Looks, die viele Agents vertragen. Nach Sicht
-   der Mockups endgültig festlegen. Texte und Vergleichstabelle an die
-   tatsächlichen Bilder anpassen.
-3. Review einarbeiten: berechtigte Punkte in `docs/konzept.md` ändern, am Ende
-   von `docs/review.md` einen Abschnitt "Entscheidungen des Leads" anfügen
-   (übernommen / abgelehnt mit Grund).
-4. Seite als Artifact veröffentlichen: `file_path` = index.html, `files` =
-   `{"mockups/NN-slug.svg": "docs/visual-proposals/mockups/NN-slug.svg", …}`,
-   `icon: "tv"`, Beschreibung ein Satz. Quickstart wurde schon aufgerufen.
-   Vorher höchstens ein Screenshot der lokalen Seite.
-5. Committen und pushen (`main`, Repo ist neu und privat:
-   `tony-stark-eth/cc-session-visualize-stream`).
-6. Kevin antworten: höchstens 150 Wörter, deutsch, Link zur Seite, die drei
-   wichtigsten Review-Punkte, Bitte um eine Nummer. Erwähnen: `.gitignore` im
-   Homeserver-Repo ist geändert, aber nicht committet.
+- Konzept Fassung 2 mit eingearbeitetem Review: `docs/konzept.md`, `docs/review.md`.
+- Zehn animierte SVG-Mockups in `docs/visual-proposals/mockups/`, Auswahlseite
+  `docs/visual-proposals/index.html`, veröffentlicht als privates Artifact:
+  https://claude.ai/artifact/S1XPBo6QiYN2TbTSX3HApn (erneut veröffentlichen mit
+  demselben `file_path`, `root` = `docs/visual-proposals`).
+- Empfehlung des Leads: 04 Raumschiff, dann 03 Gilde, 06 Fabrik bei sehr vielen
+  Agents. Bleibender Fortschritt aus 10 lässt sich in jede Welt übernehmen.
+- `~/Projects/.gitignore` schließt dieses Verzeichnis aus, dort nicht committet.
+- Wartet auf Kevins Look-Auswahl.
 
 ## Offene Entscheidungen (Kevin)
 
@@ -45,7 +22,8 @@ vor Kevins Look-Auswahl wird auch keiner geschrieben.
 
 ## Nach der Auswahl
 
-M1 Ereignis-Kern (Adapter, Whitelist, Schwärzung, Wiederholung, Kanarien-Test)
+M1 Ereignis-Kern laut Konzept Abschnitt 8 (Container, Allowlist-Adapter, Whitelist,
+Schwärzung, GitHub-Ereignisse, automatische Pause, Notschalter, Kanarien-Test)
 mit Sonnet-Agents, Feature-Branch und PR. Vorher zwei Stunden Spike zu
 AgentsTV und Pixel Agents (Parser, Lizenzen).
 

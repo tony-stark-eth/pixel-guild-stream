@@ -1,0 +1,237 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="monospace" font-size="12" shape-rendering="crispEdges">
+  <title>Look 03 · Abenteurergilde</title>
+  <defs>
+    <pattern id="bricks" width="48" height="24" patternUnits="userSpaceOnUse">
+      <rect width="48" height="24" fill="#40364a"/>
+      <path d="M0 1H48M0 13H48M1 0V12M25 12V24" stroke="#2d2535" stroke-width="2" fill="none"/>
+      <rect x="6" y="4" width="10" height="2" fill="#4a3f55"/>
+      <rect x="31" y="17" width="8" height="2" fill="#4a3f55"/>
+    </pattern>
+    <pattern id="planks" width="120" height="58" patternUnits="userSpaceOnUse" y="360">
+      <rect width="120" height="58" fill="#7c5433"/>
+      <rect width="120" height="29" fill="#845a37"/>
+      <path d="M0 0H120M0 29H120M40 0V29M100 29V58" stroke="#523520" stroke-width="2" fill="none"/>
+      <rect x="10" y="12" width="18" height="2" fill="#6b4729"/>
+      <rect x="62" y="42" width="22" height="2" fill="#69452a"/>
+    </pattern>
+    <pattern id="books" x="98" y="218" width="96" height="68" patternUnits="userSpaceOnUse">
+      <rect width="96" height="68" fill="#24170f"/>
+      <rect y="30" width="96" height="4" fill="#7a4e2c"/><rect y="64" width="96" height="4" fill="#7a4e2c"/>
+      <rect x="2" y="4" width="8" height="26" fill="#a8322d"/><rect x="11" y="8" width="6" height="22" fill="#3f6fb5"/>
+      <rect x="18" y="5" width="9" height="25" fill="#4d8a4a"/><rect x="28" y="7" width="7" height="23" fill="#d9a53a"/>
+      <rect x="36" y="4" width="8" height="26" fill="#6a4aa8"/><rect x="45" y="10" width="6" height="20" fill="#e6d6a8"/>
+      <rect x="52" y="5" width="9" height="25" fill="#8a2d2d"/><rect x="62" y="8" width="7" height="22" fill="#2f8f86"/>
+      <rect x="70" y="4" width="8" height="26" fill="#8a5a33"/><rect x="80" y="9" width="12" height="21" fill="#3f6fb5"/>
+      <rect x="2" y="40" width="7" height="24" fill="#2f8f86"/><rect x="10" y="38" width="9" height="26" fill="#d9a53a"/>
+      <rect x="20" y="43" width="6" height="21" fill="#a8322d"/><rect x="27" y="39" width="8" height="25" fill="#6a4aa8"/>
+      <rect x="38" y="54" width="20" height="5" fill="#e6d6a8"/><rect x="40" y="59" width="18" height="5" fill="#4d8a4a"/>
+      <rect x="62" y="38" width="8" height="26" fill="#3f6fb5"/><rect x="71" y="42" width="7" height="22" fill="#8a2d2d"/>
+      <rect x="79" y="39" width="6" height="25" fill="#e6d6a8"/><rect x="86" y="41" width="8" height="23" fill="#4d8a4a"/>
+    </pattern>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffc266" stop-opacity=".6"/><stop offset=".5" stop-color="#ff9a3d" stop-opacity=".2"/><stop offset="1" stop-color="#ff9a3d" stop-opacity="0"/></radialGradient>
+    <radialGradient id="orb"><stop offset="0" stop-color="#e8fbff"/><stop offset=".6" stop-color="#58c8e8"/><stop offset="1" stop-color="#2a6f9c"/></radialGradient>
+    <radialGradient id="vig" cx=".5" cy=".55" r=".7"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#0a0510" stop-opacity=".6"/></radialGradient>
+    <g id="adv">
+      <ellipse cx="0" cy="1" rx="11" ry="3" fill="#000" opacity=".3"/>
+      <rect x="-6" y="-10" width="5" height="10" fill="#33241b"/><rect x="1" y="-10" width="5" height="10" fill="#33241b"/>
+      <rect x="-8" y="-29" width="16" height="20" fill="currentColor"/>
+      <rect x="-8" y="-15" width="16" height="3" fill="#2a1c14"/>
+      <rect x="-7" y="-42" width="14" height="13" fill="#f1c9a0"/>
+      <rect x="-4" y="-37" width="2" height="3" fill="#2a1c14"/><rect x="2" y="-37" width="2" height="3" fill="#2a1c14"/>
+    </g>
+    <g id="torch">
+      <circle r="92" fill="url(#glow)" shape-rendering="auto"><animate attributeName="r" values="92;84;95;88;92" dur="1.7s" repeatCount="indefinite"/></circle>
+      <rect x="-3" y="8" width="6" height="22" fill="#4a3426"/><rect x="-7" y="4" width="14" height="6" fill="#77706a"/>
+      <polygon points="-7,4 0,-16 7,4" fill="#ff8a2a"><animate attributeName="points" values="-7,4 0,-16 7,4;-6,4 2,-20 7,4;-7,4 -2,-14 6,4;-7,4 0,-16 7,4" dur=".6s" repeatCount="indefinite"/></polygon>
+      <polygon points="-4,4 0,-7 4,4" fill="#ffe08a"/>
+    </g>
+    <g id="sign"><rect x="-1" y="-8" width="2" height="8" fill="#1b1410"/><rect width="58" height="18" x="-29" fill="#6b4226"/><rect width="58" height="2" x="-29" fill="#8a5a33"/><rect width="58" height="2" x="-29" y="16" fill="#3f2715"/></g>
+    <g id="arch">
+      <rect x="-34" y="216" width="68" height="144" fill="#5d5466"/><ellipse cx="0" cy="218" rx="34" ry="32" fill="#5d5466" shape-rendering="auto"/>
+      <rect x="-27" y="220" width="54" height="140" fill="#120d16"/><ellipse cx="0" cy="220" rx="27" ry="25" fill="#120d16" shape-rendering="auto"/>
+      <rect x="-27" y="300" width="54" height="60" fill="#ffb347" opacity=".14"/>
+    </g>
+  </defs>
+
+  <!-- hall shell -->
+  <rect width="960" height="360" fill="url(#bricks)"/>
+  <rect width="960" height="70" fill="#1d151d"/>
+  <rect y="70" width="960" height="14" fill="#5a3a22"/><rect y="70" width="960" height="3" fill="#7a4e2c"/><rect y="82" width="960" height="2" fill="#2f1d10"/>
+  <rect x="84" y="84" width="10" height="276" fill="#5a3a22"/><rect x="866" y="84" width="10" height="276" fill="#5a3a22"/>
+  <polygon points="94,84 124,84 94,114" fill="#4a2f1b"/><polygon points="866,84 836,84 866,114" fill="#4a2f1b"/>
+  <rect y="360" width="960" height="118" fill="url(#planks)"/>
+  <rect y="352" width="960" height="8" fill="#2a2030"/><rect y="360" width="960" height="8" fill="#000" opacity=".28"/>
+
+  <!-- torches -->
+  <use href="#torch" x="208" y="150"/><use href="#torch" x="352" y="150"/><use href="#torch" x="506" y="150"/><use href="#torch" x="690" y="150"/>
+
+  <!-- doorways to the neighbouring halls -->
+  <use href="#arch" x="42"/><use href="#arch" x="918"/>
+  <g opacity=".6"><use href="#adv" transform="translate(34,356) scale(.75)" color="#2f6fb0"/><use href="#adv" transform="translate(52,358) scale(.75)" color="#7fb6e6"/>
+    <use href="#adv" transform="translate(912,357) scale(.75)" color="#2f8f86"/></g>
+  <polygon points="4,100 80,100 80,176 42,164 4,176" fill="#2f6fb0"/><rect x="4" y="100" width="76" height="5" fill="#f0c040"/>
+  <text x="42" y="124" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">TCG</text><text x="42" y="140" text-anchor="middle" fill="#dcecff">Scanner</text>
+  <rect x="36" y="146" width="11" height="14" fill="#fff"/><rect x="38" y="148" width="7" height="5" fill="#f0c040"/>
+  <polygon points="880,100 956,100 956,176 918,164 880,176" fill="#2f8f86"/><rect x="880" y="100" width="76" height="5" fill="#f0c040"/>
+  <text x="918" y="124" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">News</text><text x="918" y="140" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#d9fbf5">Aggregator</text>
+  <rect x="911" y="146" width="14" height="12" fill="#fff"/><rect x="913" y="149" width="10" height="2" fill="#2f8f86"/><rect x="913" y="153" width="7" height="2" fill="#2f8f86"/>
+
+  <!-- READ: library -->
+  <rect x="92" y="212" width="108" height="148" fill="#5a3a22"/><rect x="98" y="218" width="96" height="136" fill="url(#books)"/>
+  <rect x="92" y="208" width="108" height="6" fill="#7a4e2c"/>
+  <use href="#sign" x="146" y="184"/><text x="146" y="197" text-anchor="middle" font-weight="bold" fill="#f6e3b0">READ</text>
+
+  <!-- quest board -->
+  <rect x="232" y="318" width="6" height="42" fill="#4a2f1b"/><rect x="306" y="318" width="6" height="42" fill="#4a2f1b"/>
+  <rect x="222" y="220" width="100" height="100" fill="#6b4226"/><rect x="228" y="226" width="88" height="88" fill="#94714a"/>
+  <rect x="234" y="232" width="24" height="30" fill="#ead9a8"/><rect x="238" y="238" width="16" height="2" fill="#8a7a55"/><rect x="238" y="244" width="12" height="2" fill="#8a7a55"/><rect x="244" y="230" width="4" height="4" fill="#a8322d"/>
+  <rect x="264" y="230" width="22" height="26" fill="#f3e7c2"/><rect x="268" y="237" width="14" height="2" fill="#8a7a55"/><rect x="273" y="228" width="4" height="4" fill="#3f6fb5"/>
+  <rect x="236" y="270" width="26" height="36" fill="#f3e7c2"/><rect x="240" y="278" width="18" height="2" fill="#8a7a55"/><rect x="240" y="284" width="14" height="2" fill="#8a7a55"/><rect x="240" y="290" width="16" height="2" fill="#8a7a55"/><rect x="247" y="268" width="4" height="4" fill="#4d8a4a"/>
+  <rect x="268" y="262" width="44" height="46" fill="#ffe9a6" stroke="#f0c040" stroke-width="2"/>
+  <text x="290" y="282" text-anchor="middle" font-weight="bold" font-size="13" fill="#7a2424">QUEST</text><text x="290" y="300" text-anchor="middle" font-weight="bold" font-size="13" fill="#3a2a18">v0.4</text>
+  <rect x="288" y="259" width="5" height="5" fill="#a8322d"/>
+  <use href="#sign" x="272" y="192"/><text x="272" y="205" text-anchor="middle" font-weight="bold" fill="#f6e3b0">QUESTS</text>
+
+  <!-- guild crest: focus project -->
+  <polygon points="386,92 474,92 474,202 430,184 386,202" fill="#4a2f8f"/><polygon points="386,92 474,92 474,98 386,98" fill="#f0c040"/>
+  <text x="430" y="118" text-anchor="middle" font-size="15" font-weight="bold" fill="#f0c040">PoE2</text>
+  <g stroke="#f0c040" stroke-width="2" fill="#4a2f8f" shape-rendering="auto"><path d="M430 132V172M430 148L410 160M430 148L450 160M410 160L404 176M450 160L456 176" fill="none"/>
+    <circle cx="430" cy="132" r="5" fill="#f0c040"/><circle cx="430" cy="150" r="4"/><circle cx="410" cy="160" r="4" fill="#f0c040"/><circle cx="450" cy="160" r="4"/><circle cx="430" cy="172" r="4"/><circle cx="404" cy="176" r="3"/><circle cx="456" cy="176" r="3"/></g>
+
+  <!-- desk -->
+  <rect x="336" y="384" width="184" height="26" fill="#7a2424"/><rect x="340" y="387" width="176" height="20" fill="none" stroke="#f0c040" stroke-width="2"/>
+  <rect x="414" y="348" width="84" height="28" fill="#6b4226"/><rect x="414" y="372" width="8" height="12" fill="#4a2f1b"/><rect x="490" y="372" width="8" height="12" fill="#4a2f1b"/>
+  <rect x="408" y="340" width="96" height="9" fill="#a3703f"/><rect x="408" y="340" width="96" height="2" fill="#c08a52"/>
+  <rect x="418" y="330" width="24" height="10" fill="#8a2d2d"/><rect x="420" y="332" width="20" height="2" fill="#f0c040"/>
+  <rect x="448" y="334" width="26" height="6" fill="#ead9a8"/><rect x="451" y="328" width="24" height="6" fill="#f3e7c2"/><rect x="460" y="328" width="4" height="12" fill="#a8322d"/>
+  <rect x="486" y="322" width="5" height="18" fill="#f3e7c2"/>
+  <polygon points="485,322 488,312 492,322" fill="#ffb347"><animate attributeName="points" values="485,322 488,312 492,322;485,322 490,310 492,322;485,322 487,314 492,322;485,322 488,312 492,322" dur=".5s" repeatCount="indefinite"/></polygon>
+
+  <!-- WRITE: forge -->
+  <rect x="536" y="84" width="36" height="160" fill="#4c4553"/><rect x="524" y="240" width="60" height="120" fill="#5d5466"/>
+  <rect x="524" y="240" width="60" height="6" fill="#77706a"/><rect x="536" y="296" width="36" height="50" fill="#1a1014"/>
+  <circle cx="554" cy="330" r="46" fill="url(#glow)" shape-rendering="auto"/>
+  <polygon points="538,346 546,318 554,334 562,312 570,346" fill="#ff7a1a"><animate attributeName="points" values="538,346 546,318 554,334 562,312 570,346;538,346 548,312 555,330 560,318 570,346;538,346 546,318 554,334 562,312 570,346" dur=".7s" repeatCount="indefinite"/></polygon>
+  <polygon points="544,346 554,328 564,346" fill="#ffe08a"/>
+  <use href="#sign" x="554" y="208"/><text x="554" y="221" text-anchor="middle" font-weight="bold" fill="#f6e3b0">WRITE</text>
+  <rect x="594" y="374" width="36" height="8" fill="#6a707c"/><polygon points="594,374 584,377 594,382" fill="#6a707c"/><rect x="604" y="382" width="16" height="8" fill="#4d525c"/><rect x="598" y="390" width="28" height="6" fill="#3a3e46"/>
+  <rect x="598" y="369" width="24" height="5" fill="#ffb347"/><rect x="600" y="370" width="20" height="2" fill="#fff3c2"/>
+  <g fill="#ffd27a"><rect x="606" y="360" width="3" height="3"><animate attributeName="y" values="366;346" dur=".9s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur=".9s" repeatCount="indefinite"/></rect>
+    <rect x="616" y="356" width="3" height="3"><animate attributeName="y" values="366;340" dur=".9s" begin="-.3s" repeatCount="indefinite"/><animate attributeName="x" values="614;626" dur=".9s" begin="-.3s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur=".9s" begin="-.3s" repeatCount="indefinite"/></rect>
+    <rect x="598" y="358" width="3" height="3"><animate attributeName="y" values="366;344" dur=".9s" begin="-.6s" repeatCount="indefinite"/><animate attributeName="x" values="602;592" dur=".9s" begin="-.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur=".9s" begin="-.6s" repeatCount="indefinite"/></rect></g>
+
+  <!-- TEST: training dummy -->
+  <use href="#sign" x="772" y="240"/><text x="772" y="253" text-anchor="middle" font-weight="bold" fill="#f6e3b0">TEST</text>
+  <rect x="736" y="266" width="72" height="26" fill="#1f3320" stroke="#7ddc6a" stroke-width="2"/><text x="772" y="284" text-anchor="middle" font-size="14" font-weight="bold" fill="#8df07a">42/42 ✓</text>
+  <g transform="translate(8,0)"><g><animateTransform attributeName="transform" type="rotate" values="0 764 396;5 764 396;-2 764 396;0 764 396;0 764 396" keyTimes="0;.15;.35;.5;1" dur="1.2s" repeatCount="indefinite"/>
+    <rect x="761" y="344" width="6" height="52" fill="#6b4226"/><rect x="744" y="352" width="40" height="5" fill="#6b4226"/>
+    <rect x="752" y="346" width="24" height="28" fill="#d9b56a"/><rect x="760" y="354" width="8" height="8" fill="#a8322d"/><rect x="762" y="356" width="4" height="4" fill="#fff"/>
+    <rect x="756" y="330" width="16" height="16" fill="#e2c27c"/><rect x="759" y="335" width="3" height="3" fill="#3a2a18"/><rect x="766" y="335" width="3" height="3" fill="#3a2a18"/></g></g>
+  <rect x="758" y="392" width="28" height="6" fill="#4a2f1b"/>
+
+  <!-- WEB: night window, raven, crystal ball -->
+  <use href="#sign" x="826" y="92"/><text x="826" y="105" text-anchor="middle" font-weight="bold" fill="#f6e3b0">WEB</text>
+  <rect x="794" y="116" width="64" height="82" fill="#5d5466"/><rect x="800" y="122" width="52" height="70" fill="#141a3a"/>
+  <circle cx="838" cy="140" r="9" fill="#f6f0c8" shape-rendering="auto"/><rect x="808" y="132" width="2" height="2" fill="#fff"/><rect x="818" y="152" width="2" height="2" fill="#fff"/><rect x="812" y="172" width="2" height="2" fill="#fff"/><rect x="842" y="170" width="2" height="2" fill="#fff"/>
+  <rect x="825" y="122" width="3" height="70" fill="#5d5466"/><rect x="800" y="156" width="52" height="3" fill="#5d5466"/><rect x="788" y="196" width="76" height="6" fill="#77706a"/>
+  <g><animateTransform attributeName="transform" type="translate" values="844,197;844,197;834,176;814,150;814,150;834,176;844,197" keyTimes="0;.3;.4;.5;.7;.85;1" dur="7s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="1;1;1;0;0;1;1" keyTimes="0;.3;.42;.5;.7;.8;1" dur="7s" repeatCount="indefinite"/>
+    <rect x="-6" y="-9" width="12" height="8" fill="#16121c"/><rect x="3" y="-13" width="7" height="7" fill="#16121c"/><polygon points="10,-11 15,-9 10,-7" fill="#f0c040"/><rect x="6" y="-11" width="2" height="2" fill="#fff"/>
+    <polygon points="-7,-7 -1,-20 5,-7" fill="#2a2433"><animate attributeName="points" values="-7,-7 -1,-20 5,-7;-7,-5 -1,4 5,-5;-7,-7 -1,-20 5,-7" dur=".4s" repeatCount="indefinite"/></polygon>
+    <rect x="-10" y="-6" width="5" height="3" fill="#16121c"/></g>
+  <rect x="812" y="338" width="20" height="22" fill="#5d5466"/><rect x="808" y="332" width="28" height="7" fill="#77706a"/>
+  <g shape-rendering="auto"><circle cx="822" cy="318" r="30" fill="#58c8e8" opacity=".18"><animate attributeName="r" values="26;34;26" dur="2.4s" repeatCount="indefinite"/></circle>
+    <circle cx="822" cy="318" r="15" fill="url(#orb)"/><circle cx="817" cy="312" r="4" fill="#fff" opacity=".8"/></g>
+
+  <!-- sonnet-1 · smith -->
+  <g transform="translate(646,396) scale(1.4)" color="#b5653a">
+    <use href="#adv"/><rect x="-6" y="-28" width="12" height="17" fill="#4a3426"/><rect x="-7" y="-44" width="14" height="4" fill="#a8322d"/><rect x="8" y="-28" width="4" height="13" fill="#9a5430"/>
+    <g><animateTransform attributeName="transform" type="rotate" values="38 -8 -26;-22 -8 -26;-22 -8 -26;38 -8 -26" keyTimes="0;.25;.4;1" dur=".9s" repeatCount="indefinite"/>
+      <rect x="-22" y="-28" width="14" height="4" fill="#9a5430"/><rect x="-25" y="-40" width="3" height="16" fill="#6b4226"/><rect x="-30" y="-44" width="12" height="7" fill="#aeb6c2"/></g>
+  </g>
+  <rect x="611" y="313" width="66" height="16" fill="#1b1410" opacity=".88"/><text x="644" y="325" text-anchor="middle" fill="#ffd9a8">sonnet-1</text>
+  <rect x="584" y="284" width="120" height="20" fill="#ead9a8" stroke="#3a2a18" stroke-width="2"/><polygon points="638,304 650,304 644,311" fill="#ead9a8"/>
+  <text x="644" y="298" text-anchor="middle" font-weight="bold" fill="#3a2a18">passive-tree.ts</text>
+
+  <!-- sonnet-2 · fighter -->
+  <g transform="translate(726,396) scale(1.4)" color="#9c3b33">
+    <use href="#adv"/><rect x="-8" y="-45" width="16" height="6" fill="#aeb6c2"/><rect x="-1" y="-50" width="3" height="5" fill="#f0c040"/><rect x="-12" y="-28" width="4" height="13" fill="#7f2f29"/>
+    <rect x="-16" y="-30" width="8" height="14" fill="#3f6fb5"/><rect x="-14" y="-26" width="4" height="6" fill="#f0c040"/>
+    <g><animateTransform attributeName="transform" type="rotate" values="-40 8 -26;30 8 -26;30 8 -26;-40 8 -26" keyTimes="0;.15;.4;1" dur="1.2s" repeatCount="indefinite"/>
+      <rect x="8" y="-28" width="11" height="4" fill="#7f2f29"/><rect x="16" y="-27" width="9" height="3" fill="#f0c040"/><rect x="19" y="-48" width="3" height="21" fill="#e6edf4"/></g>
+  </g>
+  <rect x="690" y="313" width="66" height="16" fill="#1b1410" opacity=".88"/><text x="723" y="325" text-anchor="middle" fill="#ffc2bb">sonnet-2</text>
+
+  <!-- sonnet-3 · scout -->
+  <g transform="translate(864,396) scale(1.4)" color="#3d7a5a">
+    <use href="#adv"/><rect x="-8" y="-46" width="16" height="6" fill="#2f5f46"/><rect x="-9" y="-42" width="2" height="12" fill="#2f5f46"/><rect x="7" y="-42" width="2" height="12" fill="#2f5f46"/>
+    <rect x="-22" y="-34" width="14" height="4" fill="#2f5f46" transform="rotate(-18 -8 -30)"/><rect x="8" y="-28" width="4" height="13" fill="#2f5f46"/>
+    <rect x="9" y="-34" width="3" height="18" fill="#6b4226"/>
+  </g>
+  <rect x="831" y="404" width="66" height="16" fill="#1b1410" opacity=".88"/><text x="864" y="416" text-anchor="middle" fill="#b6f0d2">sonnet-3</text>
+
+  <!-- Fable · guild master -->
+  <g transform="translate(372,400)">
+    <ellipse cx="2" cy="2" rx="26" ry="5" fill="#000" opacity=".35" shape-rendering="auto"/>
+    <rect x="22" y="-100" width="4" height="100" fill="#6b4226"/>
+    <g shape-rendering="auto"><circle cx="24" cy="-106" r="16" fill="#ffe08a" opacity=".3"><animate attributeName="r" values="12;20;12" dur="2s" repeatCount="indefinite"/></circle><circle cx="24" cy="-106" r="7" fill="#fff3c2"/></g>
+    <polygon points="-19,0 19,0 12,-54 -12,-54" fill="#5b3fa8"/><rect x="-19" y="-6" width="38" height="6" fill="#f0c040"/><rect x="-2" y="-54" width="4" height="48" fill="#f0c040"/>
+    <rect x="10" y="-50" width="14" height="6" fill="#4a3290"/><rect x="20" y="-52" width="7" height="7" fill="#f1c9a0"/>
+    <polygon points="-11,-50 -30,-64 -27,-70 -9,-58" fill="#4a3290"/><rect x="-34" y="-72" width="7" height="7" fill="#f1c9a0"/>
+    <rect x="-9" y="-70" width="18" height="16" fill="#f1c9a0"/><rect x="-6" y="-64" width="3" height="3" fill="#2a1c14"/><rect x="2" y="-64" width="3" height="3" fill="#2a1c14"/>
+    <polygon points="-9,-59 9,-59 0,-38" fill="#f4f0e6"/>
+    <rect x="-22" y="-75" width="44" height="6" fill="#3d2a78"/><polygon points="-15,-75 15,-75 7,-112" fill="#5b3fa8"/><polygon points="-14,-80 14,-80 13,-86 -13,-86" fill="#f0c040"/>
+    <rect x="1" y="-102" width="5" height="5" fill="#f0c040" transform="rotate(45 3.5 -99.5)"/>
+  </g>
+  <rect x="346" y="414" width="54" height="16" fill="#f0c040"/><text x="373" y="426" text-anchor="middle" font-weight="bold" fill="#3a2a18">Fable</text>
+  <rect x="318" y="252" width="184" height="22" fill="#ead9a8" stroke="#3a2a18" stroke-width="2"/><polygon points="364,274 378,274 371,283" fill="#ead9a8"/>
+  <text x="410" y="267" text-anchor="middle" font-weight="bold" fill="#3a2a18">Quest: fix flaky import</text>
+  <!-- order scroll flying to the board -->
+  <g><animateTransform attributeName="transform" type="translate" from="340 326" to="292 258" dur="4s" begin="-1.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.15;.85;1" dur="4s" begin="-1.6s" repeatCount="indefinite"/>
+    <rect x="-9" y="-5" width="18" height="10" fill="#fff3c2"/><rect x="-11" y="-6" width="3" height="12" fill="#d9c48a"/><rect x="8" y="-6" width="3" height="12" fill="#d9c48a"/><rect x="-2" y="-5" width="4" height="10" fill="#a8322d"/></g>
+
+  <!-- sonnet-4 · scribe carries the report to Fable -->
+  <g><animateTransform attributeName="transform" type="translate" from="150 448" to="330 448" dur="7s" begin="-2.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.1;.9;1" dur="7s" begin="-2.6s" repeatCount="indefinite"/>
+    <g><animateTransform attributeName="transform" type="translate" values="0,0;0,-3;0,0" dur=".4s" repeatCount="indefinite"/>
+      <g transform="scale(1.4)" color="#3f6fb5"><use href="#adv"/><rect x="-8" y="-45" width="16" height="5" fill="#7a4e2c"/><rect x="-12" y="-28" width="4" height="12" fill="#335a94"/>
+        <rect x="6" y="-27" width="10" height="4" fill="#335a94"/><rect x="13" y="-34" width="6" height="14" fill="#fff3c2"/><rect x="13" y="-29" width="6" height="3" fill="#a8322d"/></g></g>
+    <rect x="-33" y="-84" width="66" height="16" fill="#1b1410" opacity=".88"/><text x="0" y="-72" text-anchor="middle" fill="#c4dcff">sonnet-4</text>
+  </g>
+
+  <!-- SHIP: PR #128 leaves on the cart -->
+  <g><animateTransform attributeName="transform" type="translate" from="430 454" to="1020 454" dur="10s" begin="-2.3s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1" keyTimes="0;.1;1" dur="10s" begin="-2.3s" repeatCount="indefinite"/>
+    <ellipse cx="6" cy="16" rx="52" ry="5" fill="#000" opacity=".3" shape-rendering="auto"/>
+    <rect x="-28" y="-8" width="56" height="10" fill="#6b4226"/><rect x="-28" y="-8" width="56" height="2" fill="#8a5a33"/><rect x="28" y="-4" width="22" height="3" fill="#4a2f1b"/>
+    <rect x="-19" y="-30" width="38" height="22" fill="#8a5a33"/><rect x="-19" y="-37" width="38" height="9" fill="#a3703f"/><rect x="-19" y="-29" width="38" height="2" fill="#3f2715"/>
+    <rect x="-13" y="-37" width="5" height="29" fill="#f0c040"/><rect x="8" y="-37" width="5" height="29" fill="#f0c040"/><rect x="-3" y="-27" width="6" height="7" fill="#f0c040"/>
+    <g fill="#ffe08a"><rect x="-24" y="-46" width="3" height="3"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect><rect x="20" y="-50" width="3" height="3"><animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite"/></rect></g>
+    <g shape-rendering="auto"><circle cx="-16" cy="6" r="9" fill="#33241b"/><circle cx="16" cy="6" r="9" fill="#33241b"/>
+      <g stroke="#a3703f" stroke-width="2"><path d="M-16 -2V14M-24 6H-8"><animateTransform attributeName="transform" type="rotate" from="0 -16 6" to="360 -16 6" dur="1.6s" repeatCount="indefinite"/></path><path d="M16 -2V14M8 6H24"><animateTransform attributeName="transform" type="rotate" from="0 16 6" to="360 16 6" dur="1.6s" repeatCount="indefinite"/></path></g></g>
+    <g transform="translate(60,14) scale(1.2)" color="#8a6a3f"><use href="#adv"/><rect x="-18" y="-24" width="10" height="4" fill="#6f5532"/><rect x="-8" y="-46" width="16" height="5" fill="#4d8a4a"/></g>
+    <rect x="-34" y="-62" width="68" height="18" fill="#ead9a8" stroke="#3a2a18" stroke-width="2"/><text x="0" y="-49" text-anchor="middle" font-weight="bold" fill="#3a2a18">PR #128</text>
+  </g>
+  <rect width="960" height="478" fill="url(#vig)"/>
+
+  <!-- HUD: parchment -->
+  <rect x="10" y="8" width="336" height="54" fill="#ead9a8"/><rect x="10" y="8" width="8" height="54" fill="#c9b47c"/><rect x="338" y="8" width="8" height="54" fill="#c9b47c"/><rect x="10" y="60" width="336" height="2" fill="#a08a55"/>
+  <text x="28" y="33" font-family="serif" font-size="21" font-weight="bold" fill="#3a2a18">PoE2 Build Planner</text>
+  <text x="28" y="52" font-family="serif" font-size="14" fill="#5a4326">Goal: import passive tree v0.4</text>
+  <rect x="776" y="22" width="140" height="26" fill="#ead9a8"/><polygon points="776,22 764,35 776,48" fill="#c9b47c"/>
+  <text x="784" y="40" font-weight="bold" fill="#3a2a18">LIVE · 30s delay</text>
+  <g shape-rendering="auto"><circle cx="926" cy="35" r="19" fill="#a8322d"/><circle cx="926" cy="35" r="14" fill="none" stroke="#d0544c" stroke-width="2"/>
+    <circle cx="926" cy="35" r="6" fill="#ffd9d4"><animate attributeName="opacity" values="1;.25;1" dur="1.4s" repeatCount="indefinite"/></circle></g>
+
+  <rect y="478" width="960" height="62" fill="#21160f"/><rect y="478" width="960" height="3" fill="#b8892f"/>
+  <rect x="10" y="486" width="600" height="48" fill="#ead9a8"/><rect x="10" y="486" width="8" height="48" fill="#c9b47c"/><rect x="602" y="486" width="8" height="48" fill="#c9b47c"/>
+  <g fill="#3a2a18"><text x="26" y="500"><tspan fill="#8a6f3f">19:04</tspan>  sonnet-2 ran tests · <tspan font-weight="bold" fill="#2f6b2a">42/42 green</tspan></text>
+    <text x="26" y="514"><tspan fill="#8a6f3f">19:03</tspan>  <tspan font-weight="bold">PR #128 merged</tspan></text>
+    <text x="26" y="528"><tspan fill="#8a6f3f">19:01</tspan>  Fable spawned sonnet-4 · fix flaky import</text></g>
+  <rect x="622" y="486" width="328" height="48" fill="#ead9a8"/><rect x="622" y="486" width="8" height="48" fill="#c9b47c"/><rect x="942" y="486" width="8" height="48" fill="#c9b47c"/>
+  <g text-anchor="middle" fill="#3a2a18"><text x="672" y="507" font-size="18" font-weight="bold">14</text><text x="672" y="526">Commits</text>
+    <text x="750" y="507" font-size="18" font-weight="bold">312</text><text x="750" y="526">Tests</text>
+    <text x="826" y="507" font-size="18" font-weight="bold">3</text><text x="826" y="526">PRs</text>
+    <text x="900" y="507" font-size="18" font-weight="bold">9</text><text x="900" y="526">Agents</text></g>
+</svg>

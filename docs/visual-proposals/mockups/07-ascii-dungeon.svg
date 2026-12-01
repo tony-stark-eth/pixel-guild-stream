@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="monospace" font-size="16">
+<title>Look 07: ASCII-Dungeon</title>
+<defs>
+<radialGradient id="crt" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#07190f"/><stop offset=".7" stop-color="#04110a"/><stop offset="1" stop-color="#010503"/></radialGradient>
+<radialGradient id="vig" cx=".5" cy=".5" r=".72"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
+<linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dffa8" stop-opacity="0"/><stop offset=".5" stop-color="#7dffa8" stop-opacity=".07"/><stop offset="1" stop-color="#7dffa8" stop-opacity="0"/></linearGradient>
+<pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" y="2" fill="#000" opacity=".38"/></pattern>
+<filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="tube"><rect x="6" y="6" width="948" height="528" rx="26"/></clipPath>
+<style>
+.w{fill:#1f9d4c}.f{fill:#136331}.r{fill:#2fd06a}.a{fill:#ffb000;font-weight:bold}.t{fill:#ffd060;font-weight:bold}
+.s{fill:#c9ffd9;font-weight:bold}.d{fill:#ffb000}.F{fill:#fff6c2;font-weight:bold}.i{fill:#b07c10}
+.g{fill:#4dff88}.m{fill:#27b85a}.o{fill:#178a41}.k{fill:#04110a;font-weight:bold}.x{fill:#ff9a7c;font-weight:bold}
+text{white-space:pre}
+</style>
+</defs>
+<rect width="960" height="540" fill="#0b0b0c"/>
+<g clip-path="url(#tube)">
+<rect width="960" height="540" fill="url(#crt)"/>
+<g filter="url(#glow)" xml:space="preserve">
+<rect x="19.2" y="18" width="700.8" height="18" fill="#ffb000"/>
+<text x="28.8" y="32" textLength="172.8" class="k">PoE2 Build Planner</text>
+<text x="230.4" y="32" textLength="288.0" class="k">Goal: import passive tree v0.4</text>
+<text x="537.6" y="32" textLength="124.8" class="k">Dlvl 4 · main</text>
+<rect x="729.6" y="18" width="192.0" height="18" fill="#2a0806" stroke="#ff8a6a"/>
+<text x="739.2" y="32" class="x">●<animate attributeName="opacity" values="1;.15" calcMode="discrete" dur="1s" repeatCount="indefinite"/></text>
+<text x="758.4" y="32" textLength="153.6" class="x">LIVE · 30s delay</text>
+<text x="537.6" y="68" textLength="19.2" class="w">##</text>
+<text x="566.4" y="68" textLength="105.6" class="t">TCG Scanner</text>
+<text x="681.6" y="68" textLength="19.2" class="w">##</text>
+<text x="38.4" y="86" textLength="105.6" class="w">###########</text>
+<text x="153.6" y="86" textLength="172.8" class="t">PoE2 Build Planner</text>
+<text x="336.0" y="86" textLength="124.8" class="w">#############</text>
+<text x="537.6" y="86" class="w">#</text>
+<text x="547.2" y="86" textLength="144.0" class="f">...............</text>
+<text x="691.2" y="86" class="w">#</text>
+<text x="38.4" y="104" class="w">#</text>
+<text x="48.0" y="104" textLength="403.2" class="f">..........................................</text>
+<text x="451.2" y="104" class="w">#</text>
+<text x="537.6" y="104" class="w">#</text>
+<text x="547.2" y="104" textLength="19.2" class="f">..</text>
+<text x="566.4" y="104" textLength="57.6" class="i">[][][]</text>
+<text x="624.0" y="104" textLength="67.2" class="f">.......</text>
+<text x="691.2" y="104" class="w">#</text>
+<text x="38.4" y="122" class="w">#</text>
+<text x="48.0" y="122" textLength="28.8" class="f">...</text>
+<text x="76.8" y="122" textLength="38.4" class="a">????</text>
+<text x="115.2" y="122" textLength="259.2" class="f">...........................</text>
+<text x="374.4" y="122" class="a">T</text>
+<text x="384.0" y="122" textLength="67.2" class="f">.......</text>
+<text x="451.2" y="122" class="w">#</text>
+<text x="537.6" y="122" class="w">#</text>
+<text x="547.2" y="122" textLength="144.0" class="f">...............</text>
+<text x="691.2" y="122" class="w">#</text>
+<text x="38.4" y="140" class="w">#</text>
+<text x="48.0" y="140" textLength="28.8" class="f">...</text>
+<text x="76.8" y="140" textLength="19.2" class="a">??</text>
+<text x="96.0" y="140" textLength="278.4" class="f">.............................</text>
+<text x="374.4" y="140" class="s">s</text>
+<text x="384.0" y="140" class="d">2</text>
+<text x="393.6" y="140" textLength="57.6" class="f">......</text>
+<text x="451.2" y="140" class="a">+</text>
+<text x="460.8" y="140" textLength="76.8" class="f">::::::::</text>
+<text x="537.6" y="140" class="a">+</text>
+<text x="547.2" y="140" textLength="144.0" class="f">...............</text>
+<text x="691.2" y="140" class="w">#</text>
+<text x="38.4" y="158" class="w">#</text>
+<text x="48.0" y="158" textLength="403.2" class="f">..........................................</text>
+<text x="451.2" y="158" class="w">#</text>
+<text x="537.6" y="158" class="w">#</text>
+<text x="547.2" y="158" textLength="86.4" class="f">.........</text>
+<text x="633.6" y="158" class="s">s</text>
+<text x="643.2" y="158" class="f">.</text>
+<text x="652.8" y="158" class="a">=</text>
+<text x="662.4" y="158" textLength="28.8" class="f">...</text>
+<text x="691.2" y="158" class="w">#</text>
+<text x="38.4" y="176" class="w">#</text>
+<text x="48.0" y="176" textLength="403.2" class="f">..........................................</text>
+<text x="451.2" y="176" class="w">#</text>
+<text x="537.6" y="176" class="w">#</text>
+<text x="547.2" y="176" textLength="144.0" class="f">...............</text>
+<text x="691.2" y="176" class="w">#</text>
+<text x="38.4" y="194" class="w">#</text>
+<text x="48.0" y="194" textLength="403.2" class="f">..........................................</text>
+<text x="451.2" y="194" class="w">#</text>
+<text x="537.6" y="194" textLength="163.2" class="w">#################</text>
+<text x="38.4" y="212" class="w">#</text>
+<text x="48.0" y="212" textLength="28.8" class="f">...</text>
+<text x="76.8" y="212" class="a">&amp;</text>
+<text x="86.4" y="212" class="f">.</text>
+<text x="96.0" y="212" class="s">s</text>
+<text x="105.6" y="212" class="d">1</text>
+<text x="115.2" y="212" textLength="96.0" class="f">..........</text>
+<text x="211.2" y="212" textLength="67.2" class="r">.......</text>
+<text x="278.4" y="212" textLength="172.8" class="f">..................</text>
+<text x="451.2" y="212" class="w">#</text>
+<text x="38.4" y="230" class="w">#</text>
+<text x="48.0" y="230" textLength="163.2" class="f">.................</text>
+<text x="211.2" y="230" textLength="28.8" class="r">...</text>
+<text x="240.0" y="230" class="F">@</text>
+<text x="249.6" y="230" textLength="28.8" class="r">...</text>
+<text x="278.4" y="230" textLength="172.8" class="f">..................</text>
+<text x="451.2" y="230" class="w">#</text>
+<text x="38.4" y="248" class="w">#</text>
+<text x="48.0" y="248" textLength="163.2" class="f">.................</text>
+<text x="211.2" y="248" textLength="67.2" class="r">.......</text>
+<text x="278.4" y="248" textLength="172.8" class="f">..................</text>
+<text x="451.2" y="248" class="w">#</text>
+<text x="38.4" y="266" class="w">#</text>
+<text x="48.0" y="266" textLength="403.2" class="f">..........................................</text>
+<text x="451.2" y="266" class="w">#</text>
+<text x="537.6" y="266" class="w">#</text>
+<text x="547.2" y="266" textLength="144.0" class="t">News Aggregator</text>
+<text x="691.2" y="266" class="w">#</text>
+<text x="38.4" y="284" class="w">#</text>
+<text x="48.0" y="284" textLength="403.2" class="f">..........................................</text>
+<text x="451.2" y="284" class="w">#</text>
+<text x="537.6" y="284" class="w">#</text>
+<text x="547.2" y="284" textLength="144.0" class="f">...............</text>
+<text x="691.2" y="284" class="w">#</text>
+<text x="38.4" y="302" class="w">#</text>
+<text x="48.0" y="302" textLength="403.2" class="f">..........................................</text>
+<text x="451.2" y="302" class="w">#</text>
+<text x="537.6" y="302" class="w">#</text>
+<text x="547.2" y="302" textLength="86.4" class="f">.........</text>
+<text x="633.6" y="302" class="s">s</text>
+<text x="643.2" y="302" class="f">.</text>
+<text x="652.8" y="302" class="a">{</text>
+<text x="662.4" y="302" textLength="28.8" class="f">...</text>
+<text x="691.2" y="302" class="w">#</text>
+<text x="38.4" y="320" class="w">#</text>
+<text x="48.0" y="320" textLength="28.8" class="f">...</text>
+<text x="76.8" y="320" class="a">%</text>
+<text x="86.4" y="320" class="f">.</text>
+<text x="96.0" y="320" class="s">s</text>
+<text x="105.6" y="320" class="d">3</text>
+<text x="115.2" y="320" textLength="336.0" class="f">...................................</text>
+<text x="451.2" y="320" class="a">+</text>
+<text x="460.8" y="320" textLength="76.8" class="f">::::::::</text>
+<text x="537.6" y="320" class="a">+</text>
+<text x="547.2" y="320" textLength="144.0" class="f">...............</text>
+<text x="691.2" y="320" class="w">#</text>
+<text x="38.4" y="338" class="w">#</text>
+<text x="48.0" y="338" textLength="374.4" class="f">.......................................</text>
+<text x="422.4" y="338" class="a">&gt;</text>
+<text x="432.0" y="338" textLength="19.2" class="f">..</text>
+<text x="451.2" y="338" class="w">#</text>
+<text x="537.6" y="338" class="w">#</text>
+<text x="547.2" y="338" textLength="144.0" class="f">...............</text>
+<text x="691.2" y="338" class="w">#</text>
+<text x="38.4" y="356" class="w">#</text>
+<text x="48.0" y="356" textLength="403.2" class="f">..........................................</text>
+<text x="451.2" y="356" class="w">#</text>
+<text x="537.6" y="356" class="w">#</text>
+<text x="547.2" y="356" textLength="19.2" class="f">..</text>
+<text x="566.4" y="356" textLength="48.0" class="i">~~~~~</text>
+<text x="614.4" y="356" textLength="76.8" class="f">........</text>
+<text x="691.2" y="356" class="w">#</text>
+<text x="38.4" y="374" textLength="422.4" class="w">############################################</text>
+<text x="537.6" y="374" class="w">#</text>
+<text x="547.2" y="374" textLength="144.0" class="f">...............</text>
+<text x="691.2" y="374" class="w">#</text>
+<text x="537.6" y="392" textLength="163.2" class="w">#################</text>
+<rect x="239.0" y="216" width="11.6" height="18" fill="#ffb000" opacity=".22"><animate attributeName="opacity" values=".22;.4;.22" dur="2s" repeatCount="indefinite"/></rect>
+<rect x="150.6" y="162" width="284.4" height="18" fill="#04110a" stroke="#b07c10"/>
+<text x="153.6" y="176" textLength="278.4" class="t">"sonnet-4: fix flaky import!"</text>
+<text x="240.0" y="194" class="i">|</text>
+<g>
+<animateTransform attributeName="transform" type="translate" calcMode="discrete" values="0.0 0;-9.6 0;-19.2 0;-28.8 0;-38.4 0;-48.0 0;-57.6 0;-57.6 0;-57.6 0;-57.6 0;-57.6 0;-48.0 0;-38.4 0;-28.8 0;-19.2 0;-9.6 0;0.0 0;9.6 0;19.2 0;28.8 0;38.4 0;38.4 0;38.4 0;28.8 0;19.2 0;9.6 0" dur="10.4s" repeatCount="indefinite"/>
+<rect x="316.8" y="216" width="19.2" height="18" fill="#04110a"/>
+<text x="316.8" y="230" class="s">s</text>
+<text x="326.4" y="230" class="d">4</text>
+</g>
+<g>
+<animateTransform attributeName="transform" type="translate" calcMode="discrete" values="0.0 0;9.6 0;19.2 0;28.8 0;38.4 0;48.0 0;57.6 0;67.2 0;0 -9999;0 -9999;0 -9999;0 -9999;-86.4 0;-76.8 0;-67.2 0;-57.6 0;-48.0 0;-38.4 0;-28.8 0;-19.2 0;-9.6 0" dur="8.4s" repeatCount="indefinite"/>
+<rect x="345.6" y="324" width="9.6" height="18" fill="#04110a"/>
+<text x="345.6" y="338" class="t">*</text>
+</g>
+<g>
+<animateTransform attributeName="transform" type="translate" calcMode="discrete" values="0.0 0;9.6 0;19.2 0;28.8 0;38.4 0;38.4 0;38.4 0;28.8 0;19.2 0;9.6 0;0.0 0;-9.6 0;-19.2 0;-19.2 0;-9.6 0" dur="9.0s" repeatCount="indefinite"/>
+<rect x="585.6" y="126" width="9.6" height="18" fill="#04110a"/>
+<text x="585.6" y="140" class="s">s</text>
+</g>
+<g>
+<animateTransform attributeName="transform" type="translate" calcMode="discrete" values="0.0 0;-9.6 0;-19.2 0;-28.8 0;-28.8 0;-28.8 0;-19.2 0;-9.6 0;0.0 0;9.6 0;19.2 0;28.8 0;28.8 0;19.2 0;9.6 0" dur="10.5s" repeatCount="indefinite"/>
+<rect x="604.8" y="324" width="9.6" height="18" fill="#04110a"/>
+<text x="604.8" y="338" class="s">s</text>
+</g>
+<text x="720.0" y="68" textLength="57.6" class="t">LEGEND</text>
+<text x="720.0" y="86" textLength="172.8" class="F">@  Fable, the lead</text>
+<text x="720.0" y="104" textLength="153.6" class="s">s  sonnet worker</text>
+<text x="720.0" y="122" textLength="182.4" class="a">?  library     read</text>
+<text x="720.0" y="140" textLength="192.0" class="a">&amp;  forge       write</text>
+<text x="720.0" y="158" textLength="172.8" class="a">T  test altar  run</text>
+<text x="720.0" y="176" textLength="172.8" class="a">%  antenna     web</text>
+<text x="720.0" y="194" textLength="172.8" class="a">&gt;  ship        git</text>
+<text x="720.0" y="212" textLength="96.0" class="t">*  PR #128</text>
+<text x="720.0" y="248" textLength="48.0" class="t">PARTY</text>
+<text x="720.0" y="266" textLength="192.0" class="g">s1 &amp; passive-tree.ts</text>
+<text x="720.0" y="284" textLength="153.6" class="g">s2 T 42/42 green</text>
+<text x="720.0" y="302" textLength="144.0" class="g">s3 % web lookup</text>
+<text x="720.0" y="320" textLength="192.0" class="g">s4 @ report to Fable</text>
+<text x="720.0" y="356" textLength="86.4" class="t">ELSEWHERE</text>
+<text x="720.0" y="374" textLength="172.8" class="m">TCG Scanner    2 s</text>
+<text x="720.0" y="392" textLength="182.4" class="m">News Aggregator 1 s</text>
+<rect x="708.0" y="50" width="1" height="346" fill="#136331"/>
+<text x="28.8" y="410" textLength="902.4" class="o">----------------------------------------------------------------------------------------------</text>
+<text x="28.8" y="428" textLength="316.8" class="o">sonnet-2 ran tests · 42/42 green.</text>
+<text x="28.8" y="446" textLength="336.0" class="m">PR #128 merged. The ship &gt; departs.</text>
+<text x="28.8" y="464" textLength="403.2" class="g">Fable spawned sonnet-4 · fix flaky import.</text>
+<rect x="441.6" y="451" width="9.6" height="16" fill="#4dff88"><animate attributeName="opacity" values="1;0" calcMode="discrete" dur="1s" repeatCount="indefinite"/></rect>
+<text x="28.8" y="500" textLength="700.8" class="g">Fable the Lead      St:18 Dx:16 In:25 Wi:22     HP:42(42)  Pw:9(9)  AC:-3</text>
+<text x="28.8" y="518" textLength="364.8" class="t">Commits:14  Tests:312  PRs:3  Agents:9</text>
+<text x="729.6" y="518" textLength="163.2" class="m">T:1842  fable-5.2</text>
+</g>
+<rect width="960" height="540" fill="url(#scan)"/>
+<rect x="0" y="-120" width="960" height="120" fill="url(#band)"><animate attributeName="y" values="-120;540" dur="7s" repeatCount="indefinite"/></rect>
+<rect width="960" height="540" fill="#000" opacity="0"><animate attributeName="opacity" values="0;.05;0;0;.03;0" dur="2.3s" repeatCount="indefinite"/></rect>
+<rect width="960" height="540" fill="url(#vig)"/>
+</g>
+<rect x="6" y="6" width="948" height="528" rx="26" fill="none" stroke="#1c1c1f" stroke-width="6"/>
+</svg>

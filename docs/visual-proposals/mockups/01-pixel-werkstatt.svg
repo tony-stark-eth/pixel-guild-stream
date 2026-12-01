@@ -1,0 +1,382 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" shape-rendering="crispEdges" font-family="monospace" font-weight="bold">
+  <title>Look 01: Pixel-Werkstatt</title>
+  <defs>
+    <pattern id="wood" width="64" height="32" patternUnits="userSpaceOnUse">
+      <rect width="64" height="32" fill="#a9713f"/>
+      <rect y="12" width="64" height="4" fill="#99632f"/>
+      <rect y="28" width="64" height="4" fill="#99632f"/>
+      <rect x="20" width="4" height="12" fill="#99632f"/>
+      <rect x="48" y="16" width="4" height="12" fill="#99632f"/>
+      <rect x="4" y="4" width="8" height="4" fill="#b67c48"/>
+      <rect x="32" y="20" width="8" height="4" fill="#b67c48"/>
+    </pattern>
+    <pattern id="felt" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#3f7256"/>
+      <rect width="16" height="16" fill="#47805f"/>
+      <rect x="16" y="16" width="16" height="16" fill="#47805f"/>
+    </pattern>
+    <pattern id="tile" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#8c5b4c"/>
+      <rect width="28" height="28" fill="#9a6656"/>
+      <rect x="4" y="4" width="8" height="4" fill="#a87363"/>
+    </pattern>
+    <pattern id="books" width="48" height="16" patternUnits="userSpaceOnUse">
+      <rect width="48" height="16" fill="#3a2414"/>
+      <rect x="0" y="0" width="8" height="12" fill="#c8553d"/>
+      <rect x="8" y="4" width="8" height="8" fill="#e8c15a"/>
+      <rect x="16" y="0" width="4" height="12" fill="#4f8fba"/>
+      <rect x="20" y="0" width="8" height="12" fill="#6bab5e"/>
+      <rect x="28" y="4" width="4" height="8" fill="#e9dcc2"/>
+      <rect x="32" y="0" width="8" height="12" fill="#8a5fb5"/>
+      <rect x="40" y="4" width="8" height="8" fill="#d9813a"/>
+    </pattern>
+    <pattern id="cards" width="16" height="28" patternUnits="userSpaceOnUse">
+      <rect width="16" height="28" fill="#2c1c12"/>
+      <rect x="0" y="4" width="4" height="20" fill="#e8c15a"/>
+      <rect x="4" y="4" width="4" height="20" fill="#c8553d"/>
+      <rect x="8" y="4" width="4" height="20" fill="#4f8fba"/>
+      <rect x="12" y="4" width="4" height="20" fill="#e9dcc2"/>
+    </pattern>
+    <radialGradient id="lamp">
+      <stop offset="0" stop-color="#ffe2a0" stop-opacity=".6"/>
+      <stop offset=".5" stop-color="#ffc870" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ffb050" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowG">
+      <stop offset="0" stop-color="#6dff95" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#6dff95" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="belt"><rect x="420" y="344" width="216" height="64"/></clipPath>
+
+    <!-- worker robot on a 1-unit grid, drawn with scale(4) -->
+    <g id="sonnet">
+      <rect x="0" y="11" width="8" height="1" fill="#000" opacity=".28"/>
+      <rect x="1" y="9" width="2" height="2" fill="#4a2a1c"/>
+      <rect x="5" y="9" width="2" height="2" fill="#4a2a1c"/>
+      <rect x="0" y="5" width="8" height="3" fill="#b85a34"/>
+      <rect x="1" y="5" width="6" height="4" fill="#e07a4d"/>
+      <rect x="3" y="6" width="2" height="1" fill="#ffe08a"/>
+      <rect x="1" y="1" width="6" height="4" fill="#f4a273"/>
+      <rect x="2" y="2" width="4" height="2" fill="#2a1a22"/>
+      <rect x="2" y="2" width="1" height="1" fill="#9ff6ff"/>
+      <rect x="5" y="2" width="1" height="1" fill="#9ff6ff"/>
+      <rect x="3" y="0" width="1" height="1" fill="#7a3a20"/>
+      <rect x="4" y="-1" width="1" height="2" fill="#7a3a20"/>
+      <rect x="4" y="-2" width="1" height="1" fill="#ffe08a"/>
+    </g>
+    <!-- the lead: purple, cape and crown, drawn with scale(5) -->
+    <g id="fable">
+      <rect x="-1" y="11" width="10" height="1" fill="#000" opacity=".3"/>
+      <rect x="-1" y="5" width="10" height="6" fill="#3d2787"/>
+      <rect x="-1" y="5" width="10" height="1" fill="#e8c15a"/>
+      <rect x="1" y="9" width="2" height="2" fill="#241640"/>
+      <rect x="5" y="9" width="2" height="2" fill="#241640"/>
+      <rect x="1" y="5" width="6" height="4" fill="#7b5cd6"/>
+      <rect x="3" y="6" width="2" height="2" fill="#ffe08a"/>
+      <rect x="1" y="1" width="6" height="4" fill="#a892f2"/>
+      <rect x="2" y="2" width="4" height="2" fill="#1c1230"/>
+      <rect x="2" y="2" width="1" height="1" fill="#fff3b0"/>
+      <rect x="5" y="2" width="1" height="1" fill="#fff3b0"/>
+      <rect x="1" y="0" width="6" height="1" fill="#e8c15a"/>
+      <rect x="1" y="-1" width="1" height="1" fill="#e8c15a"/>
+      <rect x="3" y="-1" width="2" height="1" fill="#e8c15a"/>
+      <rect x="6" y="-1" width="1" height="1" fill="#e8c15a"/>
+      <rect x="3" y="0" width="2" height="1" fill="#e0483e"/>
+    </g>
+    <g id="crate">
+      <rect width="36" height="24" fill="#8a5a2b"/>
+      <rect x="4" y="4" width="28" height="16" fill="#c98f4a"/>
+      <rect x="16" y="4" width="4" height="16" fill="#8a5a2b"/>
+      <rect x="4" y="4" width="8" height="4" fill="#deaa64"/>
+    </g>
+    <g id="plant">
+      <rect x="4" y="16" width="12" height="8" fill="#b5653a"/>
+      <rect x="0" y="4" width="20" height="12" fill="#3f8a4a"/>
+      <rect x="4" y="0" width="12" height="8" fill="#58a85c"/>
+      <rect x="8" y="4" width="4" height="4" fill="#8fd47a"/>
+    </g>
+    <g id="floorlamp">
+      <rect x="4" y="8" width="4" height="20" fill="#3a2414"/>
+      <rect x="0" y="28" width="12" height="4" fill="#3a2414"/>
+      <rect x="-4" y="0" width="20" height="8" fill="#ffe9a8"/>
+      <rect x="0" y="-4" width="12" height="4" fill="#ffd36e"/>
+    </g>
+  </defs>
+
+  <rect width="960" height="540" fill="#1b1410"/>
+
+  <!-- ============ main room: PoE2 Build Planner ============ -->
+  <rect x="16" y="52" width="620" height="392" fill="#4a2f1c"/>
+  <rect x="16" y="52" width="620" height="16" fill="#6b4428"/>
+  <rect x="16" y="52" width="620" height="4" fill="#85593a"/>
+  <rect x="24" y="68" width="604" height="368" fill="url(#wood)"/>
+  <!-- doorways to the side rooms -->
+  <rect x="628" y="140" width="32" height="32" fill="url(#wood)"/>
+  <rect x="628" y="296" width="32" height="32" fill="url(#wood)"/>
+  <!-- rug -->
+  <rect x="252" y="200" width="136" height="100" fill="#7a2f3a"/>
+  <rect x="260" y="208" width="120" height="84" fill="#93404a"/>
+  <rect x="268" y="216" width="104" height="68" fill="#7a2f3a"/>
+  <rect x="252" y="200" width="136" height="4" fill="#c9973f"/>
+  <rect x="252" y="296" width="136" height="4" fill="#c9973f"/>
+
+  <!-- ============ side room: TCG Scanner ============ -->
+  <rect x="652" y="52" width="292" height="188" fill="#4a2f1c"/>
+  <rect x="652" y="52" width="292" height="16" fill="#6b4428"/>
+  <rect x="652" y="52" width="292" height="4" fill="#85593a"/>
+  <rect x="660" y="68" width="276" height="164" fill="url(#felt)"/>
+  <rect x="652" y="140" width="8" height="32" fill="url(#wood)"/>
+  <!-- ============ side room: News Aggregator ============ -->
+  <rect x="652" y="256" width="292" height="188" fill="#4a2f1c"/>
+  <rect x="652" y="256" width="292" height="16" fill="#6b4428"/>
+  <rect x="652" y="256" width="292" height="4" fill="#85593a"/>
+  <rect x="660" y="272" width="276" height="164" fill="url(#tile)"/>
+  <rect x="652" y="296" width="8" height="32" fill="url(#wood)"/>
+
+  <!-- evening shade, then lamp pools -->
+  <rect x="24" y="68" width="604" height="368" fill="#1a0f24" opacity=".34"/>
+  <rect x="660" y="68" width="276" height="164" fill="#1a0f24" opacity=".42"/>
+  <rect x="660" y="272" width="276" height="164" fill="#1a0f24" opacity=".42"/>
+  <g shape-rendering="auto">
+    <circle cx="150" cy="210" r="130" fill="url(#lamp)"/>
+    <circle cx="320" cy="240" r="150" fill="url(#lamp)"><animate attributeName="opacity" values="1;.86;1;.93;1" dur="3.2s" repeatCount="indefinite"/></circle>
+    <circle cx="530" cy="140" r="120" fill="url(#lamp)"/>
+    <circle cx="100" cy="370" r="110" fill="url(#lamp)"/>
+    <circle cx="500" cy="380" r="130" fill="url(#lamp)"/>
+    <circle cx="850" cy="130" r="90" fill="url(#lamp)"/>
+    <circle cx="850" cy="340" r="90" fill="url(#lamp)"/>
+  </g>
+
+  <!-- READ: bookshelf -->
+  <rect x="40" y="68" width="168" height="44" fill="#5a371f"/>
+  <rect x="44" y="72" width="160" height="16" fill="url(#books)"/>
+  <rect x="44" y="92" width="160" height="16" fill="url(#books)"/>
+  <rect x="40" y="108" width="168" height="4" fill="#2c1c12"/>
+  <rect x="100" y="116" width="44" height="16" fill="#2a1d14"/>
+  <text x="122" y="128" font-size="12" text-anchor="middle" fill="#ffd98a">READ</text>
+  <use href="#plant" x="216" y="72"/>
+
+  <!-- order board -->
+  <rect x="256" y="68" width="144" height="40" fill="#5a371f"/>
+  <rect x="260" y="72" width="136" height="32" fill="#c8965a"/>
+  <rect x="268" y="76" width="16" height="12" fill="#fff8e6"/>
+  <rect x="292" y="80" width="16" height="16" fill="#ffe08a"/>
+  <rect x="316" y="76" width="16" height="12" fill="#f4a273"/>
+  <rect x="340" y="80" width="16" height="16" fill="#fff8e6"/>
+  <rect x="368" y="76" width="20" height="16" fill="#9ff6ff"><animate attributeName="opacity" values="1;1;0;1" keyTimes="0;.8;.85;1" dur="5s" repeatCount="indefinite"/></rect>
+  <rect x="272" y="76" width="4" height="4" fill="#e0483e"/><rect x="296" y="80" width="4" height="4" fill="#e0483e"/>
+  <rect x="320" y="76" width="4" height="4" fill="#e0483e"/><rect x="344" y="80" width="4" height="4" fill="#e0483e"/>
+  <use href="#plant" x="412" y="72"/>
+
+  <!-- TEST: terminal cabinet with lamp -->
+  <rect x="452" y="68" width="164" height="56" fill="#2b2f3a"/>
+  <rect x="452" y="120" width="164" height="4" fill="#161920"/>
+  <rect x="460" y="76" width="104" height="36" fill="#0d1f15"/>
+  <rect x="460" y="76" width="104" height="4" fill="#1b3a28"/>
+  <text x="512" y="101" font-size="16" text-anchor="middle" fill="#6dff95">42/42 OK</text>
+  <circle cx="590" cy="88" r="26" fill="url(#glowG)" shape-rendering="auto"><animate attributeName="opacity" values="1;.4;1" dur="1.6s" repeatCount="indefinite"/></circle>
+  <rect x="580" y="78" width="20" height="20" fill="#6dff95"/>
+  <rect x="584" y="82" width="8" height="8" fill="#d8ffe2"/>
+  <text x="590" y="116" font-size="12" text-anchor="middle" fill="#ffd98a">TEST</text>
+
+  <!-- WRITE: workbench with monitor -->
+  <rect x="40" y="224" width="100" height="48" fill="#5a371f"/>
+  <rect x="40" y="224" width="100" height="40" fill="#8a5a2b"/>
+  <rect x="52" y="208" width="64" height="40" fill="#22222a"/>
+  <rect x="56" y="212" width="56" height="28" fill="#14202b"/>
+  <rect x="60" y="216" width="24" height="4" fill="#6dff95"/>
+  <rect x="64" y="224" width="36" height="4" fill="#ffd98a"/>
+  <rect x="64" y="232" width="20" height="4" fill="#9ff6ff"/>
+  <rect x="88" y="232" width="8" height="4" fill="#fff"><animate attributeName="opacity" values="1;0" calcMode="discrete" dur=".9s" repeatCount="indefinite"/></rect>
+  <rect x="60" y="252" width="48" height="8" fill="#e0d6c2"/>
+  <rect x="36" y="180" width="124" height="20" fill="#2a1d14"/>
+  <text x="98" y="194" font-size="12" text-anchor="middle" fill="#9ff6ff">passive-tree.ts</text>
+  <rect x="44" y="276" width="52" height="16" fill="#2a1d14"/>
+  <text x="70" y="288" font-size="12" text-anchor="middle" fill="#ffd98a">WRITE</text>
+  <use href="#floorlamp" x="204" y="212"/>
+
+  <!-- WEB: radio mast -->
+  <rect x="44" y="392" width="48" height="12" fill="#5d6470"/>
+  <rect x="64" y="320" width="8" height="72" fill="#b9bec9"/>
+  <rect x="56" y="344" width="24" height="4" fill="#8a909c"/>
+  <rect x="52" y="368" width="32" height="4" fill="#8a909c"/>
+  <rect x="64" y="312" width="8" height="8" fill="#ff5a4d"><animate attributeName="opacity" values="1;.2" calcMode="discrete" dur="1.2s" repeatCount="indefinite"/></rect>
+  <g fill="#9ff6ff">
+    <rect x="80" y="308" width="4" height="16"><animate attributeName="opacity" values="1;0;0;1" calcMode="discrete" dur="1.6s" repeatCount="indefinite"/></rect>
+    <rect x="92" y="304" width="4" height="24"><animate attributeName="opacity" values="0;1;0;0" calcMode="discrete" dur="1.6s" repeatCount="indefinite"/></rect>
+    <rect x="104" y="300" width="4" height="32" opacity=".9"><animate attributeName="opacity" values="1;0;1;0" calcMode="discrete" dur="1.6s" repeatCount="indefinite"/></rect>
+    <rect x="52" y="308" width="4" height="16"><animate attributeName="opacity" values="1;0;0;1" calcMode="discrete" dur="1.6s" repeatCount="indefinite"/></rect>
+    <rect x="40" y="304" width="4" height="24"><animate attributeName="opacity" values="0;1;0;0" calcMode="discrete" dur="1.6s" repeatCount="indefinite"/></rect>
+    <rect x="28" y="300" width="4" height="32"><animate attributeName="opacity" values="1;0;1;0" calcMode="discrete" dur="1.6s" repeatCount="indefinite"/></rect>
+  </g>
+  <rect x="44" y="408" width="40" height="16" fill="#2a1d14"/>
+  <text x="64" y="420" font-size="12" text-anchor="middle" fill="#ffd98a">WEB</text>
+
+  <!-- SHIP: dock with conveyor through the wall -->
+  <rect x="628" y="368" width="8" height="44" fill="#120c08"/>
+  <rect x="420" y="372" width="216" height="36" fill="#22222a"/>
+  <rect x="420" y="376" width="216" height="28" fill="#3b3b46"/>
+  <g clip-path="url(#belt)">
+    <g fill="#50505e">
+      <animateTransform attributeName="transform" type="translate" values="0 0;16 0" dur=".8s" repeatCount="indefinite"/>
+      <rect x="404" y="376" width="4" height="28"/><rect x="420" y="376" width="4" height="28"/><rect x="436" y="376" width="4" height="28"/>
+      <rect x="452" y="376" width="4" height="28"/><rect x="468" y="376" width="4" height="28"/><rect x="484" y="376" width="4" height="28"/>
+      <rect x="500" y="376" width="4" height="28"/><rect x="516" y="376" width="4" height="28"/><rect x="532" y="376" width="4" height="28"/>
+      <rect x="548" y="376" width="4" height="28"/><rect x="564" y="376" width="4" height="28"/><rect x="580" y="376" width="4" height="28"/>
+      <rect x="596" y="376" width="4" height="28"/><rect x="612" y="376" width="4" height="28"/><rect x="628" y="376" width="4" height="28"/>
+    </g>
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0 0;176 0;-110 0;0 0" keyTimes="0;.62;.62;1" dur="7s" repeatCount="indefinite"/>
+      <use href="#crate" x="476" y="378"/>
+      <rect x="464" y="352" width="60" height="18" fill="#3d2787"/>
+      <text x="494" y="365" font-size="12" text-anchor="middle" fill="#fff3b0">PR #128</text>
+    </g>
+  </g>
+  <use href="#crate" x="432" y="410"/>
+  <use href="#crate" x="472" y="410"/>
+  <use href="#crate" x="452" y="394" opacity="0"/>
+  <rect x="572" y="412" width="44" height="16" fill="#2a1d14"/>
+  <text x="594" y="424" font-size="12" text-anchor="middle" fill="#ffd98a">SHIP</text>
+  <use href="#floorlamp" x="396" y="372"/>
+
+  <!-- planning table with the passive tree -->
+  <rect x="516" y="216" width="96" height="72" fill="#5a371f"/>
+  <rect x="516" y="216" width="96" height="64" fill="#2b2437"/>
+  <g fill="#6a5a8a">
+    <rect x="540" y="232" width="48" height="4"/><rect x="560" y="232" width="4" height="36"/>
+    <rect x="532" y="252" width="64" height="4"/><rect x="540" y="232" width="4" height="24"/><rect x="584" y="232" width="4" height="24"/>
+  </g>
+  <g fill="#ffd36e">
+    <rect x="556" y="228" width="12" height="12"/><rect x="536" y="228" width="8" height="8"/><rect x="584" y="228" width="8" height="8"/>
+    <rect x="528" y="248" width="8" height="8"/><rect x="592" y="248" width="8" height="8"/><rect x="556" y="264" width="12" height="8"/>
+  </g>
+  <rect x="556" y="248" width="12" height="12" fill="#9ff6ff"><animate attributeName="opacity" values="1;.3;1" dur="2s" repeatCount="indefinite"/></rect>
+  <!-- cat on the rug -->
+  <g fill="#2b2530">
+    <rect x="260" y="276" width="20" height="12"/><rect x="276" y="268" width="12" height="12"/>
+    <rect x="276" y="264" width="4" height="4"/><rect x="284" y="264" width="4" height="4"/>
+    <rect x="252" y="280" width="8" height="4"><animate attributeName="y" values="280;276;280" calcMode="discrete" dur="1.4s" repeatCount="indefinite"/></rect>
+  </g>
+  <rect x="280" y="272" width="4" height="4" fill="#ffe08a"/>
+
+  <!-- ============ characters ============ -->
+  <!-- sonnet-1 at the workbench -->
+  <g transform="translate(148 216)">
+    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4" calcMode="discrete" dur=".6s" repeatCount="indefinite"/>
+      <use href="#sonnet" transform="scale(4)"/></g>
+    <rect x="-18" y="52" width="68" height="16" fill="#2a1d14" opacity=".9"/>
+    <text x="16" y="64" font-size="12" text-anchor="middle" fill="#ffe9c9">sonnet-1</text>
+  </g>
+  <!-- sonnet-2 at the test terminal -->
+  <g transform="translate(496 132)">
+    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0;0 0" calcMode="discrete" dur="1.6s" repeatCount="indefinite"/>
+      <use href="#sonnet" transform="scale(4)"/></g>
+    <rect x="-18" y="52" width="68" height="16" fill="#2a1d14" opacity=".9"/>
+    <text x="16" y="64" font-size="12" text-anchor="middle" fill="#ffe9c9">sonnet-2</text>
+  </g>
+  <!-- sonnet-3 at the mast -->
+  <g transform="translate(116 344)">
+    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -4" calcMode="discrete" dur="2.1s" repeatCount="indefinite"/>
+      <use href="#sonnet" transform="scale(4)"/></g>
+    <rect x="-18" y="52" width="68" height="16" fill="#2a1d14" opacity=".9"/>
+    <text x="16" y="64" font-size="12" text-anchor="middle" fill="#ffe9c9">sonnet-3</text>
+  </g>
+  <!-- Fable on the rug, handing out an order -->
+  <g transform="translate(300 216)">
+    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0;0 0;0 0" calcMode="discrete" dur="2.5s" repeatCount="indefinite"/>
+      <use href="#fable" transform="scale(5)"/></g>
+    <rect x="-8" y="64" width="56" height="18" fill="#3d2787"/>
+    <text x="20" y="77" font-size="13" text-anchor="middle" fill="#fff3b0">Fable</text>
+  </g>
+  <rect x="212" y="140" width="220" height="32" fill="#2a1d14"/>
+  <rect x="216" y="144" width="212" height="24" fill="#fff8e6"/>
+  <rect x="316" y="172" width="12" height="8" fill="#2a1d14"/>
+  <rect x="320" y="168" width="4" height="8" fill="#fff8e6"/>
+  <text x="322" y="161" font-size="12" text-anchor="middle" fill="#2a1d14">sonnet-4: fix flaky import</text>
+  <!-- sonnet-4 walks its report over to Fable and back -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="436 268;356 228;356 228;452 292;436 268" keyTimes="0;.3;.5;.85;1" dur="10s" repeatCount="indefinite"/>
+    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4" calcMode="discrete" dur=".4s" repeatCount="indefinite"/>
+      <use href="#sonnet" transform="scale(4)"/>
+      <rect x="28" y="20" width="12" height="16" fill="#fff8e6"/>
+      <rect x="32" y="24" width="4" height="4" fill="#8a909c"/>
+    </g>
+    <rect x="-18" y="52" width="68" height="16" fill="#2a1d14" opacity=".9"/>
+    <text x="16" y="64" font-size="12" text-anchor="middle" fill="#ffe9c9">sonnet-4</text>
+  </g>
+
+  <!-- ============ TCG Scanner furniture ============ -->
+  <rect x="668" y="76" width="112" height="20" fill="#2a1d14"/>
+  <text x="724" y="90" font-size="12" text-anchor="middle" fill="#ffd98a">TCG SCANNER</text>
+  <rect x="808" y="108" width="108" height="48" fill="#5a371f"/>
+  <rect x="808" y="108" width="108" height="40" fill="#8a5a2b"/>
+  <rect x="816" y="116" width="12" height="16" fill="#e8c15a"/><rect x="832" y="120" width="12" height="16" fill="#c8553d"/>
+  <rect x="876" y="116" width="12" height="16" fill="#4f8fba"/><rect x="892" y="124" width="12" height="16" fill="#e9dcc2"/>
+  <rect x="852" y="116" width="16" height="24" fill="#9ff6ff" opacity=".7"><animate attributeName="opacity" values=".7;.2;.7" dur="1.8s" repeatCount="indefinite"/></rect>
+  <rect x="856" y="120" width="8" height="12" fill="#8a5fb5"/>
+  <rect x="844" y="100" width="32" height="12" fill="#5d6470"/>
+  <rect x="676" y="200" width="128" height="28" fill="url(#cards)"/>
+  <rect x="868" y="208" width="64" height="16" fill="#2a1d14"/>
+  <text x="900" y="220" font-size="12" text-anchor="middle" fill="#ffe9c9">2 agents</text>
+  <g transform="translate(884 160)"><use href="#sonnet" transform="scale(3)"/></g>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="704 152;704 152;780 116;780 116;704 152" keyTimes="0;.15;.5;.7;1" dur="8s" repeatCount="indefinite"/>
+    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4" calcMode="discrete" dur=".4s" repeatCount="indefinite"/>
+      <use href="#sonnet" transform="scale(3)"/>
+      <rect x="20" y="16" width="8" height="12" fill="#e8c15a"/></g>
+  </g>
+
+  <!-- ============ News Aggregator furniture ============ -->
+  <rect x="668" y="280" width="136" height="20" fill="#2a1d14"/>
+  <text x="736" y="294" font-size="12" text-anchor="middle" fill="#ffd98a">NEWS AGGREGATOR</text>
+  <rect x="824" y="292" width="96" height="60" fill="#2b2f3a"/>
+  <rect x="832" y="300" width="80" height="16" fill="#5d6470"/>
+  <rect x="832" y="300" width="80" height="4" fill="#8a909c"/>
+  <rect x="844" y="320" width="56" height="28" fill="#161920"/>
+  <rect x="848" y="320" width="48" height="12" fill="#fff8e6"><animate attributeName="height" values="4;12;20;28" calcMode="discrete" dur="2.4s" repeatCount="indefinite"/></rect>
+  <rect x="852" y="324" width="24" height="4" fill="#8a909c"/>
+  <rect x="676" y="400" width="24" height="24" fill="#e0d6c2"/><rect x="676" y="408" width="24" height="4" fill="#8a909c"/><rect x="676" y="416" width="24" height="4" fill="#8a909c"/>
+  <rect x="708" y="408" width="24" height="16" fill="#e0d6c2"/><rect x="708" y="416" width="24" height="4" fill="#8a909c"/>
+  <rect x="872" y="412" width="60" height="16" fill="#2a1d14"/>
+  <text x="902" y="424" font-size="12" text-anchor="middle" fill="#ffe9c9">1 agent</text>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="792 336;744 372;744 372;792 336;792 336" keyTimes="0;.4;.55;.9;1" dur="9s" repeatCount="indefinite"/>
+    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4" calcMode="discrete" dur=".4s" repeatCount="indefinite"/>
+      <use href="#sonnet" transform="scale(3)"/>
+      <rect x="20" y="16" width="12" height="8" fill="#fff8e6"/></g>
+  </g>
+
+  <!-- ============ HUD top ============ -->
+  <rect width="960" height="44" fill="#2a1d14"/>
+  <rect y="40" width="960" height="4" fill="#5a3b22"/>
+  <rect x="20" y="12" width="16" height="16" fill="#e0483e"/><rect x="24" y="8" width="8" height="24" fill="#e0483e"/>
+  <rect x="24" y="12" width="4" height="4" fill="#ff9a8a"/>
+  <text x="48" y="28" font-size="18" fill="#ffd98a">PoE2 BUILD PLANNER</text>
+  <text x="268" y="27" font-size="14" fill="#e8cfa8">Goal: import passive tree v0.4</text>
+  <rect x="788" y="8" width="156" height="24" fill="#3a1414"/>
+  <rect x="796" y="16" width="8" height="8" fill="#ff5a4d"><animate attributeName="opacity" values="1;.2" calcMode="discrete" dur="1s" repeatCount="indefinite"/></rect>
+  <text x="812" y="25" font-size="13" fill="#ffe9c9">LIVE · 30s delay</text>
+
+  <!-- ============ HUD bottom: counters and ticker ============ -->
+  <rect y="452" width="960" height="88" fill="#2a1d14"/>
+  <rect y="452" width="960" height="4" fill="#5a3b22"/>
+  <g font-size="22" text-anchor="middle" fill="#ffd98a">
+    <rect x="16" y="464" width="84" height="64" fill="#3a2616"/><text x="58" y="494">14</text>
+    <rect x="108" y="464" width="84" height="64" fill="#3a2616"/><text x="150" y="494">312</text>
+    <rect x="200" y="464" width="84" height="64" fill="#3a2616"/><text x="242" y="494">3</text>
+    <rect x="292" y="464" width="84" height="64" fill="#3a2616"/><text x="334" y="494">9</text>
+  </g>
+  <g font-size="12" text-anchor="middle" fill="#c9a77a">
+    <text x="58" y="516">Commits</text><text x="150" y="516">Tests</text><text x="242" y="516">PRs</text><text x="334" y="516">Agents</text>
+  </g>
+  <rect x="392" y="464" width="552" height="64" fill="#1b1410"/>
+  <rect x="404" y="472" width="8" height="8" fill="#6dff95"/>
+  <text x="420" y="481" font-size="13" fill="#ffe9c9">sonnet-2 ran tests · 42/42 green</text>
+  <rect x="404" y="492" width="8" height="8" fill="#a892f2"/>
+  <text x="420" y="501" font-size="13" fill="#d9c3a0">PR #128 merged</text>
+  <rect x="404" y="512" width="8" height="8" fill="#ffd98a"/>
+  <text x="420" y="521" font-size="13" fill="#a88f6c">Fable spawned sonnet-4 · fix flaky import</text>
+  <g font-size="12" text-anchor="end" fill="#7a6248">
+    <text x="932" y="481">now</text><text x="932" y="501">1m</text><text x="932" y="521">2m</text>
+  </g>
+</svg>

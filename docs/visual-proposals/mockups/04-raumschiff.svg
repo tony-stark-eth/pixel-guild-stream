@@ -1,0 +1,280 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="monospace" font-size="12">
+<title>Look 04 · Raumschiff</title>
+<defs>
+  <linearGradient id="sp" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#040714"/><stop offset="1" stop-color="#101c3c"/>
+  </linearGradient>
+  <radialGradient id="neb1"><stop offset="0" stop-color="#6a3fa0" stop-opacity=".45"/><stop offset="1" stop-color="#6a3fa0" stop-opacity="0"/></radialGradient>
+  <radialGradient id="neb2"><stop offset="0" stop-color="#1f8fa3" stop-opacity=".35"/><stop offset="1" stop-color="#1f8fa3" stop-opacity="0"/></radialGradient>
+  <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8f9db3"/><stop offset=".18" stop-color="#66758d"/><stop offset="1" stop-color="#3f4b61"/>
+  </linearGradient>
+  <linearGradient id="room" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffeec4"/><stop offset="1" stop-color="#f0b96a"/>
+  </linearGradient>
+  <linearGradient id="roomg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#e9f7d2"/><stop offset="1" stop-color="#c9d98a"/>
+  </linearGradient>
+  <linearGradient id="flame" x1="1" y1="0" x2="0" y2="0">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="#8be9ff"/><stop offset="1" stop-color="#2a6cff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#bff6ff"/><stop offset="1" stop-color="#3fb6d8"/>
+  </linearGradient>
+  <pattern id="st1" width="160" height="120" patternUnits="userSpaceOnUse">
+    <circle cx="12" cy="20" r="1" fill="#fff"/><circle cx="60" cy="92" r=".8" fill="#cfe2ff"/>
+    <circle cx="110" cy="40" r="1.2" fill="#fff"/><circle cx="141" cy="101" r=".7" fill="#fff"/>
+    <circle cx="85" cy="12" r=".6" fill="#ffe9c4"/><circle cx="31" cy="70" r=".9" fill="#cfe2ff"/>
+  </pattern>
+  <pattern id="st2" width="220" height="170" patternUnits="userSpaceOnUse">
+    <circle cx="20" cy="150" r="1.5" fill="#cfe2ff"/><circle cx="120" cy="30" r="1.2" fill="#fff"/>
+    <circle cx="190" cy="110" r="1.7" fill="#ffe9c4"/><circle cx="70" cy="80" r=".9" fill="#fff"/>
+  </pattern>
+  <pattern id="lights" width="11" height="11" patternUnits="userSpaceOnUse">
+    <circle cx="5.5" cy="5.5" r="3.5" fill="#4fe38a"/><circle cx="4.5" cy="4.5" r="1.2" fill="#d6ffe4"/>
+  </pattern>
+  <pattern id="hazard" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="10" height="10" fill="#f4b942"/><rect width="5" height="10" fill="#1a2233"/>
+  </pattern>
+  <!-- crew member, origin at the feet, facing right; accent via color -->
+  <g id="crew">
+    <rect x="-10" y="-23" width="6" height="13" rx="2" fill="#8795ab"/>
+    <rect x="-6" y="-8" width="5" height="8" rx="2" fill="#aab6c8"/>
+    <rect x="1" y="-8" width="5" height="8" rx="2" fill="#c3cddb"/>
+    <rect x="-7" y="-23" width="14" height="17" rx="5" fill="#eef2f7"/>
+    <rect x="-7" y="-17" width="14" height="3" fill="currentColor"/>
+    <circle cx="0" cy="-28" r="8" fill="#f8fafc" stroke="#9aa9bd"/>
+    <rect x="-2" y="-32" width="10" height="7" rx="3.5" fill="#16324f"/>
+    <rect x="3" y="-31" width="3" height="2" rx="1" fill="#7fd6ff"/>
+    <rect x="4" y="-20" width="8" height="4" rx="2" fill="#eef2f7"/>
+  </g>
+  <g id="mini">
+    <polygon points="-52,-5 -40,-9 -40,9 -52,5" fill="#8be9ff" opacity=".8"/>
+    <polygon points="-40,-9 18,-11 42,0 18,11 -40,9" fill="#56657c" stroke="#8f9db3"/>
+    <rect x="-28" y="-4" width="9" height="8" fill="#ffd98a"/><rect x="-13" y="-4" width="9" height="8" fill="#ffd98a"/>
+    <rect x="2" y="-4" width="9" height="8" fill="#ffd98a"/><polygon points="20,-5 34,0 20,5" fill="url(#glass)"/>
+  </g>
+  <g id="crate"><rect width="22" height="20" fill="#b8793a" stroke="#6e4319"/><path d="M0,0L22,20M22,0L0,20" stroke="#6e4319"/></g>
+  <g id="server">
+    <rect width="26" height="76" rx="3" fill="#232d47"/>
+    <rect x="4" y="8" width="18" height="5" fill="#5fe0ff"/><rect x="4" y="20" width="18" height="5" fill="#5fe0ff" opacity=".6"/>
+    <rect x="4" y="32" width="18" height="5" fill="#9b8cff"/><rect x="4" y="44" width="18" height="5" fill="#5fe0ff"/>
+    <rect x="4" y="56" width="18" height="5" fill="#5fe0ff" opacity=".5"/>
+  </g>
+</defs>
+
+<!-- space -->
+<rect width="960" height="540" fill="url(#sp)"/>
+<ellipse cx="130" cy="330" rx="280" ry="180" fill="url(#neb1)"/>
+<ellipse cx="820" cy="150" rx="260" ry="170" fill="url(#neb2)"/>
+<rect width="1120" height="540" fill="url(#st1)">
+  <animateTransform attributeName="transform" type="translate" from="0 0" to="-160 0" dur="40s" repeatCount="indefinite"/>
+</rect>
+<rect width="1180" height="540" fill="url(#st2)">
+  <animateTransform attributeName="transform" type="translate" from="0 0" to="-220 0" dur="22s" repeatCount="indefinite"/>
+</rect>
+<circle cx="812" cy="60" r="1.6" fill="#fff"><animate attributeName="opacity" values="1;.2;1" dur="3s" repeatCount="indefinite"/></circle>
+<circle cx="64" cy="250" r="1.8" fill="#fff"><animate attributeName="opacity" values=".3;1;.3" dur="4s" repeatCount="indefinite"/></circle>
+<!-- ringed planet -->
+<g transform="translate(560,62)">
+  <circle r="24" fill="#b06a8a"/><path d="M-24,0 A24,24 0 0 0 24,0 A24,10 0 0 1 -24,0" fill="#8b4d72"/>
+  <ellipse rx="40" ry="8" fill="none" stroke="#e6c3a8" stroke-width="3" transform="rotate(-16)" opacity=".8"/>
+</g>
+
+<!-- escort ships: the other two projects -->
+<g>
+  <animateTransform attributeName="transform" type="translate" values="0 0;0 4;0 0" dur="6s" repeatCount="indefinite"/>
+  <use href="#mini" x="882" y="86"/>
+  <text x="882" y="116" text-anchor="middle" fill="#a9c3e6" stroke="#0a1226" stroke-width="4" paint-order="stroke">TCG Scanner</text>
+</g>
+<g>
+  <animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="7s" repeatCount="indefinite"/>
+  <use href="#mini" x="92" y="402"/>
+  <text x="92" y="432" text-anchor="middle" fill="#a9c3e6" stroke="#0a1226" stroke-width="4" paint-order="stroke">News Aggregator</text>
+</g>
+
+<!-- engines -->
+<g transform="translate(150,180)"><polygon points="0,-26 0,26 -100,0" fill="url(#flame)">
+  <animateTransform attributeName="transform" type="scale" values="1 1;1.18 .9;.94 1.05;1 1" dur=".5s" repeatCount="indefinite"/></polygon></g>
+<g transform="translate(150,306)"><polygon points="0,-26 0,26 -100,0" fill="url(#flame)">
+  <animateTransform attributeName="transform" type="scale" values="1.1 .95;.95 1;1.2 .9;1.1 .95" dur=".6s" repeatCount="indefinite"/></polygon></g>
+<polygon points="182,148 150,140 150,220 182,212" fill="#3a465c" stroke="#8f9db3"/>
+<polygon points="182,274 150,266 150,346 182,338" fill="#3a465c" stroke="#8f9db3"/>
+<polygon points="200,118 156,82 246,118" fill="#56657c" stroke="#8f9db3"/>
+<polygon points="200,368 156,404 246,368" fill="#465469" stroke="#8f9db3"/>
+
+<!-- comms dish on the hull -->
+<rect x="328" y="94" width="5" height="24" fill="#8f9db3"/>
+<g transform="translate(330,92) rotate(40)">
+  <path d="M-20,0 Q0,-22 20,0 Z" fill="#dfe7f1" stroke="#8f9db3"/><line x1="0" y1="-8" x2="0" y2="-18" stroke="#dfe7f1" stroke-width="2"/>
+  <circle cy="-19" r="3" fill="#ff7a59"/>
+  <g fill="none" stroke="#8be9ff" stroke-width="2" stroke-linecap="round">
+    <path d="M-8,-27 Q0,-33 8,-27"><animate attributeName="opacity" values="1;.1;1" dur="1.8s" repeatCount="indefinite"/></path>
+    <path d="M-13,-35 Q0,-45 13,-35"><animate attributeName="opacity" values=".1;1;.1" dur="1.8s" repeatCount="indefinite"/></path>
+    <path d="M-18,-43 Q0,-57 18,-43" opacity=".6"><animate attributeName="opacity" values=".6;.1;1;.6" dur="1.8s" repeatCount="indefinite"/></path>
+  </g>
+</g>
+
+<!-- hull -->
+<path d="M196,116 L730,116 C800,120 852,185 856,243 C852,301 800,366 730,370 L196,370 Q180,370 180,354 L180,132 Q180,116 196,116 Z" fill="url(#hull)" stroke="#aab7cb" stroke-width="2"/>
+<path d="M186,123 L728,123" stroke="#ff7a59" stroke-width="3"/>
+<!-- rooms -->
+<rect x="196" y="130" width="172" height="106" fill="url(#room)"/>
+<rect x="408" y="130" width="164" height="106" fill="#dfeaf6"/>
+<path d="M576,130 L724,130 C780,134 824,185 830,236 L576,236 Z" fill="url(#room)"/>
+<rect x="196" y="250" width="172" height="106" fill="url(#room)"/>
+<rect x="408" y="250" width="164" height="106" fill="url(#roomg)"/>
+<path d="M576,250 L830,250 C824,301 780,352 724,356 L576,356 Z" fill="url(#room)"/>
+<rect x="372" y="130" width="32" height="226" fill="#1f2940"/>
+<g fill="#f3c98a">
+  <rect x="368" y="196" width="4" height="40"/><rect x="404" y="196" width="4" height="40"/><rect x="572" y="196" width="4" height="40"/>
+  <rect x="368" y="316" width="4" height="40"/><rect x="404" y="316" width="4" height="40"/><rect x="572" y="316" width="4" height="40"/>
+</g>
+<!-- floors -->
+<g fill="#7b5a3a" opacity=".55">
+  <rect x="196" y="232" width="172" height="4"/><rect x="408" y="232" width="164" height="4"/><rect x="576" y="232" width="254" height="4"/>
+  <rect x="196" y="352" width="172" height="4"/><rect x="408" y="352" width="164" height="4"/><rect x="576" y="352" width="20" height="4"/><rect x="664" y="352" width="62" height="4"/>
+</g>
+<!-- nose window -->
+<path d="M724,130 C780,134 824,185 830,236" fill="none" stroke="url(#glass)" stroke-width="7" stroke-linecap="round"/>
+<path d="M830,250 C824,301 780,352 724,356" fill="none" stroke="#8f9db3" stroke-width="4"/>
+<!-- ladder -->
+<g stroke="#d9b25c" stroke-width="2">
+  <path d="M380,138 V356 M396,138 V356"/>
+  <path d="M380,150H396M380,166H396M380,182H396M380,198H396M380,214H396M380,230H396M380,246H396M380,262H396M380,278H396M380,294H396M380,310H396M380,326H396M380,342H396"/>
+</g>
+<!-- room labels -->
+<g font-weight="bold" fill="#7a4e1d">
+  <text x="203" y="145">COMMS · web</text>
+  <text x="415" y="145" fill="#3a5878">DATA CORE · read</text>
+  <text x="583" y="145">BRIDGE · lead</text>
+  <text x="203" y="265">ENGINEERING · write</text>
+  <text x="415" y="265" fill="#4a6a1e">TEST LAB · test</text>
+  <text x="583" y="265">CARGO BAY · git</text>
+</g>
+
+<!-- COMMS -->
+<rect x="206" y="160" width="66" height="42" rx="3" fill="#16324f" stroke="#5a6b84" stroke-width="2"/>
+<circle cx="239" cy="181" r="13" fill="none" stroke="#8be9ff" stroke-width="1.5"/>
+<path d="M226,181H252M239,168V194M231,171Q239,181 231,191M247,171Q239,181 247,191" fill="none" stroke="#8be9ff"/>
+<circle cx="239" cy="181" r="13" fill="none" stroke="#fff" stroke-width="1.5" opacity=".7">
+  <animate attributeName="r" values="3;16" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0" dur="2s" repeatCount="indefinite"/></circle>
+<rect x="204" y="208" width="84" height="24" rx="3" fill="#6f7f97"/>
+<rect x="210" y="212" width="20" height="5" fill="#ff7a59"/><rect x="236" y="212" width="20" height="5" fill="#8be9ff"/><rect x="262" y="212" width="20" height="5" fill="#4fe38a"/>
+<use href="#crew" transform="translate(312,236) scale(-1,1)" color="#2ec4b6"/>
+<rect x="282" y="182" width="64" height="16" rx="3" fill="#0b1226" opacity=".85"/><text x="314" y="194" text-anchor="middle" fill="#bff3f6">sonnet-3</text>
+
+<!-- DATA CORE -->
+<use href="#server" x="418" y="156"/><use href="#server" x="450" y="156"/><use href="#server" x="482" y="156"/>
+<rect x="454" y="188" width="18" height="5" fill="#fff"><animate attributeName="opacity" values="1;.1;1" dur="1.3s" repeatCount="indefinite"/></rect>
+<rect x="486" y="164" width="18" height="5" fill="#fff"><animate attributeName="opacity" values=".1;1;.1" dur="1.7s" repeatCount="indefinite"/></rect>
+<rect x="528" y="184" width="36" height="26" rx="2" fill="#16324f" stroke="#5a6b84" stroke-width="2"/>
+<path d="M533,191H558M533,197H552M533,203H556" stroke="#8be9ff" stroke-width="2"/>
+<rect x="524" y="212" width="44" height="20" rx="2" fill="#8c9bb2"/>
+
+<!-- BRIDGE -->
+<rect x="722" y="196" width="26" height="36" rx="6" fill="#7b2f3a"/><rect x="712" y="216" width="40" height="12" rx="5" fill="#9a3d49"/><rect x="728" y="226" width="8" height="8" fill="#5a6b84"/>
+<polygon points="768,232 776,204 818,204 826,232" fill="#6f7f97"/>
+<rect x="780" y="208" width="34" height="8" rx="2" fill="#16324f"/><circle cx="786" cy="212" r="2" fill="#4fe38a"/><circle cx="794" cy="212" r="2" fill="#ff7a59"/><circle cx="802" cy="212" r="2" fill="#8be9ff"/>
+<g transform="translate(688,236) scale(-1.35,1.35)">
+  <path d="M-8,-22 L-17,-1 L-5,-6 Z" fill="#b5332e"/>
+  <use href="#crew" color="#f4b942"/>
+  <path d="M-5,-35 L0,-44 L5,-35 Z" fill="#f4b942"/><circle cx="-2" cy="-11" r="1.8" fill="#f4b942"/>
+  <rect x="12" y="-25" width="9" height="11" rx="1.5" fill="#8be9ff" stroke="#fff" stroke-width=".8">
+    <animate attributeName="opacity" values="1;.5;1" dur="1.2s" repeatCount="indefinite"/></rect>
+</g>
+<rect x="664" y="170" width="48" height="16" rx="3" fill="#f4b942"/><text x="688" y="182" text-anchor="middle" fill="#2b1d00" font-weight="bold">Fable</text>
+<rect x="584" y="151" width="92" height="16" rx="8" fill="#0b1226" stroke="#8be9ff"/><text x="630" y="163" text-anchor="middle" fill="#8be9ff">▸ new order</text>
+<path d="M660,167 L668,176" stroke="#8be9ff"/>
+
+<!-- ENGINEERING -->
+<rect x="200" y="272" width="114" height="58" rx="3" fill="#16324f" stroke="#5a6b84" stroke-width="2"/>
+<rect x="200" y="272" width="114" height="17" rx="3" fill="#24476b"/>
+<text x="204" y="285" fill="#ffe9a8">passive-tree.ts</text>
+<g stroke-width="3" stroke-linecap="round">
+  <path d="M208,298H250" stroke="#ff9f6e"/><path d="M216,306H284" stroke="#8be9ff"/><path d="M216,314H262" stroke="#b6f09c"/><path d="M208,322H236" stroke="#ff9f6e"/>
+</g>
+<rect x="266" y="311" width="7" height="7" fill="#fff"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>
+<rect x="206" y="332" width="104" height="20" rx="2" fill="#8c9bb2"/><rect x="250" y="328" width="14" height="6" fill="#5a6b84"/>
+<use href="#crew" transform="translate(338,356) scale(-1,1)" color="#2ec4b6"/>
+<g fill="#ffd166"><circle cx="322" cy="336" r="2"><animate attributeName="cy" values="336;326;336" dur=".8s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur=".8s" repeatCount="indefinite"/></circle>
+<circle cx="318" cy="340" r="1.5"><animate attributeName="cx" values="318;310;318" dur=".6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur=".6s" repeatCount="indefinite"/></circle></g>
+<rect x="304" y="302" width="64" height="16" rx="3" fill="#0b1226" opacity=".85"/><text x="336" y="314" text-anchor="middle" fill="#bff3f6">sonnet-1</text>
+
+<!-- TEST LAB -->
+<rect x="413" y="270" width="83" height="72" rx="3" fill="#16261f" stroke="#5a6b84" stroke-width="2"/>
+<rect x="416" y="273" width="77" height="66" fill="url(#lights)"/>
+<circle cx="476.500" cy="333.500" r="3.500" fill="#fff"><animate attributeName="opacity" values="0;.9;0" dur="1.1s" repeatCount="indefinite"/></circle>
+<circle cx="432.500" cy="289.500" r="3.500" fill="#fff"><animate attributeName="opacity" values=".9;0;.9" dur="1.6s" repeatCount="indefinite"/></circle>
+<rect x="502" y="272" width="66" height="26" rx="3" fill="#0d1f17" stroke="#4fe38a"/>
+<text x="535" y="291" text-anchor="middle" font-size="18" font-weight="bold" fill="#6dff9e">42/42</text>
+<use href="#crew" transform="translate(534,356) scale(-1,1)" color="#2ec4b6"/>
+<rect x="502" y="302" width="64" height="16" rx="3" fill="#0b1226" opacity=".85"/><text x="534" y="314" text-anchor="middle" fill="#bff3f6">sonnet-2</text>
+
+<!-- CARGO BAY -->
+<path d="M590,274H740" stroke="#5a6b84" stroke-width="4"/>
+<path d="M630,276V300M622,300H638M622,300V310M638,300V310" stroke="#5a6b84" stroke-width="3" fill="none"/>
+<use href="#crate" x="672" y="332"/><use href="#crate" x="697" y="332"/><use href="#crate" x="684" y="311"/><use href="#crate" x="736" y="318" transform="rotate(8 747 328)"/>
+<rect x="648" y="284" width="88" height="18" rx="3" fill="#16324f" stroke="#5a6b84"/><text x="692" y="297" text-anchor="middle" fill="#ffd166">ship ▸ main</text>
+<rect x="596" y="352" width="68" height="18" fill="#0b1226"/>
+<rect x="588" y="352" width="8" height="18" fill="url(#hazard)"/><rect x="664" y="352" width="8" height="18" fill="url(#hazard)"/>
+<circle cx="630" cy="344" r="4" fill="#ff7a59"><animate attributeName="opacity" values="1;.2;1" dur=".9s" repeatCount="indefinite"/></circle>
+
+<!-- travelling crew -->
+<g><animateTransform attributeName="transform" type="translate" values="470,236;618,236;618,236;470,236;470,236" keyTimes="0;.45;.6;.95;1" dur="10s" begin="-3s" repeatCount="indefinite"/>
+  <g><animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1" keyTimes="0;.6;1" calcMode="discrete" dur="10s" begin="-3s" repeatCount="indefinite"/>
+    <use href="#crew" color="#2ec4b6"/>
+    <rect x="9" y="-29" width="9" height="12" rx="1" fill="#fff" stroke="#9aa9bd"><animate attributeName="opacity" values="1;0;1" keyTimes="0;.5;1" calcMode="discrete" dur="10s" begin="-3s" repeatCount="indefinite"/></rect>
+  </g>
+  <rect x="-32" y="-54" width="64" height="16" rx="3" fill="#0b1226" opacity=".85"/><text y="-42" text-anchor="middle" fill="#bff3f6">sonnet-4</text>
+</g>
+<g><animateTransform attributeName="transform" type="translate" values="388,352;388,238;388,238;388,352;388,352" keyTimes="0;.45;.5;.95;1" dur="8s" begin="-2s" repeatCount="indefinite"/>
+  <use href="#crew" color="#8a9bb5" transform="scale(.9)"/></g>
+<g><animateTransform attributeName="transform" type="translate" values="582,356;446,356;446,356;582,356;582,356" keyTimes="0;.45;.5;.95;1" dur="9s" begin="0s" repeatCount="indefinite"/>
+  <g><animateTransform attributeName="transform" type="scale" values="-1 1;1 1;-1 1" keyTimes="0;.5;1" calcMode="discrete" dur="9s" begin="0s" repeatCount="indefinite"/>
+    <use href="#crew" color="#8a9bb5"/><rect x="9" y="-26" width="11" height="10" fill="#b8793a" stroke="#6e4319"/></g>
+</g>
+
+<!-- pod PR #128 leaving the airlock -->
+<g transform="translate(606,384)">
+  <g><animateMotion path="M0,0 L250,48" dur="7s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="1;1;0" keyTimes="0;.8;1" dur="7s" repeatCount="indefinite"/>
+    <g transform="rotate(8)">
+      <polygon points="0,4 0,18 -26,11" fill="url(#flame)"><animate attributeName="opacity" values="1;.5;1" dur=".4s" repeatCount="indefinite"/></polygon>
+      <rect width="80" height="22" rx="11" fill="#eef2f7" stroke="#8f9db3" stroke-width="1.5"/>
+      <rect x="62" y="5" width="12" height="12" rx="6" fill="url(#glass)"/>
+      <rect y="8" width="5" height="6" fill="#ff7a59"/>
+      <text x="33" y="15.500" text-anchor="middle" font-weight="bold" fill="#16324f">PR #128</text>
+    </g>
+  </g>
+</g>
+
+<!-- HUD: ship console overlays -->
+<polygon points="16,14 336,14 348,26 348,64 16,64" fill="#07182a" opacity=".88" stroke="#39d0d8"/>
+<rect x="16" y="14" width="4" height="50" fill="#f4b942"/>
+<text x="30" y="36" font-family="sans-serif" font-size="17" font-weight="bold" fill="#eafcff">PoE2 BUILD PLANNER</text>
+<text x="30" y="54" fill="#7fe3e8">Goal: import passive tree v0.4</text>
+
+<rect x="800" y="14" width="144" height="24" rx="4" fill="#07182a" opacity=".88" stroke="#ff5a5a"/>
+<circle cx="814" cy="26" r="4.500" fill="#ff5a5a"><animate attributeName="opacity" values="1;.25;1" dur="1.4s" repeatCount="indefinite"/></circle>
+<text x="824" y="30" fill="#ffd9d9">LIVE · 30s delay</text>
+
+<polygon points="16,452 598,452 610,464 610,528 16,528" fill="#07182a" opacity=".9" stroke="#39d0d8"/>
+<text x="28" y="469" fill="#f4b942" font-weight="bold">SHIP LOG</text>
+<path d="M96,465H596" stroke="#39d0d8" opacity=".4"/>
+<g fill="#c8f6f8">
+  <text x="28" y="487"><tspan fill="#5aa7b0">19:42:10</tspan>  sonnet-2 ran tests · <tspan fill="#6dff9e">42/42 green</tspan></text>
+  <text x="28" y="503"><tspan fill="#5aa7b0">19:42:31</tspan>  <tspan fill="#ffd166">PR #128 merged</tspan></text>
+  <text x="28" y="519"><tspan fill="#5aa7b0">19:43:02</tspan>  Fable spawned sonnet-4 · fix flaky import</text>
+</g>
+<rect x="412" y="509" width="7" height="12" fill="#c8f6f8"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>
+
+<polygon points="624,452 944,452 944,528 636,528 624,516" fill="#07182a" opacity=".9" stroke="#39d0d8"/>
+<text x="636" y="469" fill="#f4b942" font-weight="bold">TODAY</text>
+<path d="M684,465H932" stroke="#39d0d8" opacity=".4"/>
+<g text-anchor="middle">
+  <g font-size="22" font-weight="bold" fill="#eafcff"><text x="668" y="497">14</text><text x="746" y="497">312</text><text x="824" y="497">3</text><text x="900" y="497">9</text></g>
+  <g fill="#7fe3e8"><text x="668" y="516">Commits</text><text x="746" y="516">Tests</text><text x="824" y="516">PRs</text><text x="900" y="516">Agents</text></g>
+</g>
+<path d="M707,480V520M785,480V520M862,480V520" stroke="#39d0d8" opacity=".35"/>
+</svg>
