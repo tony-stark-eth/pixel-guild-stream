@@ -1,0 +1,262 @@
+<title>Zehn Looks für den Agenten-Stream</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column of broadcast monitors. Each look is a monitor with a slate
+   label above and three notes below; a comparison table closes the page. */
+:root {
+  --bg: #eef1f4;
+  --surface: #ffffff;
+  --fg: #16212c;
+  --muted: #56646f;
+  --line: #cfd6dd;
+  --onair: #d0312d;
+  --signal: #0f7c80;
+  --bezel: #10161c;
+  --font-display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1419; --surface: #172028; --fg: #e6ecf1; --muted: #98a6b2;
+    --line: #2b3742; --onair: #ff5a52; --signal: #4fc4c4; --bezel: #05080b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1419; --surface: #172028; --fg: #e6ecf1; --muted: #98a6b2;
+  --line: #2b3742; --onair: #ff5a52; --signal: #4fc4c4; --bezel: #05080b;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--fg);
+  font: 400 1rem/1.55 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2.5rem 4rem;
+}
+.wrap { max-width: 62rem; margin-inline: auto; display: grid; gap: 3.5rem; }
+header { display: grid; gap: 1rem; }
+.eyebrow {
+  font: 500 .78rem/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--muted); display: flex; align-items: center; gap: .6rem;
+}
+.eyebrow::before {
+  content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--onair);
+}
+h1 {
+  font: 700 clamp(2rem, 5.2vw, 3.4rem)/1.04 var(--font-display);
+  letter-spacing: -.02em; margin: 0; text-wrap: balance;
+}
+.lede { max-width: 42rem; margin: 0; color: var(--muted); font-size: 1.06rem; }
+.lede strong { color: var(--fg); font-weight: 600; }
+.pick {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 4px;
+  padding: 1.25rem 1.4rem; display: grid; gap: .75rem; max-width: 46rem;
+}
+.pick h2 { font: 700 1.15rem/1.2 var(--font-display); margin: 0; }
+.pick p { margin: 0; }
+.pick ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+.pick a, nav a { color: var(--signal); }
+nav { display: flex; flex-wrap: wrap; gap: .4rem .5rem; }
+nav a {
+  font: 500 .82rem/1 var(--font-mono); text-decoration: none;
+  border: 1px solid var(--line); border-radius: 3px; padding: .45rem .6rem;
+  background: var(--surface);
+}
+nav a:hover, nav a:focus-visible { border-color: var(--signal); outline: none; }
+a:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+.looks { display: grid; gap: 4rem; }
+.look { display: grid; gap: 1rem; scroll-margin-top: 1rem; }
+.slate { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; }
+.num { font: 500 .95rem/1 var(--font-mono); color: var(--onair); letter-spacing: .06em; }
+.look h2 {
+  font: 700 clamp(1.5rem, 3.4vw, 2.1rem)/1.1 var(--font-display);
+  letter-spacing: -.015em; margin: 0;
+}
+.kind { font: 400 .82rem/1.3 var(--font-mono); color: var(--muted); }
+.monitor {
+  background: var(--bezel); padding: 6px; border-radius: 6px;
+  aspect-ratio: 16 / 9; max-width: 100%;
+}
+.monitor img { display: block; width: 100%; height: 100%; border-radius: 2px; background: var(--bezel); }
+.pitch { margin: 0; max-width: 44rem; font-size: 1.04rem; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 2rem; margin: 0; }
+.notes div { min-width: 0; border-top: 1px solid var(--line); padding-top: .7rem; }
+.notes dt {
+  font: 500 .72rem/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: .4rem;
+}
+.notes dd { margin: 0; font-size: .95rem; }
+
+.compare { display: grid; gap: 1rem; }
+.compare h2 { font: 700 1.5rem/1.15 var(--font-display); margin: 0; }
+.compare p { margin: 0; color: var(--muted); max-width: 42rem; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 38rem; font-size: .93rem; }
+th, td { text-align: left; padding: .6rem .9rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th {
+  font: 500 .72rem/1.2 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+tbody tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--font-mono); color: var(--onair); white-space: nowrap; }
+.lvl { font-family: var(--font-mono); font-size: .85rem; white-space: nowrap; }
+.lvl b { color: var(--signal); font-weight: 500; letter-spacing: .1em; }
+.lvl i { color: var(--line); font-style: normal; letter-spacing: .1em; }
+footer { color: var(--muted); font-size: .9rem; max-width: 42rem; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Auswahl vor der Umsetzung</div>
+    <h1>Zehn Looks für den Agenten-Stream</h1>
+    <p class="lede">Jedes Bild zeigt <strong>denselben Moment</strong>: Fable verteilt im PoE2 Build Planner einen Auftrag, vier Sonnets lesen, schreiben, testen und recherchieren, PR #128 geht raus. TCG Scanner und News Aggregator laufen am Rand mit. Die Bilder sind bewegte Skizzen. Sie zeigen Welt, Farben und Lesbarkeit, nicht die fertige Grafik.</p>
+    <nav aria-label="Looks">
+      <a href="#look-01">01 Werkstatt</a><a href="#look-02">02 Miniaturstadt</a><a href="#look-03">03 Gilde</a><a href="#look-04">04 Raumschiff</a><a href="#look-05">05 Ameisenbau</a><a href="#look-06">06 Fabrik</a><a href="#look-07">07 ASCII</a><a href="#look-08">08 Küche</a><a href="#look-09">09 Spieltisch</a><a href="#look-10">10 Garten</a>
+    </nav>
+    <div class="pick">
+      <h2>Meine Empfehlung</h2>
+<!--PICK-->
+    </div>
+  </header>
+
+  <main class="looks">
+
+    <section class="look" id="look-01">
+      <div class="slate"><span class="num">LOOK 01</span><h2>Pixel-Werkstatt</h2><span class="kind">Pixel-Art von oben</span></div>
+      <div class="monitor"><img src="mockups/01-pixel-werkstatt.svg" width="960" height="540" alt="Pixel-Werkstatt: Räume von oben, Figuren an Bücherregal, Werkbank, Terminal und Laderampe"></div>
+      <p class="pitch">Eine gemütliche Werkstatt von oben. Jedes Projekt ist ein Raum, jedes Werkzeug ein Möbelstück. Die Figuren laufen zwischen Regal, Werkbank und Laderampe.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Jeder versteht das Bild sofort. Pixel-Figuren haben Charme und lassen sich leicht mit Hüten und Namen personalisieren.</dd></div>
+        <div><dt>Schwäche</dt><dd>Diesen Look gibt es schon mehrfach (Pixel Agents, AgentsTV). Wir wären die sichere Variante davon, aber nicht neu.</dd></div>
+        <div><dt>Aufwand</dt><dd>Mittel. Tileset und Sprites mit Lauf-Animation in vier Richtungen. Technik: PixiJS.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-02">
+      <div class="slate"><span class="num">LOOK 02</span><h2>Miniaturstadt</h2><span class="kind">Isometrisches Diorama</span></div>
+      <div class="monitor"><img src="mockups/02-iso-miniaturstadt.svg" width="960" height="540" loading="lazy" alt="Isometrische Insel mit drei Gebäuden, kleinen Figuren mit Kisten und einer Lieferdrohne"></div>
+      <p class="pitch">Eine kleine Stadt auf einer schwebenden Insel. Jedes Projekt ist ein Gebäude, die Agents tragen Kisten durch die Straßen, Pull Requests verlassen die Stadt per Drohne.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Drei Projekte in einem Bild, ohne umzuschalten. Die Stadt kann mit jedem Meilenstein ein Gebäude dazubekommen.</dd></div>
+        <div><dt>Schwäche</dt><dd>Die Figuren sind klein. Was ein einzelner Agent gerade tut, liest man eher im Ticker als im Bild.</dd></div>
+        <div><dt>Aufwand</dt><dd>Groß. Isometrische Gebäude und Tiefensortierung sind die teuerste Grafik der Liste. Technik: PixiJS oder Three.js.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-03">
+      <div class="slate"><span class="num">LOOK 03</span><h2>Abenteurergilde</h2><span class="kind">Fantasy-Rollenspiel, 16-Bit-Anmutung</span></div>
+      <div class="monitor"><img src="mockups/03-abenteurergilde.svg" width="960" height="540" loading="lazy" alt="Gildenhalle mit Auftragsbrett, Gildenmeister, Schmiede, Bibliothek und Übungspuppe"></div>
+      <p class="pitch">Fable ist Gildenmeister, die Sonnets sind Abenteurer. Aufträge hängen am Brett, Schreiben ist Schmieden, Tests sind Kämpfe gegen die Übungspuppe, ein gemergter PR ist Beute.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Die echte Hierarchie wird zur Geschichte: Quest annehmen, losziehen, Bericht abliefern. Passt zum Publikum eines PoE2-Planers.</dd></div>
+        <div><dt>Schwäche</dt><dd>Viele verschiedene Figuren und Klassen. Die Fantasy-Ebene kann verdecken, dass hier echte Software entsteht.</dd></div>
+        <div><dt>Aufwand</dt><dd>Groß. Mehrere Charakterklassen mit eigenen Animationen. Technik: PixiJS.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-04">
+      <div class="slate"><span class="num">LOOK 04</span><h2>Raumschiff im Querschnitt</h2><span class="kind">Sci-Fi, Seitenansicht</span></div>
+      <div class="monitor"><img src="mockups/04-raumschiff.svg" width="960" height="540" loading="lazy" alt="Aufgeschnittenes Raumschiff mit Brücke, Datenkern, Maschinenraum, Testlabor und Frachtraum"></div>
+      <p class="pitch">Ein aufgeschnittenes Schiff. Jeder Raum ist eine Station, die Crew läuft durch Gänge und Leitern. Schlagen Tests fehl, geht der Alarm los. Ein PR startet als Kapsel aus der Schleuse.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Räume mit Schildern sind sehr gut lesbar. Rotes Alarmlicht und Kapselstart geben den wichtigen Momenten sofort Gewicht.</dd></div>
+        <div><dt>Schwäche</dt><dd>Ein Schiff ist ein Projekt. Die anderen fliegen daneben, die Regie muss zwischen ihnen wechseln.</dd></div>
+        <div><dt>Aufwand</dt><dd>Mittel. Seitenansicht braucht nur zwei Laufrichtungen, Räume sind Rechtecke. Technik: PixiJS.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-05">
+      <div class="slate"><span class="num">LOOK 05</span><h2>Ameisenbau</h2><span class="kind">Naturquerschnitt</span></div>
+      <div class="monitor"><img src="mockups/05-ameisenbau.svg" width="960" height="540" loading="lazy" alt="Querschnitt durch einen Ameisenbau mit Gängen, Kammern und Ameisen, die Krümel tragen"></div>
+      <p class="pitch">Ein Ameisenbau im Querschnitt. Fable ist die Königin, die Sonnets tragen Krümel durch Gänge in Kammern. Je mehr Agents laufen, desto dichter wird das Gewimmel.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Hypnotisch wie ein echtes Terrarium und der einzige Look, der mit hundert Agents besser wird statt voller.</dd></div>
+        <div><dt>Schwäche</dt><dd>Einzelne Agents haben wenig Persönlichkeit. Man schaut dem Schwarm zu, nicht einer Figur.</dd></div>
+        <div><dt>Aufwand</dt><dd>Klein bis mittel. Eine Ameise, Bewegung entlang von Pfaden, Bau wird erzeugt statt gezeichnet. Technik: PixiJS.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-06">
+      <div class="slate"><span class="num">LOOK 06</span><h2>Fabrik und Fließband</h2><span class="kind">Automations-Spiel von oben</span></div>
+      <div class="monitor"><img src="mockups/06-fabrik.svg" width="960" height="540" loading="lazy" alt="Fabrikhalle von oben mit Fließbändern, Maschinen READ, EDIT, TEST, SHIP und kleinen Robotern"></div>
+      <p class="pitch">Aufgaben sind Kisten auf dem Band. Sie laufen durch die Maschinen Lesen, Schreiben, Testen, Ausliefern. Roboter bedienen die Maschinen, Fable sitzt im Leitstand.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Man sieht Durchsatz und Stau. Eine rote Lampe an der Testmaschine und Kisten, die sich davor sammeln, erklären sich selbst.</dd></div>
+        <div><dt>Schwäche</dt><dd>Die Maschinen sind die Stars. Die Agents selbst treten zurück, es rennt weniger herum.</dd></div>
+        <div><dt>Aufwand</dt><dd>Mittel. Bänder und Maschinen sind wenige Bausteine, die sich wiederholen. Technik: PixiJS.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-07">
+      <div class="slate"><span class="num">LOOK 07</span><h2>ASCII-Dungeon</h2><span class="kind">Röhrenmonitor, Roguelike</span></div>
+      <div class="monitor"><img src="mockups/07-ascii-dungeon.svg" width="960" height="540" loading="lazy" alt="Grüner Röhrenmonitor mit Dungeon aus Textzeichen, @ für Fable und s für die Sonnets"></div>
+      <p class="pitch">Der Stream als Roguelike auf einem alten Röhrenmonitor. Das @ ist Fable, jedes s ein Sonnet. Die Arbeit läuft als Nachrichtenlog mit, wie in NetHack.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Passt zur Herkunft aus dem Terminal und trifft Entwickler direkt. Das Log ist hier kein Zusatz, sondern Teil der Welt.</dd></div>
+        <div><dt>Schwäche</dt><dd>Nische. Wer keine Roguelikes kennt, sieht Buchstabensalat.</dd></div>
+        <div><dt>Aufwand</dt><dd>Klein. Keine Grafikdateien, nur ein Zeichenraster und ein Röhren-Filter. Technik: Canvas.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-08">
+      <div class="slate"><span class="num">LOOK 08</span><h2>Profiküche</h2><span class="kind">Koch-Chaos von schräg oben</span></div>
+      <div class="monitor"><img src="mockups/08-profikueche.svg" width="960" height="540" loading="lazy" alt="Restaurantküche mit Bestellschiene, Chefkoch am Pass und Köchen an Herd, Brett und Durchreiche"></div>
+      <p class="pitch">Aufträge hängen als Bons an der Schiene. Fable steht als Küchenchef am Pass, die Sonnets schneiden, kochen und probieren. Ein fertiger PR geht mit Klingel durch die Durchreiche.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Bon rein, Teller raus: Diese Abfolge kennt jeder. Hektik in der Küche ist von sich aus unterhaltsam.</dd></div>
+        <div><dt>Schwäche</dt><dd>Recherche und Git lassen sich nur gezwungen in eine Küche übersetzen. Mehr als acht Köche passen nicht hinein.</dd></div>
+        <div><dt>Aufwand</dt><dd>Mittel bis groß. Viele Requisiten und Figuren mit Trage-Animation. Technik: PixiJS.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-09">
+      <div class="slate"><span class="num">LOOK 09</span><h2>Spieltisch</h2><span class="kind">Brettspiel von oben</span></div>
+      <div class="monitor"><img src="mockups/09-spieltisch.svg" width="960" height="540" loading="lazy" alt="Spieltisch mit drei Spielbrettern, Meeples, ausgespielten Karten und Würfeln"></div>
+      <p class="pitch">Ein Spieltisch von oben. Die Agents sind Spielfiguren, jeder Werkzeug-Aufruf ist eine ausgespielte Karte, Tests werden gewürfelt, die Tageszähler laufen auf der Punkteleiste.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Karten machen jeden Schritt einzeln lesbar. Der Look greift den TCG Scanner auf und wirkt ruhig und hochwertig.</dd></div>
+        <div><dt>Schwäche</dt><dd>Es rennt wenig herum. Das Bild lebt von Karten, die gleiten und sich drehen, weniger von Figuren.</dd></div>
+        <div><dt>Aufwand</dt><dd>Klein bis mittel. Karten, Spielsteine und ein Brett, kaum Figuren-Animation. Technik: PixiJS oder reines DOM.</dd></div>
+      </dl>
+    </section>
+
+    <section class="look" id="look-10">
+      <div class="slate"><span class="num">LOOK 10</span><h2>Solarpunk-Garten</h2><span class="kind">Flache Illustration</span></div>
+      <div class="monitor"><img src="mockups/10-solarpunk-garten.svg" width="960" height="540" loading="lazy" alt="Garten mit drei Beeten, Gärtner, kleinen Helfern, Windrad und Solarpaneelen"></div>
+      <p class="pitch">Jedes Projekt ist ein Beet. Commits lassen die Pflanzen wachsen, grüne Tests lassen sie blühen, ein PR ist die Ernte. Der Garten bleibt über Tage stehen und wird größer.</p>
+      <dl class="notes">
+        <div><dt>Warum man zuschaut</dt><dd>Fortschritt bleibt sichtbar. Wer nach einer Woche wiederkommt, sieht einen anderen Garten. Freundlich und eigenständig.</dd></div>
+        <div><dt>Schwäche</dt><dd>Wachstum ist langsam. Rote Tests und Zeitdruck lassen sich in einem Garten schwer dramatisch zeigen.</dd></div>
+        <div><dt>Aufwand</dt><dd>Mittel. Pflanzen werden erzeugt, Figuren sind einfach. Technik: PixiJS.</dd></div>
+      </dl>
+    </section>
+
+  </main>
+
+  <section class="compare">
+    <h2>Im Vergleich</h2>
+    <p>Die Bewertung gilt für das Konzept, nicht für die Skizze. Mehr gefüllte Zeichen sind besser, beim Aufwand heißt mehr: schneller gebaut.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Look</th><th>Name</th><th>Sofort lesbar</th><th>Eigenständig</th><th>Verträgt viele Agents</th><th>Schnell gebaut</th></tr></thead>
+        <tbody>
+          <tr><td>01</td><td>Pixel-Werkstatt</td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●</b><i>●●</i></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●</b><i>●</i></td></tr>
+          <tr><td>02</td><td>Miniaturstadt</td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●</b><i>●●</i></td></tr>
+          <tr><td>03</td><td>Abenteurergilde</td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●</b><i>●●</i></td></tr>
+          <tr><td>04</td><td>Raumschiff</td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●</b><i>●</i></td></tr>
+          <tr><td>05</td><td>Ameisenbau</td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●●</b></td></tr>
+          <tr><td>06</td><td>Fabrik</td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●</b><i>●</i></td></tr>
+          <tr><td>07</td><td>ASCII-Dungeon</td><td class="lvl"><b>●</b><i>●●</i></td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●●</b></td></tr>
+          <tr><td>08</td><td>Profiküche</td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●</b><i>●●</i></td><td class="lvl"><b>●</b><i>●●</i></td></tr>
+          <tr><td>09</td><td>Spieltisch</td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●●</b></td></tr>
+          <tr><td>10</td><td>Solarpunk-Garten</td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●●</b></td><td class="lvl"><b>●●</b><i>●</i></td><td class="lvl"><b>●●</b><i>●</i></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Nenn mir eine Nummer, oder zwei zum Mischen. Der Ereignis-Kern mit Whitelist und Schwärzung ist für alle zehn Looks derselbe.</footer>
+</div>
