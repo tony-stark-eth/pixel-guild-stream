@@ -56,9 +56,11 @@ export const ChatConfig = z.strictObject({
       enabled: z.boolean().default(false),
       /** Greet each new chatter once per run with a fixed text. */
       greet: z.boolean().default(true),
+      /** Also greet silent viewers found by the chatter list (scope moderator:read:chatters). Needs `greet`. */
+      greet_lurkers: z.boolean().default(true),
       allow: z.array(ChatCommandName).min(1).default([...ALL_COMMANDS]),
     })
-    .default({ enabled: false, greet: true, allow: [...ALL_COMMANDS] }),
+    .default({ enabled: false, greet: true, greet_lurkers: true, allow: [...ALL_COMMANDS] }),
 });
 export type ChatConfig = z.infer<typeof ChatConfig>;
 
@@ -100,7 +102,7 @@ export const StreamConfig = z.strictObject({
     enabled: false,
     events: ["pr.opened", "pr.merged", "ci.finished"],
     min_gap_seconds: 30,
-    commands: { enabled: false, greet: true, allow: [...ALL_COMMANDS] },
+    commands: { enabled: false, greet: true, greet_lurkers: true, allow: [...ALL_COMMANDS] },
   }),
 });
 export type StreamConfig = z.infer<typeof StreamConfig>;

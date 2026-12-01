@@ -74,12 +74,32 @@ export class Responder {
     // Someone who asks for help or the explanation already gets one.
     if (cmd && (cmd.name === "help" || cmd.name === "about")) return this.#markSeen(user.id);
     if (this.#o.isPaused()) return; // stays unwelcomed
+    this.#welcome(user.id);
+  }
+
+  /** One greeting per 120 s; anyone else in that window counts as greeted. */
+  #welcome(id: string): void {
     const now = this.#now();
     if (now - this.#lastGreet >= GREET_COOLDOWN_MS) {
       this.#lastGreet = now;
       this.#o.herald.say(REPLIES.greet);
     }
-    this.#markSeen(user.id);
+    this.#markSeen(id);
+  }
+
+  /**
+   * The chatter list from Twitch (silent viewers included). The first list after
+   * the start is only remembered. Later, unknown ids are greeted like first
+   * messages: not while paused (they stay unwelcomed), never the ignored ids.
+   */
+  onPresent(ids: readonly string[], first: boolean): void {
+    if (!this.#o.greet) return;
+    for (const id of ids) {
+      if (this.#seen.has(id) || this.#o.ignoreIds?.includes(id)) continue;
+      if (first) this.#markSeen(id);
+      else if (this.#o.isPaused()) return;
+      else this.#welcome(id);
+    }
   }
 
   /** A random joke that is not among the last 10 (unless the pool is that small). */

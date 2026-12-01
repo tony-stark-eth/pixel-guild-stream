@@ -63,4 +63,5 @@ chat:
   commands:
     enabled: false
     greet: true              # greet each new chatter once per run
+    greet_lurkers: true      # also silent viewers (scope moderator:read:chatters); needs greet
     allow: [help, about, project, pr, commit, cheer, feedback]

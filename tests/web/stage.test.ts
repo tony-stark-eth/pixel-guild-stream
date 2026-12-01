@@ -1127,6 +1127,30 @@ describe("memory across a reload", () => {
     expect(b.view().hall.trophies).toBe(2);
   });
 
+  it("a reload does not count the figures of the snapshot again", () => {
+    const info = { id: P, label: "Demo Guild", theme: "forge", goals: [] };
+    const agent = (name: string, tool?: ToolKind) => ({
+      agent: name,
+      model: name === "lead" ? ("fable" as const) : ("sonnet" as const),
+      kind: name === "lead" ? ("lead" as const) : ("general" as const),
+      depth: name === "lead" ? 0 : 1,
+      ...(tool ? { tool } : {}),
+    });
+    // a fresh page: no session.started first, the snapshot is the first thing it sees
+    const st = createStage({ project: P, memory: good });
+    st.setLink("live");
+    st.apply({
+      type: "snapshot",
+      ts: T0,
+      paused: false,
+      projects: [info],
+      sessions: [{ session: S, project: P, state: "active", agents: [agent("lead"), agent("sonnet-1", "read")] }],
+    });
+    expect(st.memory()?.counters[1]).toBe(4);
+    st.apply(started("sonnet-2", "read"));
+    expect(st.memory()?.counters[1]).toBe(5);
+  });
+
   it("memory() is null until the project is known, and seeds on the first event", () => {
     const st = createStage({ memory: good });
     expect(st.memory()).toBeNull();

@@ -263,6 +263,20 @@ describe("rule 26: memory", () => {
   });
 });
 
+describe("rule 26: reload", () => {
+  it("does not count the figures of the snapshot again", () => {
+    const first = mk();
+    first.apply(twoProjects());
+    const m = first.memory()!;
+    expect(m.counters[1]).toBe(2);
+    const again = createStage({ shared: true, memory: m });
+    again.setLink("live");
+    again.apply(twoProjects());
+    expect(again.view().actors).toHaveLength(2);
+    expect(again.view().hud.counters[1]?.value).toBe(2);
+  });
+});
+
 describe("rule 26: director", () => {
   it("shared (the default) keeps one hall with both projects and never draws a curtain", () => {
     const d = createDirector();

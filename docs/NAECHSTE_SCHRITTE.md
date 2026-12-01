@@ -216,3 +216,12 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Zuschauerzahlen lesbar: `GET /helix/streams?user_id=` (`viewer_count`) und
   `GET /helix/chat/chatters` (`total`). Am 2026-12-01 22:35: 1 Zuschauer,
   2 im Chat. Nicht im Bild gezeigt (kleine Zahlen wirken abschreckend).
+
+## GitHub-Limit (2026-12-01, 22:20)
+
+- Ohne Token erlaubt GitHub 60 Anfragen je Stunde; der Poller braucht bei drei
+  Repos und 60 s Takt etwa 540. Folge: Ab etwa 21:00 kamen keine PR-Zeilen
+  mehr in den Chat (TCG #35, #36, News #262 fehlen).
+- Jetzt startet `ccstream run` in tmux mit `GITHUB_TOKEN="$(gh auth token)"`
+  (5000 je Stunde). Der Token steht nirgends in Dateien oder Logs.
+- Offen: Der Poller sollte ein erschöpftes Limit einmal als Warnung melden.

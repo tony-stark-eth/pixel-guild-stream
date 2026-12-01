@@ -180,4 +180,20 @@ describe("client", () => {
     const c = createTwitchClient({ credentials: creds(), envFile: "/d/.env.chat", fetch: f, fs: m.io });
     expect(await c.send("x")).toEqual({ ok: false, status: 429 });
   });
+  it("getJson sends a GET with auth headers, refreshes once on 401 and parses the body", async () => {
+    const m = memFs();
+    const { f, calls } = fakeFetch([
+      () => res(401),
+      () => res(200, { access_token: "acc-new", refresh_token: "ref-new" }),
+      () => res(200, { data: [{ user_id: "1" }] }),
+    ]);
+    const c = createTwitchClient({ credentials: creds(), envFile: "/d/.env.chat", fetch: f, fs: m.io });
+    const r = await c.api.getJson("https://api.twitch.tv/helix/chat/chatters?x=1");
+    expect(r).toEqual({ status: 200, body: { data: [{ user_id: "1" }] } });
+    expect(calls[0]!.init.method).toBe("GET");
+    expect(calls[0]!.init.body).toBeUndefined();
+    expect((calls[0]!.init.headers as Record<string, string>)["Authorization"]).toBe("Bearer acc-old");
+    expect((calls[2]!.init.headers as Record<string, string>)["Authorization"]).toBe("Bearer acc-new");
+    expect(m.files.get("/d/.env.chat")).toContain("ref-new");
+  });
 });
