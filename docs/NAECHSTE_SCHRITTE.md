@@ -206,3 +206,12 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Entschieden mit Kevin: Chat-Zeilen ohne Befehl werden nicht gelesen
   (Prompt-Injection, Token-Kosten). Es bleibt bei festen Befehlen und
   `!feedback` in die lokale Datei.
+
+## GitHub-Limit (2026-12-01, 22:20)
+
+- Ohne Token erlaubt GitHub 60 Anfragen je Stunde; der Poller braucht bei drei
+  Repos und 60 s Takt etwa 540. Folge: Ab etwa 21:00 kamen keine PR-Zeilen
+  mehr in den Chat (TCG #35, #36, News #262 fehlen).
+- Jetzt startet `ccstream run` in tmux mit `GITHUB_TOKEN="$(gh auth token)"`
+  (5000 je Stunde). Der Token steht nirgends in Dateien oder Logs.
+- Offen: Der Poller sollte ein erschöpftes Limit einmal als Warnung melden.
