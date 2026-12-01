@@ -45,7 +45,8 @@ export type Pose =
   | "think" // hand on chin; the bubble is drawn by the overlay painter
   | "carry" // walks while holding the item up (scroll, parcel)
   | "cheer" // CI green, PR merged
-  | "meditate"; // lead during context compaction
+  | "meditate" // lead during context compaction
+  | "sleep"; // rule 27: idle session or long rest; head down, slow breathing
 
 export interface FigureLook {
   /** Tunic colour. */
@@ -60,6 +61,8 @@ export type Bubble =
   | { kind: "think" }
   /** A tracked file name from the public repository. Never free text. */
   | { kind: "file"; text: string }
+  /** Rule 27: a dream while asleep, a fixed phrase from strings.ts, drawn as a cloud with "z". */
+  | { kind: "dream"; text: string }
   /** One of the fixed phrases in web/src/stage/strings.ts (rule 25). Never text from an event. */
   | { kind: "say"; text: string }
   | { kind: "ok" }

@@ -2,6 +2,8 @@
  * Every English text the stage produces. Besides these, the scene may show
  * only event fields (file, title, branch, number, count) and the project
  * label and goals from the snapshot.
+ * Exception: the commit jokes of `src/fun/commit-jokes.ts` (`COMMIT_JOKES_SHORT`) may
+ * appear in speech bubbles (rule 25).
  */
 /** Rule 25: class by agent kind; unknown kinds are Helpers. */
 export const CLASS_BY_KIND: Record<string, string> = {
@@ -42,6 +44,35 @@ export const SAY = {
   leadDelegates: ["I need a hand!", "Who is free?", "To work, everyone!"],
   message: ["A message!", "Word arrives!", "Mail for me!"],
 } as const;
+
+/** Rule 27: what sleeping figures dream of. At most 22 characters each, at least 20 of them. */
+export const DREAMS: readonly string[] = [
+  "green CI forever",
+  "conflict-free merges",
+  "infinite context",
+  "zero flaky tests",
+  "a dragon made of YAML",
+  "tabs = spaces. Peace.",
+  "bugs fixing themselves",
+  "coffee that never ends",
+  "semicolons everywhere",
+  "a PR approved at once",
+  "docs that are true",
+  "a cat on the keyboard",
+  "0 TODOs left",
+  "the build is fast",
+  "rubber duck wisdom",
+  "a quiet pager",
+  "a perfect refactor",
+  "unlimited tokens",
+  "tests pass first try",
+  "a legacy code dragon",
+  "snacks in the pantry",
+  "a clean git history",
+  "calm Friday deploys",
+  "regex that just works",
+  "a friendly linter",
+];
 
 export const strings = {
   counters: { deeds: "Deeds", agents: "Agents", commits: "Commits", prs: "PRs" },

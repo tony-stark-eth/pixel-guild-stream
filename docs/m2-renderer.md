@@ -290,6 +290,11 @@ in `web/src/stage/strings.ts`; kein Text aus einem Ereignis.
   Halle höchstens drei `say`-Blasen zugleich. Rang: `ok`/`fail` vor `file`
   vor `say` vor `think`.
 - Die Blase wird wie `file` gemalt (Text in der Blase), nur ohne Datei-Symbol.
+- **Commit-Sprüche:** Bei `commit.pushed` sagt die Figur, die am Tor (Station
+  `gate`) arbeitet, sonst der Lead des Projekts, eine `say`-Blase mit einem
+  Eintrag aus `COMMIT_JOKES_SHORT` (`src/fun/commit-jokes.ts`, die einzige
+  Textquelle außerhalb von `strings.ts`). Stage-Zufall, nie zweimal derselbe
+  hintereinander, Maße und Rang wie `say`, nur 3,5 s lang.
 
 ## Regel 26: Gemeinsame Halle
 
@@ -324,3 +329,28 @@ ist ab jetzt der Standard; die Tour (Regel 24) bleibt als `mode=tour`.
   ohne Vorhang. `mode: "tour"` und `project=<id>` verhalten sich wie bisher.
   In `main.ts`: URL-Parameter `mode=tour`.
 - Kein neuer Text aus Ereignissen: Labels kommen aus der Konfiguration.
+
+## Regel 27: Schlaf und Träume
+
+Kevin am 2026-12-01: "idle agents schlafen lassen im Video mit textblasen als
+träume? Bzw wenn ich sessions pausiere schlafen lassen?"
+
+- **Wann schläft eine Figur?**
+  - Alle Figuren einer Session nach `session.idle` (Kevin hat die Session
+    angehalten oder sie wartet auf ihn). Sie wachen beim nächsten Ereignis
+    dieser Session auf (`thinking`, `tool.started`, `order.received`, ...).
+  - Eine einzelne Figur ohne offenen Aufruf, die 90 s nichts getan hat
+    (Ruhe nach Regel 10 eingeschlossen).
+- **Wo?** An Ort und Stelle; wer sitzt, schläft sitzend. Ein Lead schläft an
+  seinem Platz. Keine Wege nur zum Schlafen.
+- **Pose `sleep`:** Kopf gesenkt, langsames Atmen (Phase 4 s), ab und zu ein
+  kleines "z", das aufsteigt. Gemalt im Figuren-Painter.
+- **Blase `dream`:** Wolke mit festem Satz aus `strings.ts` (höchstens 22
+  Zeichen, mindestens 20 Varianten, Stage-Zufall), z. B. "green CI forever",
+  "a merge without conflicts", "infinite context", "zero flaky tests",
+  "a dragon made of YAML". Je Figur höchstens ein Traum alle 25 s, Dauer 4 s;
+  höchstens zwei Träume zugleich in der Halle. Rang wie `say`.
+- **Aufwachen:** kurzes Strecken (0,6 s, Pose `stand`), dann weiter wie gehabt.
+- **Gate pausiert oder offline:** unverändert Regel 16 (Halle leer).
+- **Ton:** leises Schnarchen ist erlaubt, höchstens eine Quelle zugleich,
+  sehr leise; nur wenn es sich gut einfügt.

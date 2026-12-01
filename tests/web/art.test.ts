@@ -30,7 +30,7 @@ function each(run: (look: FigureLook, pose: (typeof POSES)[number], item: ItemId
 
 describe("figure kit data", () => {
   it("covers every pose and every item the stage can ask for", () => {
-    expect([...POSES].sort()).toEqual(["carry", "cheer", "meditate", "sit", "stand", "think", "walk", "work"]);
+    expect([...POSES].sort()).toEqual(["carry", "cheer", "meditate", "sit", "sleep", "stand", "think", "walk", "work"]);
     expect(new Set(Object.values(ITEM_FOR_TOOL))).toEqual(new Set(ITEMS));
     for (const pose of POSES) {
       expect(CYCLE_SECONDS[pose]).toBeGreaterThan(0);

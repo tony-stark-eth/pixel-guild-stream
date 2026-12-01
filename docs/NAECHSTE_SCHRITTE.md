@@ -207,6 +207,16 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   (Prompt-Injection, Token-Kosten). Es bleibt bei festen Befehlen und
   `!feedback` in die lokale Datei.
 
+## Notizen 2026-12-01, 22:35
+
+- Leere Halle nach Neustart von `ccstream run`: Das Gate startet immer
+  pausiert (Datenschutzregel), danach kommen Ereignisse erst nach 30 s
+  Verzögerung. Neustarts der Pipeline also selten und gebündelt. Idee: statt
+  leerer Halle eine Pausen-Szene ("The guild is on a short break").
+- Zuschauerzahlen lesbar: `GET /helix/streams?user_id=` (`viewer_count`) und
+  `GET /helix/chat/chatters` (`total`). Am 2026-12-01 22:35: 1 Zuschauer,
+  2 im Chat. Nicht im Bild gezeigt (kleine Zahlen wirken abschreckend).
+
 ## GitHub-Limit (2026-12-01, 22:20)
 
 - Ohne Token erlaubt GitHub 60 Anfragen je Stunde; der Poller braucht bei drei

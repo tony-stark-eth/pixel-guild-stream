@@ -3,21 +3,25 @@ import { parseCommand, REPLIES } from "../../src/chat/commands.ts";
 import type { CommandName } from "../../src/chat/commands.ts";
 import { FeedbackStore } from "../../src/chat/feedback.ts";
 import { Responder } from "../../src/chat/responder.ts";
+import { COMMIT_JOKES } from "../../src/fun/commit-jokes.ts";
+import { scan } from "../../src/redact/scanner.ts";
 
-function setup(over: { allow?: CommandName[]; project?: { label: string; repo: string | null } | null; pr?: string | null; greet?: boolean; ignoreIds?: string[] } = {}) {
+function setup(over: { allow?: CommandName[]; project?: { label: string; repo: string | null } | null; pr?: string | null; greet?: boolean; ignoreIds?: string[]; jokes?: string[]; random?: () => number } = {}) {
   const t = { now: 1_000_000 };
   const said: string[] = [];
   const fb: { ts: number; user: string; text: string }[] = [];
   let cheers = 0;
   let paused = false;
   const r = new Responder({
-    allow: over.allow ?? ["help", "about", "project", "pr", "cheer", "feedback"],
+    allow: over.allow ?? ["help", "about", "project", "pr", "commit", "cheer", "feedback"],
     herald: {
       say: (m) => void said.push(m),
       currentProject: over.project === undefined ? { label: "Demo", repo: "o/r" } : over.project,
       lastPrLine: over.pr === undefined ? "PRLINE" : over.pr,
     },
     greet: over.greet ?? false,
+    ...(over.jokes ? { jokes: over.jokes } : {}),
+    ...(over.random ? { random: over.random } : {}),
     ...(over.ignoreIds ? { ignoreIds: over.ignoreIds } : {}),
     isPaused: () => paused,
     cheer: () => void cheers++,
@@ -198,6 +202,51 @@ describe("greeting", () => {
     s.say("!about");
     expect(s.said).toEqual([REPLIES.about]);
     expect(REPLIES.about).toContain("Nothing private is shown.");
+  });
+});
+
+describe("!commit", () => {
+  const pool = Array.from({ length: 12 }, (_, i) => `joke ${i}`);
+  it("answers with a dice and an entry picked by the injected random", () => {
+    const s = setup({ jokes: pool, random: () => 0.5 });
+    s.say("!commit");
+    expect(s.said).toEqual(["🎲 joke 6"]);
+  });
+  it("never repeats one of the last 10 jokes", () => {
+    const s = setup({ jokes: pool, random: () => 0 });
+    for (let i = 0; i < 12; i++) {
+      s.say("!commit");
+      s.t.now += 31_000;
+    }
+    // random 0 always takes the first fresh entry: 10 distinct, then the oldest returns
+    expect(s.said.slice(0, 10)).toEqual(pool.slice(0, 10).map((j) => `🎲 ${j}`));
+    expect(s.said[10]).toBe("🎲 joke 10");
+    expect(s.said[11]).toBe("🎲 joke 0"); // 0 has left the window of 10
+  });
+  it("copes with a pool of one", () => {
+    const s = setup({ jokes: ["only"] });
+    s.say("!commit");
+    s.t.now += 31_000;
+    s.say("!commit");
+    expect(s.said).toEqual(["🎲 only", "🎲 only"]);
+  });
+  it("shares the 30 s command cooldown and says resting while paused", () => {
+    const s = setup({ jokes: pool });
+    s.say("!commit");
+    s.say("!commit");
+    expect(s.said).toHaveLength(1);
+    const p = setup({ jokes: pool });
+    p.setPaused(true);
+    p.say("!commit");
+    expect(p.said).toEqual([REPLIES.resting]);
+  });
+  it("the real pool is usable in chat: short, no command, passes the scanner", () => {
+    expect(COMMIT_JOKES.length).toBeGreaterThan(20);
+    for (const j of COMMIT_JOKES) {
+      expect(`🎲 ${j}`.length).toBeLessThanOrEqual(300);
+      expect(j.trimStart().startsWith("!")).toBe(false);
+      expect(scan(`🎲 ${j}`, [])).toBe(false);
+    }
   });
 });
 

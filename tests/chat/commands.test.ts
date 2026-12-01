@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REPLIES, cleanFeedback, parseCommand, projectReply } from "../../src/chat/commands.ts";
+import { REPLIES, cleanFeedback, commitReply, parseCommand, projectReply } from "../../src/chat/commands.ts";
 import { buildMessage } from "../../src/chat/herald.ts";
 import { FeedbackStore, FEEDBACK_MAX_LINES } from "../../src/chat/feedback.ts";
 import type { FeedbackFs } from "../../src/chat/feedback.ts";
@@ -8,7 +8,7 @@ const U = { id: "9", login: "viewer" };
 
 describe("parseCommand", () => {
   it("parses the five commands, case-insensitive, exact word", () => {
-    for (const n of ["help", "about", "project", "pr", "cheer"]) {
+    for (const n of ["help", "about", "project", "pr", "commit", "cheer"]) {
       expect(parseCommand(`!${n.toUpperCase()}`, U)).toEqual({ name: n, arg: "", user: U });
     }
     expect(parseCommand("  !Help me please", U)?.name).toBe("help");
@@ -31,7 +31,7 @@ describe("parseCommand", () => {
 
 describe("bot lines never start with !", () => {
   it("fixed replies and herald messages", () => {
-    const texts: string[] = [...Object.values(REPLIES), projectReply("Demo", "o/r")];
+    const texts: string[] = [...Object.values(REPLIES), projectReply("Demo", "o/r"), commitReply("x")];
     const P = { id: "d", label: "Demo", repo: "o/r" };
     texts.push(
       buildMessage({ type: "pr.opened", ts: 1, project: "d", number: 1 }, P)!,
