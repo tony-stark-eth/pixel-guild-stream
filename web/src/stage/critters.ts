@@ -20,6 +20,10 @@ const WISP_SPEED = WALK_SPEED * 0.3;
 const REST_MIN = 4;
 const REST_MAX = 10;
 const CYCLE: Record<CritterPose, number> = { walk: 0.6, sweep: 0.8, sleep: 3, sit: 2, look: 2.5 };
+/** Rule 29: stroll length of the cat and sweep delay of the spirit during a break. */
+const BREAK_VISITS = 2;
+const BREAK_REST_MAX = 4;
+const BREAK_WISP_AFTER = 2;
 const OWL_FROM = 0.5;
 const OWL_FULL = 0.7;
 
@@ -47,13 +51,14 @@ interface Wisp extends Mover {
 }
 
 export interface Critters {
-  step(dt: number, idle: boolean, idleSecs: number, exhausted?: boolean): void;
+  /** `paused`: rule 29, the residents are livelier while the guild is on a break. */
+  step(dt: number, idle: boolean, idleSecs: number, exhausted?: boolean, paused?: boolean): void;
   /** A tool started somewhere: the broom spirit leaves. */
   toolStarted(): void;
   clear(): void;
   /** Creates the cat if it is missing (first frame, after a pause). */
   ensure(): void;
-  view(night: number): CritterView[];
+  view(night: number, paused?: boolean): CritterView[];
 }
 
 function walkTo(m: Mover, target: Point, speed: number, dt: number): boolean {
@@ -86,6 +91,9 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
   let wispSuppressed = false;
   let first = true;
   let owlT = 0;
+  /** Spots the cat has visited during the current break; then it naps on the desk. */
+  let breakVisits = 0;
+  let breakT = 0;
 
   function spawnCat(): void {
     const p = CRITTERS.catNap;
@@ -102,7 +110,8 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
     c.state = "walk";
   }
 
-  function stepCat(c: Cat, dt: number, idle: boolean, idleSecs: number, exhausted: boolean): void {
+  function stepCat(c: Cat, dt: number, idle: boolean, idleSecs: number, exhausted: boolean, paused: boolean): void {
+    if (paused && breakVisits >= BREAK_VISITS) exhausted = true; // after a stroll it naps on the desk
     if (exhausted) {
       if (c.state !== "desk") {
         c.state = "desk";
@@ -124,13 +133,14 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
     switch (c.state) {
       case "nap":
         setPose(c, "sleep");
-        if (idle && idleSecs >= CAT_WAKE / pace) pickSpot(c);
+        if (paused || (idle && idleSecs >= CAT_WAKE / pace)) pickSpot(c);
         break;
       case "walk":
         setPose(c, "walk");
         if (walkTo(c, c.target, CAT_SPEED, dt)) {
+          if (paused) breakVisits++;
           c.state = "rest";
-          c.hold = rng.range(REST_MIN, REST_MAX);
+          c.hold = paused ? rng.range(REST_MIN / 2, BREAK_REST_MAX) : rng.range(REST_MIN, REST_MAX);
           setPose(c, rng.chance(0.5) ? "sit" : "look");
         }
         break;
@@ -165,7 +175,15 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
   }
 
   return {
-    step(dt, idle, idleSecs, exhausted = false) {
+    step(dt, idle, idleSecs, exhausted = false, paused = false) {
+      if (!paused) {
+        breakVisits = 0;
+        breakT = 0;
+      } else breakT += dt;
+      if (paused) {
+        idle = true;
+        wispSuppressed = false;
+      }
       if (!cat) spawnCat();
       owlT += dt;
       if (!idle) wispSuppressed = false;
@@ -174,12 +192,12 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
         m.poseT += dt;
         if (m.alpha < 1) m.alpha = Math.min(1, m.alpha + dt / FADE_SECONDS);
       }
-      if (cat) stepCat(cat, dt, idle, idleSecs, exhausted);
+      if (cat) stepCat(cat, dt, idle, idleSecs, exhausted, paused);
       if (wisp && !idle) {
         poof(wisp.x, wisp.y);
         wisp = null;
       }
-      if (!wisp && idle && !wispSuppressed && idleSecs >= (exhausted ? WISP_AFTER_EXHAUSTED : WISP_AFTER) / pace) spawnWisp();
+      if (!wisp && idle && !wispSuppressed && (paused ? breakT >= BREAK_WISP_AFTER : idleSecs >= (exhausted ? WISP_AFTER_EXHAUSTED : WISP_AFTER) / pace)) spawnWisp();
       if (wisp) stepWisp(wisp, dt, exhausted);
     },
     toolStarted() {
@@ -190,6 +208,8 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
       }
     },
     clear() {
+      breakVisits = 0;
+      breakT = 0;
       cat = null;
       wisp = null;
       wispSuppressed = false;
@@ -197,7 +217,7 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
     ensure() {
       if (!cat) spawnCat();
     },
-    view(night) {
+    view(night, paused = false) {
       const out: CritterView[] = [];
       const one = (id: string, kind: CritterView["kind"], m: Mover): void => {
         out.push({
@@ -213,7 +233,7 @@ export function createCritters(rng: Rng, pace: number, poof: (x: number, y: numb
       };
       if (cat) one("cat", "cat", cat);
       if (wisp) one("wisp", "wisp", wisp);
-      const owl = Math.min(1, Math.max(0, (night - OWL_FROM) / (OWL_FULL - OWL_FROM)));
+      const owl = paused ? 1 : Math.min(1, Math.max(0, (night - OWL_FROM) / (OWL_FULL - OWL_FROM)));
       if (owl > 0) {
         out.push({
           id: "owl",

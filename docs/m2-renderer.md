@@ -379,3 +379,31 @@ wie können wir das humorvoll bzw unterhaltsam kompensieren?"
 - **Chat:** einmal je Zustand und Projekt (öffentliche wie private Labels):
   "🔮 <Projekt> ran out of mana. The guild rests until it recharges."
   Höchstens eine solche Zeile je 10 Minuten.
+
+## Regel 29: Pausen-Szene statt leerer Halle
+
+Anlass: Nach jedem Neustart von `ccstream run` (Gate startet pausiert) und bei
+jeder Pause war die Halle leer und wirkte kaputt. Kevin: "Das Video zeigt
+gerade auch gar keine Figuren mehr".
+
+- Regel 16 bleibt für die Daten: Bei Pause werden alle Figuren aus Sessions
+  sofort entfernt, ohne Animation. Nichts aus der Zeit vor der Pause bleibt
+  sichtbar (keine Schilder, Blasen, Karten, Tickerzeilen mit Titeln).
+- **Statt Leere:** Die Halle zeigt "Gilde in der Pause":
+  - Hausbewohner bleiben und werden lebhafter: Katze geht umher und schläft
+    dann auf dem Schreibtisch, Besen-Geist fegt, Eule im Fenster.
+  - Am Schwarzen Brett hängt ein Schild mit festem Text aus `strings.ts`:
+    "Short break" und darunter "The guild returns soon".
+  - Das Feuer brennt niedriger, Licht etwas wärmer und dunkler (Nacht 0,3,
+    falls nicht schon dunkler).
+  - Ticker: genau eine Zeile `strings.paused` ("The guild is on a short
+    break"), keine anderen Zeilen.
+  - HUD-Zähler und Roster bleiben sichtbar (Zahlen, Labels aus der
+    Konfiguration), Roster-Aktivität auf 0.
+- **offline** (Verbindung weg) sieht gleich aus, Schildtext "Be right back".
+- Ton: Feuer und Raum leise weiter, keine Arbeitsgeräusche, Musik darf
+  weiterlaufen.
+- Rückkehr: beim ersten Snapshot nach `gate.resumed` verschwindet das Schild;
+  die Figuren kommen wie gewohnt aus dem Snapshot.
+- Vertrag: `HallView.pause?: "break" | "away"`; gesetzt bei `paused`
+  bzw. `offline`. Der Vorhang aus Regel 16 entfällt im HUD.

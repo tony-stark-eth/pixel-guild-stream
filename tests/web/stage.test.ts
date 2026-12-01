@@ -606,7 +606,7 @@ describe("rule 16: pause", () => {
     st2.apply({ type: "gate.paused", ts: T0, reason: "manual" });
     expect(st2.view().actors).toHaveLength(0);
     expect(st2.view().hud.status).toBe("paused");
-    expect(st2.view().hud.ticker[0]?.tone).toBe("bad");
+    expect(st2.view().hud.ticker.map((l) => l.text)).toEqual(["The guild is on a short break"]);
     st2.apply(spawned("sonnet-2")); // ignored while paused
     expect(st2.view().actors).toHaveLength(0);
 
@@ -656,7 +656,7 @@ describe("rule 17: snapshot", () => {
     expect(a?.pose).toBe("work");
     expect(atStation(a, "library")).toBe(true);
     expect(near(actor(st, "lead"), slotsOf("desk")[0]!)).toBe(true);
-    expect(v.effects).toHaveLength(0);
+    expect(v.effects.every((f) => f.kind === "poof")).toBe(true); // only the broom spirit
 
     st.apply({
       type: "snapshot",
@@ -1040,17 +1040,59 @@ describe("rule 22: residents", () => {
     expect(critter(st, "owl")?.alpha).toBe(1);
   });
 
-  it("pause clears all residents; after resume the cat naps again", () => {
+  it("rule 29: residents stay during the break; after resume the cat naps again", () => {
     const st = mk();
     idleNow(st);
     run(st, 40);
     st.setLink("offline");
-    expect(st.view().critters).toEqual([]);
+    expect(st.view().critters.map((c) => c.kind)).toContain("cat");
+    expect(st.view().critters.map((c) => c.kind)).toContain("owl");
     st.setLink("live");
     st.apply({ type: "session.started", ...base() });
     expect(critter(st, "cat")).toMatchObject({ x: CRITTERS.catNap.x, y: CRITTERS.catNap.y, pose: "sleep" });
     run(st, 1);
     expect(critter(st, "cat")?.alpha).toBe(1);
+  });
+});
+
+describe("rule 29: break scene", () => {
+  it("sets hall.pause, empties the figures and shows one ticker line without session text", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read"));
+    st.apply({ type: "pr.opened", ...base(), number: 7, title: "Secret title" });
+    run(st, 1);
+    expect(st.view().hall.pause).toBeUndefined();
+    st.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    run(st, 2);
+    const v = st.view();
+    expect(v.hall.pause).toBe("break");
+    expect(v.actors).toHaveLength(0);
+    expect(v.card).toBeNull();
+    expect(v.effects.every((f) => f.kind === "poof")).toBe(true); // only the broom spirit
+    expect(v.hud.ticker).toHaveLength(1);
+    expect(v.hud.ticker[0]?.text).toBe("The guild is on a short break");
+    st.setLink("offline");
+    expect(st.view().hall.pause).toBe("away");
+    st.setLink("live");
+    st.apply({ type: "snapshot", ts: T0, paused: false, projects: [], sessions: [] });
+    expect(st.view().hall.pause).toBeUndefined();
+    expect(st.view().hud.ticker.every((l) => l.text !== "The guild is on a short break")).toBe(true);
+    expect(JSON.stringify(st.view().hud.ticker)).not.toContain("Secret");
+  });
+
+  it("the residents move livelier: the cat strolls, then naps on the desk, the owl is awake", () => {
+    const st = mk();
+    st.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    let moved = false;
+    for (let i = 0; i < 40; i++) {
+      run(st, 1);
+      if (critter(st, "cat")?.pose === "walk") moved = true;
+    }
+    expect(moved).toBe(true);
+    expect(critter(st, "owl")?.alpha).toBe(1);
+    run(st, 40);
+    expect(critter(st, "cat")).toMatchObject({ pose: "sleep" });
+    expect(critter(st, "wisp")).toBeDefined();
   });
 });
 

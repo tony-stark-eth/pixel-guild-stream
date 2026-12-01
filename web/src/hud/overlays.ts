@@ -3,10 +3,11 @@
  * name tags and speech bubbles. Pure in its arguments.
  */
 import { C } from "../art/palette.ts";
-import { STATIONS, TOP_BAND, W } from "../layout.ts";
+import { PAUSE_SIGN, STATIONS, TOP_BAND, W } from "../layout.ts";
 import type { ActorView, Ctx, DrawOverlays, StationId } from "../view.ts";
 import { X } from "../hall/colors.ts";
 import { FONT_PIXEL } from "./fonts.ts";
+import { strings } from "../stage/strings.ts";
 import { teamHex, teamHexDark } from "../team.ts";
 import { box, fitText } from "./hud.ts";
 import { layoutTags } from "./tags.ts";
@@ -22,6 +23,24 @@ interface Rect {
 const hits = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 const fpx = (px720: number, s: number): number => Math.round((px720 * s) / 2);
+
+// ── break sign (rule 29) ────────────────────────────────────────────────────
+
+function drawPauseText(ctx: Ctx, s: number, kind: "break" | "away"): void {
+  const { x, y, w } = PAUSE_SIGN;
+  const text = strings.pauseSign[kind];
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const cx = (x + w / 2) * s;
+  ctx.font = `700 ${fpx(13, s)}px ${FONT_PIXEL}`;
+  ctx.fillStyle = C.ink;
+  ctx.fillText(text.title, cx + 1, (y + 8) * s + 2);
+  ctx.fillStyle = C.parchmentLight;
+  ctx.fillText(text.title, cx, (y + 8) * s + 1);
+  ctx.font = `400 ${fpx(10, s)}px ${FONT_PIXEL}`;
+  ctx.fillStyle = C.parchment;
+  ctx.fillText(text.sub, cx, (y + 17) * s + 1);
+}
 
 // ── station signs ───────────────────────────────────────────────────────────
 
@@ -244,6 +263,7 @@ export const drawOverlays: DrawOverlays = (ctx, actors, hall, scale) => {
   const s = scale;
   ctx.save();
   for (const id of Object.keys(STATIONS) as StationId[]) drawSign(ctx, s, id, hall.stations[id]?.overflow ?? 0);
+  if (hall.pause) drawPauseText(ctx, s, hall.pause);
 
   // back to front, left to right; leads first; a tag that would cover another moves up
   const order = [...actors].filter((a) => a.alpha > 0.05).sort((a, b) => a.y - b.y || a.x - b.x);
