@@ -85,6 +85,12 @@ const byAgent = { ...inSession, agent: AgentRef };
 
 export const SessionStarted = z.strictObject({ type: z.literal("session.started"), ...inSession });
 export const SessionIdle = z.strictObject({ type: z.literal("session.idle"), ...inSession });
+/**
+ * Rule 28: the session hit its usage limit (an assistant entry with
+ * `error: "rate_limit"`). No time, no text: the reset time is not known
+ * reliably. The next normal event of the session ends the state.
+ */
+export const SessionExhausted = z.strictObject({ type: z.literal("session.exhausted"), ...inSession });
 export const SessionActive = z.strictObject({ type: z.literal("session.active"), ...inSession });
 export const SessionEnded = z.strictObject({ type: z.literal("session.ended"), ...inSession });
 
@@ -225,6 +231,7 @@ export const Snapshot = z.strictObject({
 export type Snapshot = z.infer<typeof Snapshot>;
 
 export const StreamEvent = z.discriminatedUnion("type", [
+  SessionExhausted,
   Snapshot,
   SessionStarted,
   SessionIdle,

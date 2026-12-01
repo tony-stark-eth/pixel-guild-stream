@@ -70,3 +70,37 @@ describe("Redactor lifecycle", () => {
     expect(types(r.tick(1000 + 300_000))).toContain("agent.finished");
   });
 });
+
+describe("present facts", () => {
+  const present = (ts: number, idle: boolean) => ({ kind: "present" as const, sessionId: "real-id", agentId: null, projectPath: ROOT, ts, idle });
+  it("starts a quiet session, idle or not, and shows it in the snapshot", () => {
+    const r = make();
+    expect(types(r.push(present(1000, false)))).toEqual(["session.started"]);
+    expect(r.snapshot(2000, false).sessions.map((s) => s.state)).toEqual(["active"]);
+    const r2 = make();
+    expect(types(r2.push(present(1000, true)))).toEqual(["session.started", "session.idle"]);
+    expect(r2.snapshot(2000, false).sessions.map((s) => s.state)).toEqual(["idle"]);
+  });
+  it("does nothing for a session that is already known", () => {
+    const r = make();
+    r.push(present(1000, false));
+    expect(r.push(present(2000, true))).toEqual([]);
+  });
+});
+
+describe("exhausted facts (rule 28)", () => {
+  const ex = (ts: number) => ({ ...o(ts, null), kind: "exhausted" as const });
+  const normal = (ts: number) => ({ ...o(ts, null), kind: "assistant" as const, model: "haiku", thinkingMs: null });
+  it("emits session.exhausted once per state; a normal event ends the state", () => {
+    const r = make();
+    expect(types(r.push(ex(1000)))).toEqual(["session.started", "session.exhausted"]);
+    expect(r.push(ex(2000))).toEqual([]);
+    expect(types(r.push(normal(3000)))).not.toContain("session.exhausted");
+    expect(types(r.push(ex(4000)))).toEqual(["session.exhausted"]);
+  });
+  it("carries only fixed fields", () => {
+    const r = make();
+    const e = r.push(ex(1000)).find((x) => x.type === "session.exhausted");
+    expect(Object.keys(e!).sort()).toEqual(["project", "session", "ts", "type"]);
+  });
+});

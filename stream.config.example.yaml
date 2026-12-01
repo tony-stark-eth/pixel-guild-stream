@@ -56,7 +56,7 @@ blocklist: []
 # never in this file. Used by `ccstream run` only.
 chat:
   enabled: false
-  events: [pr.opened, pr.merged, ci.finished]
+  events: [pr.opened, pr.merged, ci.finished, session.exhausted]
   min_gap_seconds: 30        # 10..600
   # env_file: .env.chat      # relative to this file
   # Read chat and answer fixed commands. The token needs the scope user:read:chat.

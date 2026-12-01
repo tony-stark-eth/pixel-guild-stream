@@ -38,13 +38,14 @@ const entry = (type: string, extra: Record<string, unknown> = {}) =>
 const asst = (id: string) =>
   entry("assistant", { message: { model: "m", content: [{ type: "tool_use", id, name: "Bash", input: { command: "ls" } }] } });
 
-function make(opts: { fromStart?: boolean; knownVersions?: string[] } = {}) {
+function make(opts: { fromStart?: boolean; knownVersions?: string[]; presence?: { idleSeconds: number; endedSeconds: number; now?: () => number } } = {}) {
   tailer = new TranscriptTailer({
     transcriptsDir: root,
     projects: [project],
     sessions: gate,
     knownVersions: opts.knownVersions ?? ["2.1"],
     fromStart: opts.fromStart,
+    ...(opts.presence ? { presence: opts.presence } : {}),
     pollMs: 3_600_000,
   });
   return tailer;
@@ -230,5 +231,49 @@ describe("TranscriptTailer", () => {
     await t.pollOnce();
     expect(facts).toEqual([]);
     expect(await readFile(f, "utf8")).toContain("tool_use");
+  });
+});
+
+describe("presence of quiet sessions", () => {
+  const presence = { idleSeconds: 120, endedSeconds: 1800 };
+  const presentFacts = () => facts.filter((x) => x.kind === "present") as Extract<RawFact, { kind: "present" }>[];
+
+  it("announces a recently changed lead without replaying its content", async () => {
+    await writeFile(path.join(projDir, `${SID}.jsonl`), asst("old") + "\n");
+    await start(make({ presence }));
+    expect(kinds()).toEqual(["present"]);
+    expect(presentFacts()[0]).toMatchObject({ sessionId: SID, agentId: null, projectPath: PROJECT_PATH, idle: false });
+  });
+
+  it("marks an older file idle and skips one older than endedSeconds", async () => {
+    const f = path.join(projDir, `${SID}.jsonl`);
+    const g = path.join(projDir, `${SID2}.jsonl`);
+    await writeFile(f, asst("a") + "\n");
+    await writeFile(g, asst("b") + "\n");
+    const t0 = Date.now();
+    const { utimes } = await import("node:fs/promises");
+    await utimes(f, new Date(t0 - 600_000), new Date(t0 - 600_000));
+    await utimes(g, new Date(t0 - 7_200_000), new Date(t0 - 7_200_000));
+    await start(make({ presence }));
+    expect(presentFacts().map((x) => [x.sessionId, x.idle])).toEqual([[SID, true]]);
+  });
+
+  it("announces once per showing: hidden at start, then shown", async () => {
+    await writeFile(path.join(projDir, `${SID}.jsonl`), asst("a") + "\n");
+    denied.add(SID);
+    const t = make({ presence });
+    await start(t);
+    expect(facts).toEqual([]);
+    denied.delete(SID);
+    await t.pollOnce();
+    expect(kinds()).toEqual(["present"]);
+    await t.pollOnce();
+    expect(presentFacts()).toHaveLength(1);
+  });
+
+  it("stays off without the option and with fromStart", async () => {
+    await writeFile(path.join(projDir, `${SID}.jsonl`), asst("a") + "\n");
+    await start(make());
+    expect(facts).toEqual([]);
   });
 });

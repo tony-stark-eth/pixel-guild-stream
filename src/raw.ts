@@ -57,6 +57,14 @@ export type RawFact =
   /** A subagent reported back. `ok` is null when the status is not explicit. */
   | (Origin & { kind: "agent-done"; agentId: string; ok: boolean | null })
   | (Origin & { kind: "compacted" })
+  /** Rule 28: an assistant entry with `error: "rate_limit"`. */
+  | (Origin & { kind: "exhausted" })
+  /**
+   * A shown session whose lead transcript changed recently, announced without
+   * replaying content. `ts` is the file's mtime; `idle` when it is older than
+   * the idle threshold.
+   */
+  | (Origin & { kind: "present"; idle: boolean })
   /** Something the adapter refuses to interpret. Pauses the gate. */
   | {
       kind: "anomaly";

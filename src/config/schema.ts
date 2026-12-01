@@ -36,7 +36,7 @@ export const ProjectConfig = z.strictObject({
 });
 export type ProjectConfig = z.infer<typeof ProjectConfig>;
 
-export const ChatEventName = z.enum(["pr.opened", "pr.merged", "ci.finished"]);
+export const ChatEventName = z.enum(["pr.opened", "pr.merged", "ci.finished", "session.exhausted"]);
 export type ChatEventName = z.infer<typeof ChatEventName>;
 
 export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "feedback"]);
@@ -45,7 +45,7 @@ const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "feed
 /** Twitch chat herald. Secrets live in `env_file`, never in this file. */
 export const ChatConfig = z.strictObject({
   enabled: z.boolean().default(false),
-  events: z.array(ChatEventName).min(1).default(["pr.opened", "pr.merged", "ci.finished"]),
+  events: z.array(ChatEventName).min(1).default(["pr.opened", "pr.merged", "ci.finished", "session.exhausted"]),
   /** Minimum seconds between two chat messages. */
   min_gap_seconds: z.number().int().min(10).max(600).default(30),
   /** KEY=VALUE file with the Twitch credentials. Relative paths are relative to the config file. */
@@ -98,7 +98,7 @@ export const StreamConfig = z.strictObject({
     .default({ poll_seconds: 60 }),
   chat: ChatConfig.default({
     enabled: false,
-    events: ["pr.opened", "pr.merged", "ci.finished"],
+    events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],
     min_gap_seconds: 30,
     commands: { enabled: false, greet: true, allow: [...ALL_COMMANDS] },
   }),

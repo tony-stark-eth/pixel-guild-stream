@@ -40,6 +40,20 @@ describe("parseLine", () => {
     expect(kinds(b)).toEqual(["seen"]);
   });
 
+  it("reports a rate-limit error entry as exhausted and carries nothing else", () => {
+    const c = ctx();
+    c.lastCwd = PROJECT;
+    const facts = parseLine(
+      line(entry("assistant", { error: "rate_limit", isApiErrorMessage: true, apiError: { message: "INVENTED reset 5pm" }, message: { model: "<synthetic>", content: [{ type: "text", text: "INVENTED limit text" }] } })),
+      c,
+    );
+    expect(kinds(facts)).toEqual(["exhausted"]);
+    expect(JSON.stringify(facts)).not.toContain("INVENTED");
+    // other errors and a bare marker without the flag are ordinary entries
+    expect(kinds(parseLine(line(entry("assistant", { error: "overloaded", isApiErrorMessage: true, message: {} })), c))).toEqual(["assistant"]);
+    expect(kinds(parseLine(line(entry("assistant", { error: "rate_limit", message: {} })), c))).toEqual(["assistant"]);
+  });
+
   it("drops entries whose cwd left the project, including look-alike prefixes", () => {
     expect(parseLine(line(entry("assistant", { cwd: "/work/demo-other", message: {} })), ctx())).toEqual([]);
     expect(parseLine(line(entry("assistant", { cwd: "/work", message: {} })), ctx())).toEqual([]);

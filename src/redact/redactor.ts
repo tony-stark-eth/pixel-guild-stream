@@ -52,6 +52,8 @@ interface SessionEntry {
   orderPending: boolean;
   lastOrderEmit: number | null;
   ended: boolean;
+  /** Rule 28: session.exhausted was sent and no normal event followed yet. */
+  exhausted: boolean;
 }
 
 interface CallEntry {
@@ -90,7 +92,27 @@ export class Redactor implements FactRedactor {
     if (project === undefined) return [];
 
     const out: unknown[] = [];
+    if (fact.kind === "present") {
+      const known = this.#sessions.get(fact.sessionId);
+      if (known !== undefined && !known.ended) return [];
+      const s = this.#session(fact.sessionId, project, fact.ts, out);
+      if (fact.idle) {
+        s.active = false;
+        out.push({ type: "session.idle", ts: fact.ts, project: project.id, session: s.alias });
+      }
+      return this.#finish(out);
+    }
+    if (fact.kind === "exhausted") {
+      const s = this.#session(fact.sessionId, project, fact.ts, out);
+      s.lastSeen = Math.max(s.lastSeen, fact.ts);
+      if (!s.exhausted) {
+        s.exhausted = true;
+        out.push({ type: "session.exhausted", ts: fact.ts, project: project.id, session: s.alias });
+      }
+      return this.#finish(out);
+    }
     const s = this.#session(fact.sessionId, project, fact.ts, out);
+    s.exhausted = false;
     if (!s.active) {
       s.active = true;
       out.push({ type: "session.active", ts: fact.ts, project: project.id, session: s.alias });
@@ -266,6 +288,7 @@ export class Redactor implements FactRedactor {
     let s = this.#sessions.get(realId);
     if (s !== undefined && s.ended) {
       s.ended = false;
+      s.exhausted = false;
       s.active = true;
       s.lastSeen = ts;
       s.orderPending = false;
@@ -285,6 +308,7 @@ export class Redactor implements FactRedactor {
         orderPending: false,
         lastOrderEmit: null,
         ended: false,
+        exhausted: false,
       };
       this.#sessions.set(realId, s);
       s.agents.set(null, this.#lead());
