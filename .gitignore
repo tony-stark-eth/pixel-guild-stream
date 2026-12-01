@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+*.png
+
+# local config names real paths and sessions
+stream.config.yaml
+
+# never commit real transcripts or recordings
+*.jsonl
+!tests/fixtures/**/*.jsonl
+recordings/
