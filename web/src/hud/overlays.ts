@@ -134,6 +134,29 @@ function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: R
       ctx.fillText(text, cx * s, cy * s + 1);
       break;
     }
+    case "mana": {
+      // an empty, cracked mana flask with a gentle wobble; no frame, no text
+      const wob = Math.round(Math.sin(a.phase * Math.PI * 2 * 2) * 1) * 0.5;
+      const fx = Math.round(cx - 3.5 + wob);
+      const fy = r.y;
+      const glass = "#d9ecff";
+      const edge = "#6f8fb8";
+      box(ctx, s, fx + 1, fy + 1.5, 7, 11, "rgba(10,6,14,0.35)");
+      box(ctx, s, fx + 2, fy, 3, 1.5, C.wood);
+      box(ctx, s, fx + 2, fy + 1.5, 3, 3, edge);
+      box(ctx, s, fx + 2.5, fy + 1.5, 2, 3, glass);
+      box(ctx, s, fx + 1, fy + 4.5, 5, 1.5, edge);
+      box(ctx, s, fx, fy + 6, 7, 5, edge);
+      box(ctx, s, fx + 1, fy + 5.5, 5, 6, edge);
+      box(ctx, s, fx + 1, fy + 6, 5, 4.5, glass);
+      box(ctx, s, fx + 1.5, fy + 6.5, 1, 2, "#ffffff");
+      // the crack, and one last violet drop
+      box(ctx, s, fx + 4, fy + 6, 0.5, 2, C.textSoft);
+      box(ctx, s, fx + 3.5, fy + 8, 0.5, 1.5, C.textSoft);
+      box(ctx, s, fx + 3, fy + 9.5, 0.5, 1, C.textSoft);
+      box(ctx, s, fx + 2, fy + 9.5, 1.5, 1, C.purple);
+      break;
+    }
     case "ok":
       bubbleFrame(ctx, s, r, C.green, C.greenDark, tailX);
       box(ctx, s, cx - 4, cy, 2, 2, X.white);

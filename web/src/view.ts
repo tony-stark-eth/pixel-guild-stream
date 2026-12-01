@@ -63,6 +63,8 @@ export type Bubble =
   | { kind: "file"; text: string }
   /** Rule 27: a dream while asleep, a fixed phrase from strings.ts, drawn as a cloud with "z". */
   | { kind: "dream"; text: string }
+  /** Rule 28: an empty, cracked mana flask over the exhausted lead. No text. */
+  | { kind: "mana" }
   /** One of the fixed phrases in web/src/stage/strings.ts (rule 25). Never text from an event. */
   | { kind: "say"; text: string }
   | { kind: "ok" }

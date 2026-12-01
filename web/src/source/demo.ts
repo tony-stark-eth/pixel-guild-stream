@@ -20,10 +20,12 @@ interface Ctx {
   /** Quiet from `quietAt` to `wakeAt`: no new work, the session goes idle in between (rule 27). */
   quietAt?: number;
   wakeAt?: number;
+  /** Instead of going idle, the session runs into the usage limit here (rule 28). */
+  exhaustAt?: number;
 }
 const MAIN: Ctx = { project: PROJECT, session: SESSION, min: 4, span: 5 };
 const SIDES: readonly Ctx[] = [
-  { project: "tcg-scanner", session: "s2", min: 1, span: 3 },
+  { project: "tcg-scanner", session: "s2", min: 1, span: 3, quietAt: 150, wakeAt: 320, exhaustAt: 200 },
   { project: "poe2", session: "s3", min: 1, span: 2, quietAt: 40, wakeAt: 330 },
 ];
 
@@ -330,7 +332,11 @@ export function demoSource(seed: number): EventSource {
       for (const c of SIDES) {
         withCtx(c, () => {
           if (c.quietAt !== undefined && c.wakeAt !== undefined) {
-            at(c.quietAt + 35, () => send({ type: "session.idle", ts: ts(), project: ctx.project, session: ctx.session }));
+            if (c.exhaustAt !== undefined) {
+              at(c.exhaustAt, () => send({ type: "session.exhausted", ts: ts(), project: ctx.project, session: ctx.session }));
+            } else {
+              at(c.quietAt + 35, () => send({ type: "session.idle", ts: ts(), project: ctx.project, session: ctx.session }));
+            }
             at(c.wakeAt, () => send({ type: "session.active", ts: ts(), project: ctx.project, session: ctx.session }));
           }
           at(3 + rng.next() * 3, leadWork);
