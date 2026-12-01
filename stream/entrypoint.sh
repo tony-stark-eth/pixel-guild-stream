@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Scene -> Xvfb + PulseAudio + Chromium -> ffmpeg (file or RTMP). Never prints RTMP_URL; no `set -x`.
+set -uo pipefail
+
+SCENE_URL="${SCENE_URL:-http://127.0.0.1:4781/index.html?source=demo&seed=1&scale=2}"
+OUTPUT="${OUTPUT:-/out/test.mp4}"
+DURATION="${DURATION:-30}"
+AUDIO_GAIN_DB="${AUDIO_GAIN_DB:-5}"
+if [ -z "${RTMP_URL:-}" ] && [ -n "${TWITCH_STREAM_KEY:-}" ]; then
+  RTMP_URL="rtmp://live.twitch.tv/app/${TWITCH_STREAM_KEY}"
+fi
+# Secrets must never reach a log line: mask the URL and the bare key value.
+SECRETS=()
+[ -n "${TWITCH_STREAM_KEY:-}" ] && SECRETS+=("$TWITCH_STREAM_KEY")
+[ -n "${RTMP_URL:-}" ] && SECRETS+=("${RTMP_URL##*/}")
+mask() {
+  local line s
+  while IFS= read -r line; do
+    line="$(printf '%s' "$line" | sed -u -E 's#rtmps?://[^ ]*#<masked>#g')"
+    for s in "${SECRETS[@]}"; do [ -n "$s" ] && line="${line//"$s"/<masked>}"; done
+    printf '%s\n' "$line"
+  done
+}
+W=1280; H=720; FPS=30
+export DISPLAY=:99 HOME=/tmp/home; mkdir -p /tmp/home
+export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+
+PIDS=()
+FFPID=""
+cleanup() {
+  trap - TERM INT EXIT
+  for p in "${PIDS[@]}"; do kill -TERM "$p" 2>/dev/null; done
+  wait 2>/dev/null
+}
+fail() { echo "entrypoint: $*" >&2; cleanup; exit 1; }
+on_term() {
+  echo "entrypoint: stopping" >&2
+  if [ -n "$FFPID" ]; then kill -INT "$FFPID" 2>/dev/null; wait "$FFPID" 2>/dev/null; fi
+  cleanup; exit 0
+}
+trap on_term TERM INT
+
+Xvfb :99 -screen 0 ${W}x${H}x24 -nolisten tcp -nocursor >/dev/null 2>&1 & PIDS+=($!)
+pulseaudio --daemonize=no --exit-idle-time=-1 --log-level=error -n \
+  --load="module-native-protocol-unix" \
+  --load="module-null-sink sink_name=box" >/dev/null 2>&1 & PIDS+=($!)
+env -u RTMP_URL -u TWITCH_STREAM_KEY node /app/stream/serve.mjs /app/web/dist 4781 & PIDS+=($!)
+
+for i in $(seq 50); do xdpyinfo -display :99 >/dev/null 2>&1 && break; sleep 0.2; done
+for i in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.2; done
+pactl set-default-sink box || fail "pulse sink missing"
+for i in $(seq 50); do curl -fs "http://127.0.0.1:4781/index.html" >/dev/null && break; sleep 0.2; done
+
+CHROME="$(ls /ms-playwright/chromium-*/chrome-linux/chrome | head -1)"
+env -u RTMP_URL -u TWITCH_STREAM_KEY "$CHROME" --no-sandbox --disable-gpu --user-data-dir=/tmp/chrome-profile \
+  --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
+  --app="$SCENE_URL" --kiosk --window-position=0,0 --window-size=$W,$H \
+  --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check \
+  --disable-infobars --disable-session-crashed-bubble --hide-scrollbars \
+  --disable-features=Translate --noerrdialogs >/dev/null 2>&1 & BPID=$!; PIDS+=($BPID)
+sleep 4
+kill -0 "$BPID" 2>/dev/null || fail "browser died"
+
+ENC=(-c:v libx264 -preset veryfast -b:v 4500k -maxrate 4500k -bufsize 9000k -pix_fmt yuv420p
+     -g $((FPS*2)) -keyint_min $((FPS*2)) -sc_threshold 0 -af "volume=${AUDIO_GAIN_DB}dB,alimiter=limit=0.89:level=0" -c:a aac -b:a 160k -ar 48000 -ac 2)
+IN=(-thread_queue_size 512 -f x11grab -draw_mouse 0 -framerate $FPS -video_size ${W}x${H} -i :99.0+0,0 -thread_queue_size 512 -f pulse -i box.monitor)
+
+if [ -n "${RTMP_URL:-}" ]; then
+  echo "entrypoint: streaming to RTMP (url masked)"
+  ffmpeg -hide_banner -loglevel warning "${IN[@]}" "${ENC[@]}" -f flv "$RTMP_URL" \
+    > >(mask >&2) 2>&1 &
+  FFPID=$!
+else
+  echo "entrypoint: recording ${DURATION}s to $OUTPUT"
+  ffmpeg -hide_banner -loglevel warning -y "${IN[@]}" -t "$DURATION" "${ENC[@]}" -movflags +faststart "$OUTPUT" &
+  FFPID=$!
+fi
+
+while kill -0 "$FFPID" 2>/dev/null; do
+  kill -0 "$BPID" 2>/dev/null || { kill -INT "$FFPID" 2>/dev/null; fail "browser died"; }
+  sleep 1
+done
+wait "$FFPID"; rc=$?
+# a stream that ends by itself is a failure: exit non-zero so Docker restarts the whole box
+[ -n "${RTMP_URL:-}" ] && [ $rc -eq 0 ] && rc=1
+cleanup
+[ $rc -eq 0 ] || echo "entrypoint: ffmpeg exited with $rc" >&2
+exit $rc

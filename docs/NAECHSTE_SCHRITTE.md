@@ -62,6 +62,31 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Browser nach jeder Reihe schließen. Temporäres nach
   `~/.cache/claude-tmp/cc-session-visualize-stream/` oder `/dev/shm`.
 
+## Stream-Weg (M4, vorgezogen am 2026-12-01)
+
+- Kevin gab am 2026-12-01 das Go für den Start ("je schneller, desto
+  besser"). Seit 21:37 läuft der Test-Stream mit der Demo-Szene: Container
+  `ccstream-box` (Xvfb, PulseAudio, Chromium, ffmpeg), 720p30, 4500 kbit/s,
+  Ton um 5 dB angehoben (rund -17,6 LUFS). Beschreibung: `stream/README.md`.
+- Start `stream/run.sh` (liest `.env`, zeigt nichts davon), Stopp
+  `stream/stop.sh`, Szene tauschen: `npm run web:build`, dann
+  `stream/reload.sh ccstream-box` (kein Abbruch des Encoders, belegt per
+  Aufnahme).
+- Offen: Zähler und Trophäen gehen beim Reload verloren (in den Snapshot
+  oder `localStorage`); sanfter Vorhang vor dem Reload; Live-Quelle im
+  Container (`SCENE_URL` mit `ws=`, Origin-Regel des StreamServers und
+  Netzwerk klären); kein Backoff bei Twitch-Ausfall; ein Kern Dauerlast.
+- Echte Sessions erst nach Probelauf mit Lecksuche.
+- Chat-Bot (Kevins Wunsch vom 2026-12-01): bei PR geöffnet, PR gemergt und
+  CI-Ergebnis Link im Twitch-Chat posten, nur für öffentliche Repos, hinter
+  Verzögerung und Pause, gedrosselt. Weg: Helix `POST /helix/chat/messages`,
+  Scope `user:write:chat`, Geräte-Anmeldung mit öffentlichem Client. Kevin
+  legt die Anwendung an und schickt die Client-ID; Token nur in `.env`.
+- Grafik für Karten, Hausbewohner und Nacht: Regie ist fertig (Regeln 20
+  bis 23), der Grafik-Fork wurde durch Kevins Abbruch gestoppt. Erst auf
+  sein Wort neu starten. Rest davon: `web/src/art/critter-sprites.ts`
+  (halb fertig, uncommittet, bricht `tsc -p web`).
+
 ## Offen aus M1
 
 - `agent.finished`: Der Parser erkennt beide bekannten Enden (60 von 198
