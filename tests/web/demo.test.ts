@@ -38,7 +38,7 @@ describe("demo source", () => {
   });
 
   it("spawns a crowd of 30 within two seconds", () => {
-    const events = collect(5, 160);
+    const events = collect(5, 400);
     const spawns = events.filter((e) => e.type === "agent.spawned").map((e) => e.ts);
     let best = 0;
     for (let i = 0; i < spawns.length; i++) {

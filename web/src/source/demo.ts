@@ -127,20 +127,26 @@ export function demoSource(seed: number): EventSource {
     });
   }
 
-  function runTools(agent: string, count: number, done: () => void): void {
-    if (count <= 0) {
-      done();
-      return;
-    }
-    if (rng.chance(0.3)) think(agent);
-    toolCall(agent, null, () => {
-      if (agent !== "lead" && alive.length > 1 && rng.chance(0.12)) {
+  /** The same kind of call two to five times in a row, like a real agent. */
+  function repeatCalls(agent: string, tool: ToolKind, n: number, next: () => void): void {
+    toolCall(agent, tool, () => {
+      if (agent !== "lead" && alive.length > 1 && rng.chance(0.08)) {
         const peers = alive.filter((p) => p !== agent);
         const to = rng.chance(0.4) ? "lead" : rng.chance(0.1) ? null : rng.pick(peers);
         send({ type: "message.sent", ts: ts(), project: PROJECT, session: SESSION, from: agent, to });
       }
-      at(0.1 + rng.next() * 1.9, () => runTools(agent, count - 1, done));
+      if (n > 1) at(0.1 + rng.next() * 0.8, () => repeatCalls(agent, tool, n - 1, next));
+      else next();
     });
+  }
+
+  function work(agent: string, deadline: number, done: () => void): void {
+    if (cur >= deadline) {
+      done();
+      return;
+    }
+    if (rng.chance(0.25)) think(agent);
+    repeatCalls(agent, pickTool(), 2 + rng.int(4), () => at(0.2 + rng.next() * 1.8, () => work(agent, deadline, done)));
   }
 
   function spawnAgent(short: boolean): void {
@@ -159,9 +165,9 @@ export function demoSource(seed: number): EventSource {
       depth: 1,
       parent: "lead",
     });
+    const life = short ? 4 + rng.next() * 11 : 60 + rng.next() * 180;
     at(0.3 + rng.next() * 1.2, () => {
-      const calls = short ? 1 + rng.int(3) : 2 + rng.int(7);
-      runTools(agent, calls, () => {
+      work(agent, cur + life, () => {
         const r = rng.next();
         send({
           type: "agent.finished",
@@ -177,20 +183,26 @@ export function demoSource(seed: number): EventSource {
     });
   }
 
-  function leadCycle(): void {
-    think("lead");
-    runTools("lead", 2 + rng.int(3), () => {
-      const n = 2 + rng.int(5);
+  /** The lead keeps four to eight agents busy. */
+  function staffing(): void {
+    const target = 4 + rng.int(5);
+    if (alive.length < target) {
       toolCall("lead", "delegate", () => undefined);
-      for (let i = 0; i < n; i++) at(0.2 + i * (0.3 + rng.next() * 0.9), () => spawnAgent(false));
-      at(25 + rng.next() * 45, leadCycle);
-    });
+      at(0.3, () => spawnAgent(false));
+    }
+    at(8 + rng.next() * 17, staffing);
+  }
+
+  function leadWork(): void {
+    if (rng.chance(0.5)) think("lead");
+    const tool = rng.pick<ToolKind>(["read", "read", "search", "write", "run", "run"]);
+    repeatCalls("lead", tool, 2 + rng.int(3), () => at(4 + rng.next() * 16, leadWork));
   }
 
   function burst(): void {
     toolCall("lead", "delegate", () => undefined);
     for (let i = 0; i < 30; i++) at((i * 2) / 29, () => spawnAgent(true));
-    at(270 + rng.next() * 60, burst);
+    at(450 + rng.next() * 60, burst);
   }
 
   function orders(): void {
@@ -261,8 +273,12 @@ export function demoSource(seed: number): EventSource {
         ],
       });
       send({ type: "session.started", ts: ts(), project: PROJECT, session: SESSION });
-      at(1.5, leadCycle);
-      at(100, burst);
+      at(1.5, leadWork);
+      at(2, () => {
+        for (let i = 0; i < 3; i++) at(i * 0.8, () => spawnAgent(false));
+      });
+      at(12, staffing);
+      at(330, burst);
       orders();
       compactions();
       github();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StreamEvent, ToolKind } from "../../src/events.ts";
-import { STATIONS } from "../../web/src/layout.ts";
+import { REST, STATIONS } from "../../web/src/layout.ts";
 import type { Stage } from "../../web/src/stage/api.ts";
 import { createStage } from "../../web/src/stage/index.ts";
 import type { ActorView, EffectView, StationId } from "../../web/src/view.ts";
@@ -91,23 +91,41 @@ describe("rule 3: work", () => {
     });
   });
 
-  it("works at least 1.5 s even if the call finished before arrival", () => {
+  it("works at least 3 s even if the call finished before arrival", () => {
     const st = mk();
     st.apply(started("sonnet-1", "read", undefined, "cx"));
     st.apply(finished("sonnet-1", "cx"));
     let guard = 0;
     while (actor(st, "sonnet-1")?.pose !== "work" && guard++ < 600) st.step(DT);
     expect(actor(st, "sonnet-1")?.pose).toBe("work");
-    run(st, 1.3);
+    run(st, 2.8);
     expect(actor(st, "sonnet-1")?.pose).toBe("work");
     run(st, 0.4);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("work");
+  });
+
+  it("another call at the same station only extends the stay", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", undefined, "a"));
+    st.apply(finished("sonnet-1", "a"));
+    let guard = 0;
+    while (actor(st, "sonnet-1")?.pose !== "work" && guard++ < 600) st.step(DT);
+    run(st, 2);
+    st.apply(started("sonnet-1", "search", undefined, "b"));
+    st.apply(finished("sonnet-1", "b"));
+    const spot = { x: actor(st, "sonnet-1")!.x, y: actor(st, "sonnet-1")!.y };
+    run(st, 2.5);
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
+    expect(actor(st, "sonnet-1")?.item).toBe("lens");
+    expect(near(actor(st, "sonnet-1"), spot)).toBe(true);
+    run(st, 1);
     expect(actor(st, "sonnet-1")?.pose).not.toBe("work");
   });
 
   it("the latest target wins while walking", () => {
     const st = mk();
     st.apply(started("sonnet-1", "read"));
-    run(st, 0.5);
+    run(st, 0.2);
     st.apply(started("sonnet-1", "write"));
     const workSpots: ActorView[] = [];
     run(st, 15, () => {
@@ -303,46 +321,111 @@ describe("rule 9: crowd", () => {
 });
 
 describe("rule 10: departure", () => {
-  it("agent.finished: report at the desk with a bubble, then leave through the door", () => {
+  it("agent.finished: report at the desk with a bubble, then rest as a resident", () => {
     const st = mk();
     st.apply(spawned("sonnet-1"));
     run(st, 3);
     st.apply({ type: "agent.finished", ...base(), agent: "sonnet-1", ok: false });
     let reported = false;
-    run(st, 15, () => {
+    run(st, 10, () => {
       const a = actor(st, "sonnet-1");
       if (a && near(a, slotsOf("desk")[1]!) && a.bubble?.kind === "fail") reported = true;
     });
     expect(reported).toBe(true);
-    expect(actor(st, "sonnet-1")).toBeUndefined();
+    const a = actor(st, "sonnet-1");
+    expect(a?.pose).toBe("sit");
+    expect(atStation(a, "table")).toBe(true);
     expect(st.view().hud.ticker[0]?.tone).toBe("bad");
   });
 
-  it("leaves silently after 90 s without events", () => {
+  it("rests at a REST point when the table is full, and stays put when those are full too", () => {
     const st = mk();
-    st.apply(spawned("sonnet-1"));
-    run(st, 80);
-    expect(actor(st, "sonnet-1")).toBeDefined();
-    run(st, 20);
-    expect(actor(st, "sonnet-1")).toBeUndefined();
+    for (let i = 1; i <= 10; i++) st.apply(spawned(`sonnet-${i}`));
+    run(st, 12);
+    const rest = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => actor(st, `sonnet-${i}`)!);
+    expect(rest.filter((a) => a.pose === "sit")).toHaveLength(4);
+    const standing = rest.filter((a) => a.pose === "stand");
+    expect(standing).toHaveLength(6);
+    expect(standing.filter((a) => REST.some((p) => near(a, p)))).toHaveLength(4);
+  });
+
+  it("a silent agent becomes a resident after 90 s and stays", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "run", undefined, "open"));
+    st.apply(spawned("sonnet-2"));
+    run(st, 100);
+    expect(actor(st, "sonnet-2")?.pose).toBe("sit");
+    expect(actor(st, "sonnet-1")?.pose).toBe("work"); // open call: not yet
   });
 
   it("the waiting times are divided by pace", () => {
     const st = mk({ pace: 10 });
     st.apply(spawned("sonnet-1"));
     run(st, 6);
+    expect(actor(st, "sonnet-1")?.pose).toBe("sit");
+    run(st, 5); // resident since 9 s, leaves after 60 s of rest at pace 10
     expect(actor(st, "sonnet-1")).toBeDefined();
-    run(st, 10);
+    run(st, 62);
     expect(actor(st, "sonnet-1")).toBeUndefined();
   });
 
-  it("with an open call it stays for 15 minutes", () => {
+  it("an open call makes it a resident only after 15 minutes", () => {
     const st = mk();
     st.apply(started("sonnet-1", "run", undefined, "open"));
     run(st, 600);
-    expect(actor(st, "sonnet-1")).toBeDefined();
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
     run(st, 320);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("work");
+    expect(actor(st, "sonnet-1")).toBeDefined();
+  });
+
+  it("residents leave after 10 minutes of rest", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    run(st, 600);
+    expect(actor(st, "sonnet-1")).toBeDefined();
+    run(st, 100);
     expect(actor(st, "sonnet-1")).toBeUndefined();
+  });
+
+  it("with more than 8 residents the oldest walks to the door", () => {
+    const st = mk();
+    for (let i = 1; i <= 10; i++) {
+      st.apply(spawned(`sonnet-${i}`));
+      st.apply({ type: "agent.finished", ...base(), agent: `sonnet-${i}`, ok: true });
+      run(st, 0.5);
+    }
+    run(st, 20);
+    expect(actor(st, "sonnet-1")).toBeUndefined();
+    expect(actor(st, "sonnet-2")).toBeUndefined();
+    expect(actor(st, "sonnet-3")).toBeDefined();
+    expect(actor(st, "sonnet-10")).toBeDefined();
+  });
+
+  it("any event turns a resident back into a worker", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    st.apply({ type: "agent.finished", ...base(), agent: "sonnet-1", ok: true });
+    run(st, 12);
+    expect(actor(st, "sonnet-1")?.pose).toBe("sit");
+    st.apply(started("sonnet-1", "web", undefined, "w"));
+    run(st, 12);
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
+    expect(atStation(actor(st, "sonnet-1"), "tower")).toBe(true);
+  });
+
+  it("residents have the lowest priority for the cap", () => {
+    const st = mk();
+    for (let i = 1; i <= 17; i++) {
+      st.apply(spawned(`sonnet-${i}`));
+      run(st, 0.1);
+    }
+    st.apply({ type: "agent.finished", ...base(), agent: "sonnet-17", ok: true });
+    run(st, 0.1);
+    expect(st.view().actors).toHaveLength(16);
+    expect(actor(st, "sonnet-17")).toBeUndefined(); // newest, but a resident
+    expect(actor(st, "sonnet-1")).toBeUndefined(); // oldest worker goes next
+    expect(actor(st, "sonnet-2")).toBeDefined();
   });
 });
 

@@ -3,7 +3,7 @@
  * The rules are numbered like section 4 of docs/m2-renderer.md.
  */
 import type { AgentKind, ModelFamily, StreamEvent, ToolKind } from "../../../src/events.ts";
-import { FLOOR_BOTTOM, FLOOR_TOP, LANES, STATIONS, W, WALK_SPEED } from "../layout.ts";
+import { FLOOR_BOTTOM, FLOOR_TOP, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type {
   ActorView,
@@ -22,7 +22,7 @@ import type { CreateStage, Stage, StageOptions } from "./api.ts";
 import { createRng } from "./rng.ts";
 import { clock, strings } from "./strings.ts";
 
-const MIN_DWELL = 1.5;
+const MIN_DWELL = 3;
 const FILE_BUBBLE = 2.5;
 const FAIL_BUBBLE = 1;
 const THINK_MIN = 1.5;
@@ -35,6 +35,8 @@ const HANDOVER_MAX = 3;
 const MAX_DRAWN = 16;
 const EXPIRE_IDLE = 90;
 const EXPIRE_OPEN = 900;
+const RESIDENT_MAX = 8;
+const RESIDENT_REST = 600;
 const CHEER_SECONDS = 1.5;
 const MEDITATE_SECONDS = 4;
 const BOARD_SECONDS = 1.5;
@@ -69,6 +71,8 @@ interface Leg {
   dwellUntil: number;
   /** Standing leg that looks for a free seat at the table. */
   seek: boolean;
+  /** Claimed REST point, -1 for none. */
+  rest: number;
   /** After this errand the next work walk carries the scroll. */
   carryAfter: boolean;
   fadeT: number;
@@ -112,6 +116,9 @@ interface Actor {
   phaseT: number;
   lastPose: Pose;
   leaving: boolean;
+  /** Finished or silent: rests in the hall until needed again (rule 10). */
+  resident: boolean;
+  residentSince: number;
   drawn: boolean;
 }
 
@@ -161,6 +168,7 @@ function makeLeg(p: Partial<Leg> & Pick<Leg, "kind" | "station" | "x" | "y">): L
     bubble: null,
     dwellUntil: 0,
     seek: false,
+    rest: -1,
     carryAfter: false,
     fadeT: 0,
     ...p,
@@ -249,7 +257,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         if (other !== a && l && l.kind === "idle" && l.station === "table" && l.slot >= 0) {
           const i = l.slot;
           release(other);
-          other.legs = [standLeg()];
+          other.legs = [restLeg(other)];
           other.settled = true;
           claims.set(`${station}:${i}`, a.key);
           return i;
@@ -264,6 +272,11 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       const k = `${leg.station}:${leg.slot}`;
       if (claims.get(k) === a.key) claims.delete(k);
       leg.slot = -1;
+    }
+    if (leg.rest >= 0) {
+      const k = `rest:${leg.rest}`;
+      if (claims.get(k) === a.key) claims.delete(k);
+      leg.rest = -1;
     }
   }
 
@@ -309,16 +322,17 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     return makeLeg({ kind: "idle", station: "desk", x: p.x, y: p.y, hold: Infinity });
   }
 
-  function standLeg(): Leg {
-    const table = STATIONS.table;
-    return makeLeg({
-      kind: "idle",
-      station: "table",
-      x: Math.round(rng.range(table.x0, table.x1)),
-      y: LANES[2],
-      hold: Infinity,
-      seek: true,
-    });
+  /** Rule 7: a free REST point, else stay where the agent is. */
+  function restLeg(a: Actor): Leg {
+    for (let i = 0; i < REST.length; i++) {
+      const k = `rest:${i}`;
+      if (!claims.has(k)) {
+        claims.set(k, a.key);
+        const p = REST[i] as Point;
+        return makeLeg({ kind: "idle", station: "table", x: p.x, y: p.y, rest: i, hold: Infinity, seek: true });
+      }
+    }
+    return makeLeg({ kind: "idle", station: "table", x: a.x, y: a.y, hold: Infinity, seek: true });
   }
 
   function sitLeg(slot: number): Leg {
@@ -386,6 +400,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       phaseT: 0,
       lastPose: "stand",
       leaving: false,
+      resident: false,
+      residentSince: 0,
       drawn: false,
     };
     a.label = labelOf(a);
@@ -422,8 +438,11 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function finishAgent(a: Actor, ok: boolean | null): void {
     const p = slotAt("desk", 1);
-    a.leaving = true;
     a.pending = null;
+    a.open.clear();
+    a.lastTool = null;
+    a.resident = true;
+    a.residentSince = t;
     setLegs(a, () => [
       makeLeg({
         kind: "errand",
@@ -433,8 +452,24 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         hold: REPORT_SECONDS,
         bubble: ok === false ? { kind: "fail" } : { kind: "ok" },
       }),
-      exitLeg(),
     ]);
+  }
+
+  /** Rule 10: no event for a long time. The agent rests instead of leaving. */
+  function makeResident(a: Actor): void {
+    a.resident = true;
+    a.residentSince = t;
+    a.pending = null;
+    a.open.clear();
+    a.lastTool = null;
+    const l = a.legs[0];
+    if (l && (l.kind === "work" || l.kind === "idle")) setLegs(a, () => []);
+  }
+
+  /** Any event for an agent: it is a worker again. */
+  function touch(a: Actor): void {
+    a.lastEvent = t;
+    a.resident = false;
   }
 
   /** The agent is told to do something new right now (rule 3). */
@@ -449,7 +484,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (leg && leg.kind === "work" && leg.arrived && !leg.overflow) {
       if (leg.station === station) {
         leg.item = ITEM_FOR_TOOL[target.tool];
-        leg.dwellUntil = t + MIN_DWELL;
+        leg.dwellUntil = Math.max(leg.dwellUntil, t + MIN_DWELL);
         a.pending = null;
         if (target.file) setBubble(a, { kind: "file", text: target.file }, FILE_BUBBLE, 2);
         return;
@@ -554,8 +589,12 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   function updateActor(a: Actor, dt: number): void {
     // Rule 10: silent departure.
     if (!a.leaving) {
-      const limit = (a.lead || a.open.size > 0 ? EXPIRE_OPEN : EXPIRE_IDLE) / pace;
-      if (t - a.lastEvent > limit) leaveSilently(a);
+      if (a.lead) {
+        if (t - a.lastEvent > EXPIRE_OPEN / pace) leaveSilently(a);
+      } else if (!a.resident) {
+        const limit = (a.open.size > 0 ? EXPIRE_OPEN : EXPIRE_IDLE) / pace;
+        if (t - a.lastEvent > limit) makeResident(a);
+      }
     }
     const exiting = a.legs[0]?.kind === "exit" && a.legs[0].arrived;
     if (!exiting && a.alpha < 1) a.alpha = Math.min(1, a.alpha + dt / FADE_SECONDS);
@@ -613,7 +652,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (a.idleFor < wait) return;
     a.settled = true;
     if (a.lead) a.legs = [homeLeg()];
-    else if (!trySeat(a)) a.legs = [standLeg()];
+    else if (!trySeat(a)) a.legs = [restLeg(a)];
   }
 
   /** Rule 9: who is drawn. */
@@ -624,7 +663,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       a.drawn = false;
       if (!(l && l.overflow)) candidates.push(a);
     }
-    const rank = (a: Actor): number => (a.lead ? 0 : a.open.size > 0 ? 1 : 2);
+    const rank = (a: Actor): number => (a.lead ? 0 : a.open.size > 0 ? 1 : a.resident ? 3 : 2);
     candidates.sort((p, q) => {
       const d = rank(p) - rank(q);
       if (d !== 0) return d;
@@ -635,6 +674,20 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       a.drawn = i < MAX_DRAWN;
     });
     crowd = Math.max(0, candidates.length - MAX_DRAWN);
+  }
+
+  /** Rule 10: more than 8 residents, or a rest of 10 minutes: the oldest walks to the door. */
+  function sendResidentsHome(): void {
+    const residents: Actor[] = [];
+    for (const a of actors.values()) if (a.resident && !a.leaving && !a.lead) residents.push(a);
+    residents.sort((p, q) => p.residentSince - q.residentSince);
+    let count = residents.length;
+    for (const a of residents) {
+      if (count > RESIDENT_MAX || t - a.residentSince > RESIDENT_REST / pace) {
+        leaveSilently(a);
+        count--;
+      } else break;
+    }
   }
 
   function step(dt: number): void {
@@ -648,6 +701,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       }
       a.phaseT += dt;
     }
+    sendResidentsHome();
     effects = effects.filter((f) => t - f.start < EFFECT_SECONDS[f.v.kind]);
     recomputeDrawn();
   }
@@ -677,7 +731,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       leg = homeLeg();
     } else {
       const slot = claim(a, "table", false);
-      leg = slot >= 0 ? sitLeg(slot) : standLeg();
+      leg = slot >= 0 ? sitLeg(slot) : restLeg(a);
       if (slot < 0) leg.slot = -1;
     }
     a.legs = [leg];
@@ -804,20 +858,20 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
           }
           spawnTimes.push(t);
         }
-        a.lastEvent = t;
+        touch(a);
         break;
       }
       case "agent.finished": {
         const a = actors.get(`${e.session}/${e.agent}`);
         if (!a || a.leaving) break;
-        a.lastEvent = t;
+        touch(a);
         pushTicker(e.ts, e.ok === false ? strings.finishedFail(e.agent) : strings.finishedOk(e.agent), e.ok === false ? "bad" : "plain");
         finishAgent(a, e.ok);
         break;
       }
       case "tool.started": {
         const a = getActor(e.session, e.agent);
-        a.lastEvent = t;
+        touch(a);
         if (a.leaving) break;
         a.open.add(e.call);
         startTool(a, { tool: e.tool, file: e.file ?? null });
@@ -831,14 +885,14 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         counts.deeds++;
         const a = actors.get(`${e.session}/${e.agent}`);
         if (!a) break;
-        a.lastEvent = t;
+        touch(a);
         if (!a.open.delete(e.call)) a.open.delete(SNAPSHOT_CALL);
         if (e.ok === false && !a.leaving) setBubble(a, { kind: "fail" }, FAIL_BUBBLE, 3);
         break;
       }
       case "thinking": {
         const a = getActor(e.session, e.agent);
-        a.lastEvent = t;
+        touch(a);
         if (a.leaving) break;
         const seconds = Math.min(THINK_MAX, Math.max(THINK_MIN, (e.ms ?? THINK_DEFAULT * 1000) / 1000));
         a.thinkUntil = t + seconds;
@@ -849,11 +903,11 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       case "message.sent": {
         const from = actors.get(`${e.session}/${e.from}`);
         if (!from) break;
-        from.lastEvent = t;
+        touch(from);
         recomputeDrawn();
         if (!from.drawn) break;
         const to = e.to ? actors.get(`${e.session}/${e.to}`) : undefined;
-        if (to) to.lastEvent = t;
+        if (to) touch(to);
         const dest = to && to.drawn ? { x: to.x, y: to.y } : { x: door.x, y: door.y };
         addEffect({ kind: "courier", age: 0, fromX: from.x, fromY: from.y, toX: dest.x, toY: dest.y });
         break;
