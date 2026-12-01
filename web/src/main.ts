@@ -14,6 +14,9 @@
  *   sound=off        no audio at all
  *   music=<0..1>     music volume, 0 switches it off
  *   sfx=<0..1>       volume of fire, work and event sounds
+ *   remember=1       keep the counters across reloads (localStorage
+ *                    "ccstream.memory") even with at= or source=demo; they
+ *                    are on by default otherwise
  */
 import { drawFigure } from "./art/figures.ts";
 import { createAudio } from "./audio/index.ts";
@@ -26,12 +29,13 @@ import { drawOverlays } from "./hud/overlays.ts";
 import { H, W } from "./layout.ts";
 import { demoSource } from "./source/demo.ts";
 import { wsSource } from "./source/ws.ts";
-import type { EventSource } from "./stage/api.ts";
+import type { EventSource, StageMemory } from "./stage/api.ts";
 import { createStage } from "./stage/index.ts";
 import type { Ctx, FrameView } from "./view.ts";
 
 const STEP = 1 / 30;
 const params = new URLSearchParams(location.search);
+const MEMORY_KEY = "ccstream.memory";
 
 function num(name: string): number | undefined {
   const raw = params.get(name);
@@ -44,6 +48,15 @@ function ctx2d(canvas: HTMLCanvasElement): Ctx {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no 2d context");
   return ctx;
+}
+
+function readMemory(): StageMemory | undefined {
+  try {
+    const raw = localStorage.getItem(MEMORY_KEY);
+    return raw ? (JSON.parse(raw) as StageMemory) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function main(): Promise<void> {
@@ -65,7 +78,10 @@ async function main(): Promise<void> {
   const seed = num("seed") ?? 1;
   const project = params.get("project");
   const pace = num("pace");
-  const stage = createStage({ seed, ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}) });
+  // Screenshots and the demo start clean unless remember=1 says otherwise.
+  const remember = params.get("remember") === "1" || (!params.has("at") && params.get("source") !== "demo");
+  const memory = remember ? readMemory() : undefined;
+  const stage = createStage({ seed, ...(memory ? { memory } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}) });
   const demo = params.get("source") === "demo";
   const source: EventSource = demo ? demoSource(seed) : wsSource(params.get("ws") ?? "ws://127.0.0.1:4780");
 
@@ -81,6 +97,19 @@ async function main(): Promise<void> {
     window.addEventListener("keydown", wake);
     // For recording tools: the context and the final node.
     (window as unknown as { ccstreamAudio?: SceneAudio }).ccstreamAudio = audio;
+  }
+
+  if (remember) {
+    const save = (): void => {
+      try {
+        const m = stage.memory();
+        if (m) localStorage.setItem(MEMORY_KEY, JSON.stringify(m));
+      } catch {
+        // storage blocked or full: the hall simply starts fresh next time
+      }
+    };
+    window.setInterval(save, 5000);
+    window.addEventListener("pagehide", save);
   }
 
   await fontsReady();

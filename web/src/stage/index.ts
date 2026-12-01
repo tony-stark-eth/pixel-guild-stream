@@ -19,7 +19,7 @@ import type {
   TickerLine,
 } from "../view.ts";
 import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL } from "../view.ts";
-import type { CreateStage, Stage, StageOptions } from "./api.ts";
+import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
 import { createRng } from "./rng.ts";
@@ -49,6 +49,7 @@ const NOTES_MAX = 6;
 const TICKER_MAX = 3;
 const FILE_LINE_GAP = 3;
 const SNAPSHOT_CALL = "~snapshot";
+const VIEWER_CHEER_GAP = 10;
 const NIGHT_START = 20;
 const NIGHT_RISE = 120;
 const NIGHT_FALL = 3;
@@ -133,6 +134,13 @@ interface Fx {
   v: EffectView;
 }
 
+/** A memory is only trusted when every number is in range. */
+function validMemory(m: StageMemory | undefined): m is StageMemory {
+  if (!m || typeof m !== "object" || m.version !== 1 || typeof m.project !== "string") return false;
+  const whole = (n: unknown, max = Infinity): boolean => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;
+  return Array.isArray(m.counters) && m.counters.length === 4 && m.counters.every((n) => whole(n)) && whole(m.trophies) && whole(m.notes, NOTES_MAX);
+}
+
 function slotAt(station: StationId, i: number): Point {
   const s = STATIONS[station].slots;
   return s[i] ?? (s[0] as Point);
@@ -208,7 +216,22 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let notes = 0;
   let crowd = 0;
   const counts = { deeds: 0, agents: 0, commits: 0, prs: 0 };
+  let pendingMemory: StageMemory | null = validMemory(options.memory) ? options.memory : null;
+
+  /** Takes the remembered numbers once, as soon as the project is known. */
+  function seedMemory(): void {
+    if (!pendingMemory || project === null) return;
+    const m = pendingMemory;
+    pendingMemory = null;
+    if (m.project !== project) return;
+    [counts.deeds, counts.agents, counts.commits, counts.prs] = m.counters as [number, number, number, number];
+    trophies = m.trophies;
+    notes = m.notes;
+  }
+  seedMemory();
+
   let night = 0;
+  let lastViewerCheer = -Infinity;
   /** Seconds the hall has been at rest (rule 15 `hall.idle`); 0 while it works. */
   let idleSecs = 0;
   const cards = createCards(pace);
@@ -752,6 +775,16 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     for (const a of actors.values()) if (!a.leaving) a.cheerUntil = t + CHEER_SECONDS;
   }
 
+  /** A viewer cheered: idle, drawn figures cheer. At most once per 10 s, never while paused. */
+  function viewerCheer(): void {
+    if (blocked() || t - lastViewerCheer < VIEWER_CHEER_GAP) return;
+    lastViewerCheer = t;
+    recomputeDrawn();
+    for (const a of actors.values()) {
+      if (a.drawn && !a.leaving && a.open.size === 0) a.cheerUntil = t + CHEER_SECONDS;
+    }
+  }
+
   function leadsOf(session: string): Actor[] {
     const out: Actor[] = [];
     for (const a of actors.values()) if (a.lead && a.session === session) out.push(a);
@@ -788,6 +821,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   function applySnapshot(e: Extract<StreamEvent, { type: "snapshot" }>): void {
     delaySeconds = e.delay;
     if (project === null && e.projects[0]) project = e.projects[0].id;
+    seedMemory();
     const info = e.projects.find((p) => p.id === project);
     if (info) {
       title = info.label;
@@ -835,12 +869,18 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       return;
     }
     if (e.type === "gate.resumed") return; // wait for the snapshot
+    if (e.type === "viewer.cheered") {
+      viewerCheer();
+      return;
+    }
     if (e.type === "snapshot") {
       applySnapshot(e);
       return;
     }
-    if (project === null) project = e.project;
-    else if (e.project !== project) return;
+    if (project === null) {
+      project = e.project;
+      seedMemory();
+    } else if (e.project !== project) return;
     if (blocked()) return;
 
     switch (e.type) {
@@ -1052,5 +1092,16 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     };
   }
 
-  return { apply, setLink, step, view };
+  function memory(): StageMemory | null {
+    if (project === null) return null;
+    return {
+      version: 1,
+      project,
+      counters: [counts.deeds, counts.agents, counts.commits, counts.prs],
+      trophies,
+      notes,
+    };
+  }
+
+  return { apply, setLink, step, view, memory };
 };

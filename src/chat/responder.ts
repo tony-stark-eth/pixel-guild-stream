@@ -1,0 +1,108 @@
+/**
+ * Decides what a parsed chat command does: cooldowns, the paused state, the
+ * fixed replies. Replies go out through the herald's throttled send path.
+ */
+import { REPLIES, projectReply } from "./commands.ts";
+import type { CommandName, ParsedCommand } from "./commands.ts";
+import type { FeedbackStore } from "./feedback.ts";
+
+export const COMMAND_COOLDOWN_MS = 30_000;
+export const USER_COOLDOWN_MS = 20_000;
+export const CHEER_COOLDOWN_MS = 10_000;
+export const NOTED_COOLDOWN_MS = 60_000;
+
+/** What the responder needs from the herald. */
+export interface ReplyPort {
+  say(message: string): void;
+  /** The project of the most recent released session or tool event, if any. */
+  readonly currentProject: { label: string; repo: string | null } | null;
+  /** The last PR line the herald announced. */
+  readonly lastPrLine: string | null;
+}
+
+export interface ResponderOptions {
+  allow: readonly CommandName[];
+  herald: ReplyPort;
+  isPaused: () => boolean;
+  /** Emits `viewer.cheered` to the sinks. */
+  cheer: () => void;
+  feedback: FeedbackStore;
+  now?: () => number;
+  /** Status-only warnings, never viewer text. */
+  warn?: (line: string) => void;
+}
+
+export class Responder {
+  readonly #o: ResponderOptions;
+  readonly #allow: Set<CommandName>;
+  readonly #now: () => number;
+  readonly #byCommand = new Map<CommandName, number>();
+  readonly #byUser = new Map<string, number>();
+  #lastCheer = -Infinity;
+  #lastNoted = -Infinity;
+  #warned = false;
+
+  constructor(o: ResponderOptions) {
+    this.#o = o;
+    this.#allow = new Set(o.allow);
+    this.#now = o.now ?? Date.now;
+  }
+
+  handle(cmd: ParsedCommand): void {
+    if (!this.#allow.has(cmd.name)) return;
+    const now = this.#now();
+    const lastUser = this.#byUser.get(cmd.user.id);
+    if (lastUser !== undefined && now - lastUser < USER_COOLDOWN_MS) return;
+    const paused = this.#o.isPaused();
+
+    if (cmd.name === "cheer") {
+      if (paused || now - this.#lastCheer < CHEER_COOLDOWN_MS) return;
+      this.#lastCheer = now;
+      this.#markUser(cmd.user.id, now);
+      this.#o.cheer();
+      return;
+    }
+
+    if (cmd.name === "feedback") {
+      if (cmd.arg === "") return;
+      this.#markUser(cmd.user.id, now);
+      try {
+        this.#o.feedback.add(now, cmd.user.login || cmd.user.id, cmd.arg);
+      } catch {
+        if (!this.#warned) {
+          this.#warned = true;
+          (this.#o.warn ?? (() => {}))("chat: feedback file could not be written");
+        }
+        return;
+      }
+      if (!paused && now - this.#lastNoted >= NOTED_COOLDOWN_MS) {
+        this.#lastNoted = now;
+        this.#o.herald.say(REPLIES.noted);
+      }
+      return;
+    }
+
+    const last = this.#byCommand.get(cmd.name);
+    if (last !== undefined && now - last < COMMAND_COOLDOWN_MS) return;
+    this.#byCommand.set(cmd.name, now);
+    this.#markUser(cmd.user.id, now);
+
+    if (cmd.name === "help") {
+      this.#o.herald.say(REPLIES.help);
+    } else if (paused) {
+      this.#o.herald.say(REPLIES.resting);
+    } else if (cmd.name === "project") {
+      const p = this.#o.herald.currentProject;
+      this.#o.herald.say(p && p.repo ? projectReply(p.label, p.repo) : REPLIES.quiet);
+    } else {
+      this.#o.herald.say(this.#o.herald.lastPrLine ?? REPLIES.noPr);
+    }
+  }
+
+  #markUser(id: string, now: number): void {
+    this.#byUser.set(id, now);
+    if (this.#byUser.size > 500) {
+      for (const [k, t] of this.#byUser) if (now - t >= USER_COOLDOWN_MS) this.#byUser.delete(k);
+    }
+  }
+}

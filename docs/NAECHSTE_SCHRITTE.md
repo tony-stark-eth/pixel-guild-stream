@@ -82,6 +82,16 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Verzögerung und Pause, gedrosselt. Weg: Helix `POST /helix/chat/messages`,
   Scope `user:write:chat`, Geräte-Anmeldung mit öffentlichem Client. Kevin
   legt die Anwendung an und schickt die Client-ID; Token nur in `.env`.
+- Chat-Herold ist gemergt (PR #4) und geprüft: eine Testzeile kam am
+  2026-12-01 im Chat an. Er postet nur unter `ccstream run` und nur mit
+  `chat.enabled: true` in der lokalen `stream.config.yaml`. Offen: Twitch
+  kann eine Nachricht mit Status 200 trotzdem verwerfen (`is_sent: false`);
+  das wertet der Client noch nicht aus.
+- Chat lesen (Kevins Frage vom 2026-12-01): Vorschlag an ihn, Antwort steht
+  aus: Stufe 1 feste Befehle (`!project`, `!pr`, `!help`, `!cheer`), Stufe 2
+  `!feedback` in eine lokale Datei, Zusammenfassung nur auf Nachfrage.
+  Chat-Text steuert nie eine Session und erscheint nie als freier Text im
+  Bild. Braucht eine dritte Geräte-Anmeldung mit `user:read:chat`.
 - Twitch-Token (Kevin bestätigte am 2026-12-01 zweimal per Geräte-Anmeldung):
   liegt in `.env.chat` (git-ignoriert, 0600), Rechte `user:write:chat` und
   `channel:manage:broadcast`. Titel, Kategorie (Software and Game
@@ -143,3 +153,24 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   `mcp__home-kompakt__request_compact` aufrufen.
 - Sehenswertes an Kevin: `SendUserFile` plus Push-Nachricht.
 - Screenshots klein halten.
+
+## Live-Betrieb seit 2026-12-01, 21:54
+
+- Kevin hat fünf Sessions freigegeben: poe2, tcg, news, game (dopamine-game),
+  stream (dieses Repo). `game` und `stream` haben keine `repo`-Zeile (private
+  Repos): keine Dateinamen, keine GitHub-Ereignisse, `!project` nennt sie nicht.
+  Label von `game` ist bewusst neutral ("Indie Game"); der echte Name erst nach
+  Kevins Wort.
+- Pipeline: tmux-Session `ccstream-run` (`node src/cli/main.ts run`), Log unter
+  `~/.cache/claude-tmp/cc-session-visualize-stream/run.log`. Nach einem
+  Neustart ist das Gate pausiert: `ccstream resume`.
+- Box: Host-Netz, Szene `?ws=ws://127.0.0.1:4780&scale=2&project=tcg`.
+  Projektwechsel ohne Abbruch: `stream/goto.sh '<url mit project=...>' ccstream-box`.
+- Lecksuche vor dem Öffnen: `ccstream record <datei> --from-start` über alle
+  freigegebenen Sessions (63.000 Ereignisse). Freie Zeichenketten gab es nur in
+  `tool.started.file`, alle aus den drei öffentlichen Repos.
+- Chat-Befehle: `!help`, `!project`, `!pr`, `!cheer`, `!feedback <Text>`.
+  Feedback liegt in `state/feedback.ndjson` (lokal, 0600) und wird nie gezeigt.
+- Offen: Die Halle zeigt ein Projekt (fest per URL). Nächster Schritt ist eine
+  Regie, die zum aktivsten Projekt wechselt. Im Bild ist ein kleiner Mauszeiger
+  zu sehen (Chromium im Xvfb); beim nächsten Box-Neustart beheben.

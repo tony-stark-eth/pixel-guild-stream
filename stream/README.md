@@ -49,3 +49,22 @@ Mount the directory (not single files) and replace files in place or swap the di
   scene mounted from `web/dist`); `stream/stop.sh` stops and removes it. If ffmpeg or the browser dies
   (e.g. dropped RTMP connection) the container exits non-zero and Docker restarts the whole box.
   Docker `--env-file` does not strip quotes: write `TWITCH_STREAM_KEY=abc`, not `TWITCH_STREAM_KEY="abc"`.
+
+## Live source and page switching
+
+Host networking lets the page reach the host's stream server (`ws://127.0.0.1:4780`, which only accepts
+the origins `http://localhost` and `http://127.0.0.1`):
+
+    BOX_NETWORK=host SCENE_URL='http://127.0.0.1:4781/index.html?ws=ws://127.0.0.1:4780&scale=2' stream/run.sh
+
+Default is the bridge network. `SCENE_PORT` (default 4781, static server) and `DEVTOOLS_PORT` (default 9222)
+are configurable; both stay bound to 127.0.0.1 only, which under host networking means the host's loopback.
+Under host networking the container also shares the host's abstract X socket namespace (display `:99`).
+
+Switch the running page without touching the encoder:
+
+    stream/goto.sh 'http://127.0.0.1:4781/index.html?ws=ws://127.0.0.1:4780&scale=2' ccstream-box   # live
+    stream/goto.sh 'http://127.0.0.1:4781/index.html?source=demo&seed=1&scale=2' ccstream-box       # demo
+
+`goto.sh` accepts only `http://127.0.0.1:<port>/...` or `http://localhost:<port>/...`. With the default
+`SCENE_PORT`/`DEVTOOLS_PORT` both scripts work on any container; the ports are read from its environment.

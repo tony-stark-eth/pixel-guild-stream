@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StreamEvent, ToolKind } from "../../src/events.ts";
 import { CRITTERS, REST, STATIONS } from "../../web/src/layout.ts";
-import type { Stage } from "../../web/src/stage/api.ts";
+import type { Stage, StageMemory } from "../../web/src/stage/api.ts";
 import { createStage } from "../../web/src/stage/index.ts";
 import type { ActorView, EffectView, StationId } from "../../web/src/view.ts";
 import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL } from "../../web/src/view.ts";
@@ -1091,5 +1091,124 @@ describe("M3 determinism", () => {
       return out.join("\n");
     };
     expect(frames(3)).toBe(frames(3));
+  });
+});
+
+describe("memory across a reload", () => {
+  const good: StageMemory = { version: 1, project: P, counters: [10, 4, 3, 2], trophies: 2, notes: 3 };
+
+  it("round trip: a new stage continues the counters, trophies and notes", () => {
+    const a = mk();
+    a.apply(started("sonnet-1", "read", undefined, "k"));
+    a.apply(finished("sonnet-1", "k"));
+    a.apply({ type: "commit.pushed", ...base(), count: 3 } as StreamEvent);
+    a.apply(merged(1));
+    a.apply({ type: "order.received", ...base() } as StreamEvent);
+    const m = a.memory()!;
+    expect(m).toEqual({ version: 1, project: P, counters: [1, 2, 3, 1], trophies: 1, notes: 1 });
+    expect(JSON.parse(JSON.stringify(m))).toEqual(m);
+    const b = mk({ memory: m });
+    expect(b.view().hud.counters.map((c) => c.value)).toEqual([1, 3, 3, 1]); // the new lead joins
+    expect(b.view().hall.trophies).toBe(1);
+    expect(b.view().hall.notes).toBe(1);
+    b.apply(merged(2));
+    expect(b.view().hud.counters[3]?.value).toBe(2);
+    expect(b.view().hall.trophies).toBe(2);
+  });
+
+  it("memory() is null until the project is known, and seeds on the first event", () => {
+    const st = createStage({ memory: good });
+    expect(st.memory()).toBeNull();
+    st.apply({ type: "session.started", ...base() });
+    expect(st.memory()?.counters).toEqual([10, 5, 3, 2]); // the lead joined
+    expect(st.memory()?.trophies).toBe(2);
+  });
+
+  it("a snapshot or a pause does not wipe the remembered counters", () => {
+    const st = mk({ memory: good });
+    st.setLink("paused");
+    st.setLink("live");
+    st.apply({ type: "gate.paused", ts: T0, reason: "manual" } as StreamEvent);
+    expect(st.memory()).toMatchObject({ counters: [10, 5, 3, 2], trophies: 2, notes: 3 }) // 5: the lead joined;
+  });
+
+  const bad: [string, unknown][] = [
+    ["wrong version", { ...good, version: 2 }],
+    ["wrong project", { ...good, project: "other" }],
+    ["three counters", { ...good, counters: [1, 2, 3] }],
+    ["five counters", { ...good, counters: [1, 2, 3, 4, 5] }],
+    ["negative counter", { ...good, counters: [1, -2, 3, 4] }],
+    ["fractional counter", { ...good, counters: [1, 2.5, 3, 4] }],
+    ["non-finite counter", { ...good, counters: [1, Infinity, 3, 4] }],
+    ["string counter", { ...good, counters: [1, "2", 3, 4] }],
+    ["negative trophies", { ...good, trophies: -1 }],
+    ["fractional trophies", { ...good, trophies: 1.5 }],
+    ["negative notes", { ...good, notes: -1 }],
+    ["notes above the board", { ...good, notes: 7 }],
+    ["not an object", "junk"],
+  ];
+  for (const [name, m] of bad) {
+    it(`ignores a memory with ${name}`, () => {
+      const st = mk({ memory: m as StageMemory });
+      expect(st.view().hud.counters.map((c) => c.value)).toEqual([0, 1, 0, 0]);
+      expect(st.view().hall.trophies).toBe(0);
+      expect(st.view().hall.notes).toBe(0);
+    });
+  }
+
+  it("ignores the memory of another project, even when the project is set later", () => {
+    const st = createStage({ project: "other", memory: good });
+    st.apply({ type: "session.started", ...base(), project: "other" });
+    expect(st.memory()?.counters).toEqual([0, 1, 0, 0]);
+    const late = createStage({ memory: { ...good, project: "x" } });
+    late.apply({ type: "session.started", ...base() });
+    expect(late.memory()?.counters).toEqual([0, 1, 0, 0]);
+  });
+});
+
+describe("viewer.cheered", () => {
+  const cheer = (): StreamEvent => ({ type: "viewer.cheered", ts: T0 }) as StreamEvent;
+
+  it("figures without an open call cheer for 1.5 s; no card, chest, trophy, ticker or counter", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    st.apply(started("sonnet-2", "read", undefined, "busy"));
+    run(st, 6);
+    const before = st.view();
+    st.apply(cheer());
+    const v = st.view();
+    expect(actor(st, "sonnet-1")?.pose).toBe("cheer");
+    expect(actor(st, "sonnet-2")?.pose).not.toBe("cheer");
+    expect(v.card).toBeNull();
+    expect(v.effects.map((f) => f.kind)).toEqual(before.effects.map((f) => f.kind));
+    expect(v.hall.trophies).toBe(0);
+    expect(v.hud.ticker).toEqual(before.hud.ticker);
+    expect(v.hud.counters).toEqual(before.hud.counters);
+    run(st, 1.6);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("cheer");
+  });
+
+  it("a second event within 10 s is ignored, a later one works; paused is ignored", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    run(st, 3);
+    st.apply(cheer());
+    run(st, 2);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("cheer");
+    st.apply(cheer());
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("cheer");
+    run(st, 9);
+    st.apply(cheer());
+    expect(actor(st, "sonnet-1")?.pose).toBe("cheer");
+    const p = mk();
+    p.apply(spawned("sonnet-1"));
+    p.setLink("paused");
+    p.apply(cheer());
+    p.setLink("live");
+    p.apply({ type: "session.started", ...base() });
+    p.apply(spawned("sonnet-1"));
+    run(p, 1);
+    p.apply(cheer());
+    expect(actor(p, "sonnet-1")?.pose).toBe("cheer");
   });
 });
