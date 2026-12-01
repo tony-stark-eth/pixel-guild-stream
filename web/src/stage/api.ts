@@ -18,6 +18,23 @@ export interface StageOptions {
   pace?: number;
   /** Seed for every random choice the stage makes. Default 1. */
   seed?: number;
+  /** What an earlier stage remembered, so a page reload does not reset the hall. */
+  memory?: StageMemory;
+}
+
+/**
+ * The few numbers worth keeping across a page reload. Plain JSON, no text
+ * from any event. The stage ignores a memory of another project or one with
+ * values out of range.
+ */
+export interface StageMemory {
+  version: 1;
+  project: string;
+  /** Exactly the four HUD counters, in HUD order. */
+  counters: number[];
+  trophies: number;
+  /** Order notes on the board that came from orders (without the goals). */
+  notes: number;
 }
 
 export interface Stage {
@@ -28,6 +45,8 @@ export interface Stage {
   /** Advance the simulation. Called with a fixed step (1/30 s). */
   step(dtSeconds: number): void;
   view(): FrameView;
+  /** Null until the project is known. */
+  memory(): StageMemory | null;
 }
 
 export type CreateStage = (options?: StageOptions) => Stage;

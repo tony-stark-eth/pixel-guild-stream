@@ -173,6 +173,12 @@ export const CiFinished = z.strictObject({
   pr: z.number().int().positive().optional(),
 });
 
+/**
+ * A viewer asked the guild to cheer (chat command). Carries no name and no
+ * text: nothing a viewer types may reach the screen.
+ */
+export const ViewerCheered = z.strictObject({ type: z.literal("viewer.cheered"), ts: Ts });
+
 export const GatePaused = z.strictObject({ type: z.literal("gate.paused"), ts: Ts, reason: PauseReason });
 export const GateResumed = z.strictObject({ type: z.literal("gate.resumed"), ts: Ts });
 
@@ -238,6 +244,7 @@ export const StreamEvent = z.discriminatedUnion("type", [
   CiFinished,
   GatePaused,
   GateResumed,
+  ViewerCheered,
 ]);
 export type StreamEvent = z.infer<typeof StreamEvent>;
 export type StreamEventType = StreamEvent["type"];

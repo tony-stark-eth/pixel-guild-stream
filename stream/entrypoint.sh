@@ -2,7 +2,10 @@
 # Scene -> Xvfb + PulseAudio + Chromium -> ffmpeg (file or RTMP). Never prints RTMP_URL; no `set -x`.
 set -uo pipefail
 
-SCENE_URL="${SCENE_URL:-http://127.0.0.1:4781/index.html?source=demo&seed=1&scale=2}"
+SCENE_PORT="${SCENE_PORT:-4781}"
+DEVTOOLS_PORT="${DEVTOOLS_PORT:-9222}"
+export DEVTOOLS_PORT
+SCENE_URL="${SCENE_URL:-http://127.0.0.1:${SCENE_PORT}/index.html?source=demo&seed=1&scale=2}"
 OUTPUT="${OUTPUT:-/out/test.mp4}"
 DURATION="${DURATION:-30}"
 AUDIO_GAIN_DB="${AUDIO_GAIN_DB:-5}"
@@ -44,16 +47,16 @@ Xvfb :99 -screen 0 ${W}x${H}x24 -nolisten tcp -nocursor >/dev/null 2>&1 & PIDS+=
 pulseaudio --daemonize=no --exit-idle-time=-1 --log-level=error -n \
   --load="module-native-protocol-unix" \
   --load="module-null-sink sink_name=box" >/dev/null 2>&1 & PIDS+=($!)
-env -u RTMP_URL -u TWITCH_STREAM_KEY node /app/stream/serve.mjs /app/web/dist 4781 & PIDS+=($!)
+env -u RTMP_URL -u TWITCH_STREAM_KEY node /app/stream/serve.mjs /app/web/dist "$SCENE_PORT" & PIDS+=($!)
 
 for i in $(seq 50); do xdpyinfo -display :99 >/dev/null 2>&1 && break; sleep 0.2; done
 for i in $(seq 50); do pactl info >/dev/null 2>&1 && break; sleep 0.2; done
 pactl set-default-sink box || fail "pulse sink missing"
-for i in $(seq 50); do curl -fs "http://127.0.0.1:4781/index.html" >/dev/null && break; sleep 0.2; done
+for i in $(seq 50); do curl -fs "http://127.0.0.1:${SCENE_PORT}/index.html" >/dev/null && break; sleep 0.2; done
 
 CHROME="$(ls /ms-playwright/chromium-*/chrome-linux/chrome | head -1)"
 env -u RTMP_URL -u TWITCH_STREAM_KEY "$CHROME" --no-sandbox --disable-gpu --user-data-dir=/tmp/chrome-profile \
-  --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
+  --remote-debugging-address=127.0.0.1 --remote-debugging-port=$DEVTOOLS_PORT \
   --app="$SCENE_URL" --kiosk --window-position=0,0 --window-size=$W,$H \
   --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check \
   --disable-infobars --disable-session-crashed-bubble --hide-scrollbars \

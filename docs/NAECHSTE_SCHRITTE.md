@@ -82,6 +82,16 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Verzögerung und Pause, gedrosselt. Weg: Helix `POST /helix/chat/messages`,
   Scope `user:write:chat`, Geräte-Anmeldung mit öffentlichem Client. Kevin
   legt die Anwendung an und schickt die Client-ID; Token nur in `.env`.
+- Chat-Herold ist gemergt (PR #4) und geprüft: eine Testzeile kam am
+  2026-12-01 im Chat an. Er postet nur unter `ccstream run` und nur mit
+  `chat.enabled: true` in der lokalen `stream.config.yaml`. Offen: Twitch
+  kann eine Nachricht mit Status 200 trotzdem verwerfen (`is_sent: false`);
+  das wertet der Client noch nicht aus.
+- Chat lesen (Kevins Frage vom 2026-12-01): Vorschlag an ihn, Antwort steht
+  aus: Stufe 1 feste Befehle (`!project`, `!pr`, `!help`, `!cheer`), Stufe 2
+  `!feedback` in eine lokale Datei, Zusammenfassung nur auf Nachfrage.
+  Chat-Text steuert nie eine Session und erscheint nie als freier Text im
+  Bild. Braucht eine dritte Geräte-Anmeldung mit `user:read:chat`.
 - Twitch-Token (Kevin bestätigte am 2026-12-01 zweimal per Geräte-Anmeldung):
   liegt in `.env.chat` (git-ignoriert, 0600), Rechte `user:write:chat` und
   `channel:manage:broadcast`. Titel, Kategorie (Software and Game
