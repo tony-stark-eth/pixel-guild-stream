@@ -6,3 +6,8 @@ stream.config.yaml
 tests
 docs
 .env
+
+recordings
+**/node_modules
+.env.*
+stream.config.*.yaml

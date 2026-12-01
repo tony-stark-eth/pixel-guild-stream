@@ -4,12 +4,20 @@
  *   TranscriptTailer ─RawFact─► Redactor ─► Gate ─► sinks
  *   GithubPoller ───scan(title, branch)──► Gate ─► sinks
  *
+ * The chat herald (`chat.enabled`, only when `chat: true`) is one of the sinks,
+ * so it sees released events only: delay and pause apply to it as well.
+ *
  * Never log a RawFact or an error message built from one; log counts only.
  */
+import path from "node:path";
+import { Herald } from "./chat/herald.ts";
+import { createTwitchClient, loadCredentials, nodeChatFs } from "./chat/twitch.ts";
+import type { ChatFs } from "./chat/twitch.ts";
 import { Gate } from "./gate/gate.ts";
 import { GithubPoller } from "./github/poller.ts";
 import { Redactor } from "./redact/redactor.ts";
 import { scan } from "./redact/scanner.ts";
+import { expandHome } from "./config/load.ts";
 import { SessionRegistry } from "./config/sessions.ts";
 import { TranscriptTailer } from "./adapter/tail.ts";
 import type { LoadedConfig } from "./config/load.ts";
@@ -33,6 +41,16 @@ export interface AppOptions {
   pollMs?: number;
   /** Overrides `ended_seconds`. */
   endedSeconds?: number;
+  /** Start the Twitch chat herald when `chat.enabled` is set. Only `ccstream run` turns this on. */
+  chat?: boolean;
+  /** Test hooks for the herald; the defaults are the real network and file system. */
+  chatDeps?: {
+    fetch?: typeof fetch;
+    fs?: ChatFs;
+    setTimer?: (fn: () => void, ms: number) => unknown;
+    clearTimer?: (handle: unknown) => void;
+    warn?: (line: string) => void;
+  };
 }
 
 export interface App {
@@ -112,6 +130,41 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     if (event.type === "gate.resumed") deliver(snapshot());
   });
 
+  const herald = options.chat ? createHerald() : null;
+  if (herald) sinks.push(herald.handle);
+
+  function createHerald(): Herald | null {
+    const chat = config.chat;
+    if (!chat.enabled) return null;
+    const deps = options.chatDeps ?? {};
+    const warn = deps.warn ?? ((line: string) => console.warn(line));
+    const io = deps.fs ?? nodeChatFs;
+    const envFile = path.resolve(loaded.configDir, expandHome(chat.env_file ?? ".env.chat"));
+    const creds = loadCredentials(envFile, io);
+    if (!creds.ok) {
+      warn(`chat: disabled, ${creds.reason}`);
+      return null;
+    }
+    const client = createTwitchClient({
+      credentials: creds.credentials,
+      envFile,
+      fetch: deps.fetch ?? fetch,
+      fs: io,
+      warn,
+    });
+    return new Herald({
+      projects: projects.map((p) => ({ id: p.id, label: p.label, repo: p.repo })),
+      events: chat.events,
+      minGapSeconds: chat.min_gap_seconds,
+      blocklist: config.blocklist,
+      send: (m) => client.send(m),
+      now,
+      ...(deps.setTimer ? { setTimer: deps.setTimer } : {}),
+      ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}),
+      warn,
+    });
+  }
+
   const pushAll = (events: StreamEvent[]): void => {
     for (const e of events) gate.push(e);
   };
@@ -150,6 +203,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     async stop() {
       if (ticker) clearInterval(ticker);
       ticker = null;
+      herald?.stop();
       await tailer.stop();
       poller?.stop();
       await gate.stop();

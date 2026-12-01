@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StreamEvent, ToolKind } from "../../src/events.ts";
-import { REST, STATIONS } from "../../web/src/layout.ts";
+import { CRITTERS, REST, STATIONS } from "../../web/src/layout.ts";
 import type { Stage } from "../../web/src/stage/api.ts";
 import { createStage } from "../../web/src/stage/index.ts";
 import type { ActorView, EffectView, StationId } from "../../web/src/view.ts";
@@ -764,5 +764,332 @@ describe("view", () => {
       return JSON.stringify(st.view());
     };
     expect(frames()).toBe(frames());
+  });
+});
+
+// ------------------------------------------------------------------ M3
+
+const merged = (number: number, extra: Record<string, unknown> = {}): StreamEvent =>
+  ({ type: "pr.merged", ...base(), number, ...extra }) as StreamEvent;
+const ciFailed = (pr?: number): StreamEvent =>
+  ({ type: "ci.finished", ...base(), ok: false, ...(pr ? { pr } : {}) }) as StreamEvent;
+const idleNow = (st: Stage): void => st.apply({ type: "session.idle", ...base() });
+const activeNow = (st: Stage): void => st.apply({ type: "session.active", ...base() });
+const critter = (st: Stage, kind: "cat" | "wisp" | "owl") => st.view().critters.find((c) => c.kind === kind);
+const checked = (st: Stage): (() => void) => () => expectInvariants(st.view());
+
+describe("rule 20: cards", () => {
+  it("a merged PR shows a card with title and numbers, 8 s, effects stay", () => {
+    const st = mk();
+    st.apply(merged(42, { title: "Add the card scanner", additions: 120, deletions: 7, files: 5 }));
+    const c = st.view().card;
+    expect(c?.kind).toBe("merged");
+    expect(c?.seconds).toBe(8);
+    expect(c?.heading).toBe("Quest complete");
+    expect(c?.title).toBe("#42 Add the card scanner");
+    expect(c?.stats).toEqual([
+      { label: "added", value: "+120" },
+      { label: "removed", value: "-7" },
+      { label: "files", value: "5" },
+    ]);
+    expect(effect(st, "chest")).toBeDefined();
+    run(st, 7.5, checked(st));
+    expect(st.view().card?.age).toBeGreaterThan(7);
+    run(st, 1);
+    expect(st.view().card).toBeNull();
+  });
+
+  it("title is optional and long titles are cut to 60 characters", () => {
+    const st = mk();
+    st.apply(merged(7));
+    expect(st.view().card?.title).toBe("#7");
+    expect(st.view().card?.stats).toEqual([]);
+    const long = mk();
+    long.apply(merged(8, { title: "x".repeat(100) }));
+    const title = long.view().card?.title ?? "";
+    expect([...title]).toHaveLength(60);
+    expect(title.endsWith("…")).toBe(true);
+  });
+
+  it("a failed CI run shows a 6 s card, titled only when the PR is known", () => {
+    const st = mk();
+    st.apply(ciFailed(9));
+    expect(st.view().card).toMatchObject({ kind: "failed", seconds: 6, heading: "Trial failed", title: "PR #9", stats: [] });
+    expect(effect(st, "alarm")).toBeDefined();
+    const none = mk();
+    none.apply(ciFailed());
+    expect(none.view().card?.title).toBeUndefined();
+    const ok = mk();
+    ok.apply({ type: "ci.finished", ...base(), ok: true });
+    expect(ok.view().card).toBeNull();
+  });
+
+  it("further events queue in order, at most 3 wait, and the rest fall away", () => {
+    const st = mk();
+    st.apply(merged(1));
+    st.apply(ciFailed(2));
+    st.apply(merged(3));
+    st.apply(merged(4));
+    st.apply(merged(5)); // queue is full: dropped
+    const seen: string[] = [];
+    run(st, 40, () => {
+      expectInvariants(st.view());
+      const c = st.view().card;
+      const label = c ? `${c.kind}:${c.title}` : null;
+      if (label && seen[seen.length - 1] !== label) seen.push(label);
+    });
+    expect(seen).toEqual(["merged:#1", "failed:PR #2", "merged:#3", "merged:#4"]);
+  });
+
+  it("a result pre-empts a standing recap, which ends within 0.6 s", () => {
+    const st = mk();
+    idleNow(st);
+    run(st, 47);
+    expect(st.view().card?.kind).toBe("recap");
+    st.apply(merged(5, { title: "Late news" }));
+    expect(st.view().card?.kind).toBe("recap");
+    run(st, 0.7, checked(st));
+    expect(st.view().card).toMatchObject({ kind: "merged", title: "#5 Late news" });
+    run(st, 9);
+    expect(st.view().card).toBeNull();
+  });
+
+  it("pause clears card and queue", () => {
+    const st = mk();
+    st.apply(merged(1));
+    st.apply(merged(2));
+    st.setLink("paused");
+    expect(st.view().card).toBeNull();
+    st.setLink("live");
+    st.apply({ type: "session.started", ...base() });
+    run(st, 20);
+    expect(st.view().card).toBeNull();
+  });
+});
+
+describe("rule 21: recap", () => {
+  it("appears after 45 s of rest, lasts 10 s, and returns every 90 s", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", undefined, "k"));
+    st.apply(finished("sonnet-1", "k"));
+    idleNow(st);
+    run(st, 44);
+    expect(st.view().card).toBeNull();
+    run(st, 2, checked(st));
+    const c = st.view().card;
+    expect(c?.kind).toBe("recap");
+    expect(c?.seconds).toBe(10);
+    expect(c?.heading).toBe("The story so far");
+    expect(c?.title).toBeUndefined();
+    expect(c?.stats).toEqual([
+      { label: "Deeds", value: "1" },
+      { label: "Agents", value: "2" },
+      { label: "Commits", value: "0" },
+      { label: "PRs", value: "0" },
+    ]);
+    run(st, 10);
+    expect(st.view().card).toBeNull();
+    run(st, 70);
+    expect(st.view().card).toBeNull();
+    run(st, 10); // 90 s after the first recap began
+    expect(st.view().card?.kind).toBe("recap");
+  });
+
+  it("is divided by pace and only shown when a counter is above 0", () => {
+    const empty = createStage({ project: P });
+    idleNow(empty);
+    run(empty, 60);
+    expect(empty.view().hall.idle).toBe(true);
+    expect(empty.view().card).toBeNull();
+    const fast = mk({ pace: 5 });
+    idleNow(fast);
+    run(fast, 10);
+    expect(fast.view().card?.kind).toBe("recap");
+  });
+
+  it("waits for a standing card and work resets the clock", () => {
+    const st = mk();
+    idleNow(st);
+    run(st, 40);
+    st.apply(merged(1));
+    run(st, 7.5);
+    expect(st.view().card?.kind).toBe("merged");
+    run(st, 1);
+    expect(st.view().card?.kind).toBe("recap");
+    const w = mk();
+    idleNow(w);
+    run(w, 30);
+    activeNow(w);
+    run(w, 5);
+    idleNow(w);
+    run(w, 40);
+    expect(w.view().card).toBeNull();
+  });
+});
+
+describe("rule 22: residents", () => {
+  it("the cat sleeps by the fire while the hall works", () => {
+    const st = mk();
+    run(st, 1);
+    const cat = critter(st, "cat");
+    expect(cat).toMatchObject({ x: CRITTERS.catNap.x, y: CRITTERS.catNap.y, pose: "sleep" });
+    expect(st.view().critters.filter((c) => c.kind === "cat")).toHaveLength(1);
+    run(st, 60, checked(st));
+    expect(critter(st, "cat")?.pose).toBe("sleep");
+  });
+
+  it("after 20 s of rest the cat wanders between the spots, slowly, then returns to nap", () => {
+    const st = mk();
+    idleNow(st);
+    run(st, 19);
+    expect(critter(st, "cat")?.pose).toBe("sleep");
+    run(st, 2);
+    const walking = critter(st, "cat");
+    expect(walking?.pose).toBe("walk");
+    const x0 = walking!.x;
+    run(st, 1);
+    expect(Math.abs(critter(st, "cat")!.x - x0)).toBeLessThanOrEqual(40.5);
+    const poses = new Set<string>();
+    const stops = new Set<string>();
+    run(st, 90, () => {
+      expectInvariants(st.view());
+      const c = critter(st, "cat")!;
+      poses.add(c.pose);
+      if (c.pose === "sit" || c.pose === "look") stops.add(`${Math.round(c.x)},${Math.round(c.y)}`);
+    });
+    expect(poses.has("sit") || poses.has("look")).toBe(true);
+    expect(stops.size).toBeGreaterThanOrEqual(2);
+    for (const s of stops) {
+      expect(CRITTERS.catSpots.some((p) => `${p.x},${p.y}` === s)).toBe(true);
+    }
+    activeNow(st);
+    run(st, 30);
+    expect(critter(st, "cat")).toMatchObject({ x: CRITTERS.catNap.x, y: CRITTERS.catNap.y, pose: "sleep" });
+  });
+
+  it("the wisp appears after 30 s of rest at the door with a poof, sweeps, and leaves on tool.started", () => {
+    const st = mk();
+    idleNow(st);
+    run(st, 29);
+    expect(critter(st, "wisp")).toBeUndefined();
+    run(st, 1.2);
+    const w = critter(st, "wisp");
+    expect(w?.pose).toBe("sweep");
+    expect(effect(st, "poof")).toBeDefined();
+    expect(w!.x).toBeLessThan(60);
+    run(st, 20, checked(st));
+    expect(critter(st, "wisp")!.x).toBeGreaterThan(60);
+    st.apply(started("sonnet-1", "read"));
+    expect(critter(st, "wisp")).toBeUndefined();
+    expect(effect(st, "poof")).toBeDefined();
+    run(st, 10);
+    expect(critter(st, "wisp")).toBeUndefined(); // stays away while the hall has not worked
+    activeNow(st);
+    run(st, 0.1);
+    idleNow(st);
+    run(st, 31);
+    expect(critter(st, "wisp")).toBeDefined();
+  });
+
+  it("cat wake and wisp are divided by pace", () => {
+    const st = mk({ pace: 10 });
+    idleNow(st);
+    run(st, 1.9);
+    expect(critter(st, "cat")?.pose).toBe("sleep");
+    expect(critter(st, "wisp")).toBeUndefined();
+    run(st, 0.4);
+    expect(critter(st, "cat")?.pose).toBe("walk");
+    run(st, 1);
+    expect(critter(st, "wisp")).toBeDefined();
+  });
+
+  it("the wisp leaves when work resumes and nothing shows a label or counts", () => {
+    const st = mk();
+    idleNow(st);
+    run(st, 31);
+    const before = st.view();
+    expect(before.critters.some((c) => c.kind === "wisp")).toBe(true);
+    expect(before.hud.counters.map((c) => c.value)).toEqual([0, 1, 0, 0]);
+    expect(before.actors).toHaveLength(1);
+    activeNow(st);
+    run(st, 0.1);
+    expect(critter(st, "wisp")).toBeUndefined();
+  });
+
+  it("the owl sits in the window while night is above 0.5 and fades in", () => {
+    const st = mk();
+    idleNow(st);
+    run(st, 20 + 58);
+    expect(critter(st, "owl")).toBeUndefined(); // night about 0.48
+    run(st, 20);
+    const owl = critter(st, "owl");
+    expect(owl).toMatchObject({ x: CRITTERS.owl.x, y: CRITTERS.owl.y, pose: "look" });
+    expect(owl!.alpha).toBeGreaterThan(0);
+    run(st, 40);
+    expect(critter(st, "owl")?.alpha).toBe(1);
+  });
+
+  it("pause clears all residents; after resume the cat naps again", () => {
+    const st = mk();
+    idleNow(st);
+    run(st, 40);
+    st.setLink("offline");
+    expect(st.view().critters).toEqual([]);
+    st.setLink("live");
+    st.apply({ type: "session.started", ...base() });
+    expect(critter(st, "cat")).toMatchObject({ x: CRITTERS.catNap.x, y: CRITTERS.catNap.y, pose: "sleep" });
+    run(st, 1);
+    expect(critter(st, "cat")?.alpha).toBe(1);
+  });
+});
+
+describe("rule 23: night", () => {
+  it("rises linearly from 20 s after the start of rest over 120 s, and falls in 3 s", () => {
+    const st = mk();
+    idleNow(st);
+    run(st, 19);
+    expect(st.view().hall.night).toBe(0);
+    run(st, 1 + 60, checked(st));
+    expect(st.view().hall.night).toBeCloseTo(0.5, 1);
+    run(st, 80);
+    expect(st.view().hall.night).toBe(1);
+    activeNow(st);
+    run(st, 1.5);
+    expect(st.view().hall.night).toBeCloseTo(0.5, 1);
+    run(st, 1.6);
+    expect(st.view().hall.night).toBe(0);
+  });
+
+  it("starts 20 s / pace after rest begins", () => {
+    const st = mk({ pace: 4 });
+    idleNow(st);
+    run(st, 4.5);
+    expect(st.view().hall.night).toBe(0);
+    run(st, 3);
+    expect(st.view().hall.night).toBeGreaterThan(0);
+  });
+
+  it("is divided by pace and frozen during a pause", () => {
+    const st = mk({ pace: 4 });
+    idleNow(st);
+    run(st, 5 + 15);
+    expect(st.view().hall.night).toBeCloseTo(0.5, 1);
+    st.setLink("paused");
+    run(st, 60);
+    expect(st.view().hall.night).toBeCloseTo(0.5, 1);
+  });
+});
+
+describe("M3 determinism", () => {
+  it("the same seed and events give the same frames with residents and cards", () => {
+    const frames = (seed: number) => {
+      const st = mk({ seed });
+      st.apply(merged(3, { title: "Thing" }));
+      idleNow(st);
+      const out: string[] = [];
+      run(st, 150, () => out.push(JSON.stringify(st.view())));
+      return out.join("\n");
+    };
+    expect(frames(3)).toBe(frames(3));
   });
 });

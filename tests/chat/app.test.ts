@@ -1,0 +1,151 @@
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { createApp } from "../../src/app.ts";
+import type { App } from "../../src/app.ts";
+import { loadConfig } from "../../src/config/load.ts";
+import { StreamConfig } from "../../src/config/schema.ts";
+import { proj, tmp, writeConfig } from "../config/helpers.ts";
+
+const ENV = "TWITCH_CLIENT_ID=cid\nTWITCH_CHAT_USER_ID=42\nTWITCH_CHAT_ACCESS_TOKEN=acc\nTWITCH_CHAT_REFRESH_TOKEN=ref\n";
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let app: App | null = null;
+afterEach(async () => {
+  await app?.stop();
+  app = null;
+});
+
+function build(opts: { env?: string | null; chat?: Record<string, unknown> | null; withChatFlag?: boolean; repo?: string | null }) {
+  const d = tmp();
+  const p = path.join(d, "demo");
+  fs.mkdirSync(p);
+  fs.mkdirSync(path.join(d, "transcripts"));
+  const envRel = typeof opts.chat?.["env_file"] === "string" ? opts.chat["env_file"] : ".env.chat";
+  if (opts.env !== null) {
+    fs.mkdirSync(path.dirname(path.join(d, envRel)), { recursive: true });
+    fs.writeFileSync(path.join(d, envRel), opts.env ?? ENV, { mode: 0o600 });
+  }
+  const cfg: Record<string, unknown> = {
+    projects: [proj("demo", p, opts.repo === null ? {} : { repo: opts.repo ?? "o/r", label: "Demo" })],
+    transcripts_dir: path.join(d, "transcripts"),
+    state_dir: path.join(d, "state"),
+    ...(opts.chat === null ? {} : { chat: opts.chat ?? { enabled: true } }),
+  };
+  const loaded = loadConfig(writeConfig(d, cfg));
+  const calls: { url: string; body: string }[] = [];
+  const timers: { fn: () => void; id: number }[] = [];
+  const warns: string[] = [];
+  let id = 0;
+  app = createApp(loaded, {
+    github: false,
+    delaySeconds: 0,
+    chat: opts.withChatFlag ?? true,
+    chatDeps: {
+      fetch: (async (url: string, init: RequestInit) => {
+        calls.push({ url, body: String(init.body) });
+        return new Response(null, { status: 200 });
+      }) as unknown as typeof fetch,
+      setTimer: (fn) => {
+        timers.push({ fn, id: ++id });
+        return id;
+      },
+      clearTimer: (h) => {
+        const i = timers.findIndex((t) => t.id === h);
+        if (i >= 0) timers.splice(i, 1);
+      },
+      warn: (l) => warns.push(l),
+    },
+  });
+  return { app, calls, timers, warns, d };
+}
+const pr = (n: number) => ({ type: "pr.opened" as const, ts: Date.now(), project: "demo", number: n, title: `T${n}` });
+
+describe("chat config", () => {
+  it("is off by default and validates its fields", () => {
+    const base = { projects: [{ id: "a", path: "/x", label: "A", theme: "forge" }] };
+    expect(StreamConfig.parse(base).chat).toEqual({
+      enabled: false,
+      events: ["pr.opened", "pr.merged", "ci.finished"],
+      min_gap_seconds: 30,
+    });
+    expect(StreamConfig.safeParse({ ...base, chat: { min_gap_seconds: 5 } }).success).toBe(false);
+    expect(StreamConfig.safeParse({ ...base, chat: { events: ["commit.pushed"] } }).success).toBe(false);
+    expect(StreamConfig.safeParse({ ...base, chat: { token: "x" } }).success).toBe(false);
+  });
+});
+
+describe("herald in the app", () => {
+  it("posts released events to Helix and only after the gate resumed", async () => {
+    const b = build({});
+    await b.app.start();
+    b.app.gate.push(pr(1)); // still paused: dropped by the gate
+    await wait(300);
+    expect(b.calls).toHaveLength(0);
+    b.app.gate.resume();
+    b.app.gate.push(pr(2));
+    await wait(400);
+    expect(b.calls).toHaveLength(1);
+    expect(b.calls[0]!.url).toBe("https://api.twitch.tv/helix/chat/messages");
+    expect(JSON.parse(b.calls[0]!.body)).toEqual({
+      broadcaster_id: "42",
+      sender_id: "42",
+      message: "📜 New quest posted · Demo PR #2: T2 · https://github.com/o/r/pull/2",
+    });
+  });
+  it("drops waiting messages when the gate pauses", async () => {
+    const b = build({});
+    await b.app.start();
+    b.app.gate.resume();
+    b.app.gate.push(pr(1));
+    b.app.gate.push(pr(2));
+    await wait(400);
+    expect(b.calls).toHaveLength(1);
+    expect(b.timers).toHaveLength(1);
+    b.app.gate.pause("manual");
+    expect(b.timers).toHaveLength(0);
+    await wait(200);
+    expect(b.calls).toHaveLength(1);
+  });
+  it("runs without chat and warns once when the credentials file is missing", async () => {
+    const b = build({ env: null });
+    await b.app.start();
+    expect(b.warns).toHaveLength(1);
+    expect(b.warns[0]).toContain("missing");
+    b.app.gate.resume();
+    b.app.gate.push(pr(1));
+    await wait(300);
+    expect(b.calls).toHaveLength(0);
+  });
+  it("warns about a missing key without printing values", async () => {
+    const b = build({ env: "TWITCH_CLIENT_ID=cid-visible\n" });
+    expect(b.warns).toHaveLength(1);
+    expect(b.warns[0]).toContain("TWITCH_CHAT_ACCESS_TOKEN");
+    expect(b.warns[0]).not.toContain("cid-visible");
+  });
+  it("stays silent when chat is disabled or the app was not started by `run`", async () => {
+    for (const o of [{ chat: { enabled: false } }, { chat: null }, { withChatFlag: false }]) {
+      const b = build(o);
+      await b.app.start();
+      b.app.gate.resume();
+      b.app.gate.push(pr(1));
+      await wait(300);
+      expect(b.calls).toHaveLength(0);
+      expect(b.warns).toHaveLength(0);
+      await b.app.stop();
+    }
+  });
+  it("sends nothing for a project without repo", async () => {
+    const b = build({ repo: null });
+    await b.app.start();
+    b.app.gate.resume();
+    b.app.gate.push(pr(1));
+    await wait(300);
+    expect(b.calls).toHaveLength(0);
+  });
+  it("resolves a relative env_file against the config directory", () => {
+    const b = build({ chat: { enabled: true, env_file: "sub/chat.env" } });
+    expect(b.warns).toHaveLength(0);
+    const missing = build({ env: null, chat: { enabled: true, env_file: "sub/chat.env" } });
+    expect(missing.warns).toHaveLength(1);
+  });
+});

@@ -20,6 +20,8 @@ import type {
 } from "../view.ts";
 import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL } from "../view.ts";
 import type { CreateStage, Stage, StageOptions } from "./api.ts";
+import { createCards } from "./cards.ts";
+import { createCritters } from "./critters.ts";
 import { createRng } from "./rng.ts";
 import { clock, strings } from "./strings.ts";
 
@@ -47,6 +49,9 @@ const NOTES_MAX = 6;
 const TICKER_MAX = 3;
 const FILE_LINE_GAP = 3;
 const SNAPSHOT_CALL = "~snapshot";
+const NIGHT_START = 20;
+const NIGHT_RISE = 120;
+const NIGHT_FALL = 3;
 
 type LegKind = "work" | "idle" | "errand" | "exit";
 
@@ -203,6 +208,21 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let notes = 0;
   let crowd = 0;
   const counts = { deeds: 0, agents: 0, commits: 0, prs: 0 };
+  let night = 0;
+  /** Seconds the hall has been at rest (rule 15 `hall.idle`); 0 while it works. */
+  let idleSecs = 0;
+  const cards = createCards(pace);
+  const critters = createCritters(rng, pace, (x, y) => addEffect({ kind: "poof", age: 0, x, y }));
+  critters.ensure();
+
+  function counters(): { label: string; value: number }[] {
+    return [
+      { label: strings.counters.deeds, value: counts.deeds },
+      { label: strings.counters.agents, value: counts.agents },
+      { label: strings.counters.commits, value: counts.commits },
+      { label: strings.counters.prs, value: counts.prs },
+    ];
+  }
 
   // ---------------------------------------------------------------- status
 
@@ -238,6 +258,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     sessionIdle.clear();
     effects = [];
     spawnTimes = [];
+    cards.clear();
+    critters.clear();
+    idleSecs = 0;
   }
 
   // ----------------------------------------------------------------- slots
@@ -692,6 +715,20 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     }
   }
 
+  /** Rules 21 to 23: cards, residents, night. Frozen while paused. */
+  function stepLife(dt: number): void {
+    if (blocked()) return;
+    const idle = hallIdle();
+    idleSecs = idle ? idleSecs + dt : 0;
+    if (idle) {
+      if (idleSecs >= NIGHT_START / pace) night = Math.min(1, night + (dt * pace) / NIGHT_RISE);
+    } else {
+      night = Math.max(0, night - dt / NIGHT_FALL);
+    }
+    cards.step(dt, idle, idleSecs, counters());
+    critters.step(dt, idle, idleSecs);
+  }
+
   function step(dt: number): void {
     t += dt;
     for (const a of actors.values()) {
@@ -704,6 +741,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       a.phaseT += dt;
     }
     sendResidentsHome();
+    stepLife(dt);
     effects = effects.filter((f) => t - f.start < EFFECT_SECONDS[f.v.kind]);
     recomputeDrawn();
   }
@@ -877,6 +915,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         touch(a);
         if (a.leaving) break;
         a.open.add(e.call);
+        critters.toolStarted();
         startTool(a, { tool: e.tool, file: e.file ?? null });
         if (e.file && t - lastFileLine >= FILE_LINE_GAP) {
           lastFileLine = t;
@@ -938,6 +977,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         counts.prs++;
         trophies++;
         addEffect({ kind: "chest", age: 0, label: strings.prLabel(e.number) });
+        cards.merged({ number: e.number, title: e.title, additions: e.additions, deletions: e.deletions, files: e.files });
         pushTicker(e.ts, strings.prMerged(e.number, e.title), "good");
         cheerAll();
         break;
@@ -947,6 +987,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
           cheerAll();
         } else {
           addEffect({ kind: "alarm", age: 0 });
+          cards.ciFailed(e.pr);
         }
         pushTicker(e.ts, e.ok ? strings.ciOk : strings.ciFail, e.ok ? "good" : "bad");
         break;
@@ -962,6 +1003,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function view(): FrameView {
     recomputeDrawn();
+    if (!blocked()) critters.ensure();
     const stations = {} as Record<StationId, StationView>;
     for (const id of Object.keys(STATIONS) as StationId[]) stations[id] = { active: 0, overflow: 0 };
     const out: ActorView[] = [];
@@ -993,8 +1035,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     return {
       t,
       // The board shows the goals from the config plus the orders that came in.
-      hall: { theme, stations, trophies, notes: Math.min(NOTES_MAX, goals.length + notes), idle: hallIdle() },
+      hall: { theme, stations, trophies, notes: Math.min(NOTES_MAX, goals.length + notes), idle: hallIdle(), night },
       actors: out,
+      critters: blocked() ? [] : critters.view(night),
+      card: cards.view(),
       effects: effects.map((f) => ({ ...f.v, age: t - f.start }) as EffectView),
       hud: {
         title,
@@ -1002,12 +1046,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         status: status(),
         ...(delaySeconds !== undefined ? { delaySeconds } : {}),
         ticker: ticker.map((l) => ({ ...l })),
-        counters: [
-          { label: strings.counters.deeds, value: counts.deeds },
-          { label: strings.counters.agents, value: counts.agents },
-          { label: strings.counters.commits, value: counts.commits },
-          { label: strings.counters.prs, value: counts.prs },
-        ],
+        counters: counters(),
         crowd,
       },
     };

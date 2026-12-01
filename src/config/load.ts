@@ -11,6 +11,8 @@ export interface LoadedConfig {
   projects: ResolvedProject[];
   transcriptsDir: string;
   stateDir: string;
+  /** Directory of the config file; default home of `chat.env_file`. */
+  configDir: string;
 }
 
 export function expandHome(p: string): string {
@@ -112,6 +114,7 @@ export function loadConfig(file: string): LoadedConfig {
   return {
     config,
     projects,
+    configDir,
     transcriptsDir:
       inContainer && process.env["CCSTREAM_TRANSCRIPTS_DIR"]
         ? path.resolve(process.env["CCSTREAM_TRANSCRIPTS_DIR"])

@@ -48,3 +48,14 @@ listen:
 # Claude Code versions (major.minor) whose transcript format is accepted.
 known_versions: ["2.1"]
 blocklist: []
+
+# Twitch chat herald: one short message per PR opened, PR merged and CI result,
+# with a GitHub link. Only projects with a public `repo` get messages. The
+# credentials (TWITCH_CLIENT_ID, TWITCH_CHAT_USER_ID, TWITCH_CHAT_ACCESS_TOKEN,
+# TWITCH_CHAT_REFRESH_TOKEN, optional TWITCH_BROADCASTER_ID) live in env_file,
+# never in this file. Used by `ccstream run` only.
+chat:
+  enabled: false
+  events: [pr.opened, pr.merged, ci.finished]
+  min_gap_seconds: 30        # 10..600
+  # env_file: .env.chat      # relative to this file

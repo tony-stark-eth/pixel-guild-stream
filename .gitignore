@@ -12,3 +12,4 @@ stream.config.yaml
 recordings/
 .vitest/
 state/
+.env.*

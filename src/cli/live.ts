@@ -56,6 +56,7 @@ function countsLine(counts: Map<string, number>): string {
 export async function runRun(loaded: LoadedConfig, opts: LiveOptions): Promise<number> {
   const app = createApp(loaded, {
     fromStart: opts.fromStart,
+    chat: true,
     ...(opts.delay !== undefined ? { delaySeconds: opts.delay } : {}),
   });
   const server = new StreamServer({ host: loaded.config.listen.host, port: loaded.config.listen.port, snapshot: () => app.snapshot() });

@@ -28,9 +28,11 @@ function frame(t: number, over: { actors?: ActorView[]; effects?: EffectView[]; 
   const stations = Object.fromEntries(STATIONS.map((s) => [s, { active: s === "kitchen" ? (over.kitchen ?? 0) : 0, overflow: 0 }])) as FrameView["hall"]["stations"];
   return {
     t,
-    hall: { theme: "forge", stations, trophies: 0, notes: 0, idle: over.idle ?? false },
+    hall: { theme: "forge", stations, trophies: 0, notes: 0, idle: over.idle ?? false, night: 0 },
     actors: over.actors ?? [],
+    critters: [],
     effects: over.effects ?? [],
+    card: null,
     hud: { title: "Demo", goals: [], status: over.status ?? "live", ticker: [], counters: [], crowd: 0 },
   };
 }

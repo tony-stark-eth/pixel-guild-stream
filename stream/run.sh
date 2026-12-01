@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run the (already built) stream box detached for a live stream. Does not print the env file.
+# Env file with TWITCH_STREAM_KEY (or RTMP_URL) is <repo>/.env. Optional: SCENE_URL, AUDIO_GAIN_DB.
+set -euo pipefail
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -r "$repo/.env" ] || { echo "run.sh: $repo/.env not readable" >&2; exit 1; }
+[ -f "$repo/web/dist/index.html" ] || { echo "run.sh: web/dist missing, run npm run web:build" >&2; exit 1; }
+extra=()
+[ -n "${SCENE_URL:-}" ] && extra+=(-e "SCENE_URL=$SCENE_URL")
+[ -n "${AUDIO_GAIN_DB:-}" ] && extra+=(-e "AUDIO_GAIN_DB=$AUDIO_GAIN_DB")
+exec docker run -d --name ccstream-box --restart unless-stopped \
+  --user "$(id -u):$(id -g)" --env-file "$repo/.env" "${extra[@]}" \
+  -v "$repo/web/dist:/scene:ro" ccstream-box
