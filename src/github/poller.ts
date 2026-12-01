@@ -1,0 +1,281 @@
+import { BranchLabel, StreamEvent, TitleLabel } from "../events.ts";
+import type { RaiseAnomaly, TrackedFiles } from "../ports.ts";
+
+export interface PollerOptions {
+  projects: { id: string; repo: string | null }[];
+  pollSeconds: number;
+  /** Only ever sent as an Authorization header. Never logged. */
+  token?: string;
+  fetch?: typeof fetch;
+  now?: () => number;
+  raise: RaiseAnomaly;
+}
+
+type Json = Record<string, unknown>;
+const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const API = "https://api.github.com";
+
+interface Tracked {
+  id: string;
+  repo: string;
+  disabled: boolean;
+  initialized: boolean;
+  branch: string;
+  files: ReadonlySet<string> | null;
+  prs: Map<number, { open: boolean; merged: boolean }>;
+  prsReady: boolean;
+  lastSha: string | null;
+  commitsReady: boolean;
+  runs: Map<number, boolean>;
+  runsReady: boolean;
+  baseline: number;
+}
+
+type Result = { status: number; body: unknown } | "unchanged" | null;
+
+const obj = (v: unknown): Json | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : null);
+const arr = (v: unknown): Json[] => (Array.isArray(v) ? v.map(obj).filter((x): x is Json => x !== null) : []);
+const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+const posInt = (v: unknown): number | undefined =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined;
+
+export class GithubPoller implements TrackedFiles {
+  readonly #fetch: typeof fetch;
+  readonly #now: () => number;
+  readonly #token: string | undefined;
+  readonly #pollMs: number;
+  readonly #projects = new Map<string, Tracked>();
+  readonly #etags = new Map<string, string>();
+  #backoffUntil = 0;
+  #emit: ((e: StreamEvent) => void) | null = null;
+  #timer: NodeJS.Timeout | null = null;
+  #running: Promise<void> | null = null;
+
+  constructor(opts: PollerOptions) {
+    this.#fetch = opts.fetch ?? fetch;
+    this.#now = opts.now ?? Date.now;
+    this.#token = opts.token;
+    this.#pollMs = opts.pollSeconds * 1000;
+    for (const p of opts.projects) {
+      if (p.repo === null) continue;
+      this.#projects.set(p.id, {
+        id: p.id,
+        repo: p.repo,
+        disabled: !REPO.test(p.repo),
+        initialized: false,
+        branch: "",
+        files: null,
+        prs: new Map(),
+        prsReady: false,
+        lastSha: null,
+        commitsReady: false,
+        runs: new Map(),
+        runsReady: false,
+        baseline: 0,
+      });
+    }
+  }
+
+  get(projectId: string): ReadonlySet<string> | null {
+    const p = this.#projects.get(projectId);
+    return p && !p.disabled ? p.files : null;
+  }
+
+  async start(emit: (e: StreamEvent) => void): Promise<void> {
+    this.#emit = emit;
+    await this.pollOnce();
+    this.#timer = setInterval(() => void this.pollOnce(), this.#pollMs);
+    this.#timer.unref();
+  }
+
+  stop(): void {
+    if (this.#timer) clearInterval(this.#timer);
+    this.#timer = null;
+    this.#emit = null;
+  }
+
+  /** One cycle over all projects. Never throws. Overlapping calls share one run. */
+  pollOnce(): Promise<void> {
+    this.#running ??= this.#cycle().finally(() => {
+      this.#running = null;
+    });
+    return this.#running;
+  }
+
+  async #cycle(): Promise<void> {
+    for (const p of this.#projects.values()) {
+      if (p.disabled || this.#now() < this.#backoffUntil) continue;
+      try {
+        if (!p.initialized && !(await this.#init(p))) continue;
+        if (p.disabled) continue;
+        await this.#pulls(p);
+        await this.#commits(p);
+        await this.#actions(p);
+      } catch {
+        // survive anything; next cycle retries
+      }
+    }
+  }
+
+  async #request(path: string, useEtag = true): Promise<Result> {
+    const url = API + path;
+    const headers: Record<string, string> = {
+      accept: "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+      "user-agent": "ccstream",
+    };
+    if (this.#token) headers.authorization = `Bearer ${this.#token}`;
+    const etag = useEtag ? this.#etags.get(url) : undefined;
+    if (etag) headers["if-none-match"] = etag;
+    let res: Response;
+    try {
+      res = await this.#fetch(url, { headers });
+    } catch {
+      return null;
+    }
+    const remaining = Number(res.headers.get("x-ratelimit-remaining"));
+    const reset = Number(res.headers.get("x-ratelimit-reset"));
+    if (res.headers.get("x-ratelimit-remaining") !== null && remaining < 10 && Number.isFinite(reset)) {
+      this.#backoffUntil = Math.max(this.#backoffUntil, reset * 1000);
+    } else if ((res.status === 403 || res.status === 429) && Number.isFinite(reset) && reset > 0) {
+      this.#backoffUntil = Math.max(this.#backoffUntil, reset * 1000);
+    }
+    if (res.status === 304) return "unchanged";
+    let body: unknown = null;
+    if (res.ok) {
+      try {
+        body = await res.json();
+      } catch {
+        return null;
+      }
+      const tag = res.headers.get("etag");
+      if (useEtag && tag) this.#etags.set(url, tag);
+    }
+    return { status: res.status, body };
+  }
+
+  async #init(p: Tracked): Promise<boolean> {
+    const r = await this.#request(`/repos/${p.repo}`, false);
+    if (r === null || r === "unchanged") return false;
+    if (r.status === 404 || r.status === 451) {
+      p.disabled = true;
+      return false;
+    }
+    const repo = obj(r.body);
+    if (r.status !== 200 || !repo) return false;
+    const branch = str(repo.default_branch);
+    if (repo.private !== false || !branch) {
+      p.disabled = true;
+      return false;
+    }
+    p.branch = branch;
+    p.initialized = true;
+    p.baseline = this.#now();
+    await this.#refreshFiles(p);
+    return true;
+  }
+
+  async #refreshFiles(p: Tracked): Promise<void> {
+    const r = await this.#request(
+      `/repos/${p.repo}/git/trees/${encodeURIComponent(p.branch)}?recursive=1`,
+      false,
+    );
+    if (r === null || r === "unchanged" || r.status !== 200) return;
+    const tree = arr(obj(r.body)?.tree);
+    p.files = new Set(
+      tree.filter((t) => t.type === "blob").map((t) => str(t.path)).filter((x): x is string => !!x),
+    );
+  }
+
+  #out(e: unknown): void {
+    const parsed = StreamEvent.safeParse(e);
+    if (parsed.success) this.#emit?.(parsed.data);
+  }
+
+  async #pulls(p: Tracked): Promise<void> {
+    const r = await this.#request(
+      `/repos/${p.repo}/pulls?state=all&sort=updated&direction=desc&per_page=20`,
+    );
+    if (r === null || r === "unchanged" || r.status !== 200) return;
+    const first = !p.prsReady;
+    p.prsReady = true;
+    for (const pr of arr(r.body).reverse()) {
+      const number = posInt(pr.number);
+      if (!number) continue;
+      const open = pr.state === "open";
+      const mergedAt = str(pr.merged_at);
+      const merged = !!mergedAt;
+      const prev = p.prs.get(number);
+      p.prs.set(number, { open, merged });
+      if (first) continue;
+      const title = TitleLabel.safeParse(pr.title);
+      const t = title.success ? { title: title.data } : {};
+      if (!prev && open) this.#out({ type: "pr.opened", ts: this.#now(), project: p.id, number, ...t });
+      const fresh = prev ? !prev.merged : Date.parse(mergedAt ?? "") > p.baseline;
+      if (merged && fresh) {
+        const d = await this.#request(`/repos/${p.repo}/pulls/${number}`, false);
+        const full = d && d !== "unchanged" && d.status === 200 ? obj(d.body) : null;
+        const extra: Json = {};
+        const add = posInt(full?.additions);
+        const del = posInt(full?.deletions);
+        const files = posInt(full?.changed_files);
+        if (add !== undefined) extra.additions = add;
+        if (del !== undefined) extra.deletions = del;
+        if (files !== undefined) extra.files = files;
+        this.#out({ type: "pr.merged", ts: this.#now(), project: p.id, number, ...t, ...extra });
+      }
+    }
+  }
+
+  async #commits(p: Tracked): Promise<void> {
+    const r = await this.#request(
+      `/repos/${p.repo}/commits?sha=${encodeURIComponent(p.branch)}&per_page=30`,
+    );
+    if (r === null || r === "unchanged" || r.status !== 200) return;
+    const shas = arr(r.body).map((c) => str(c.sha)).filter((s): s is string => !!s);
+    if (shas.length === 0) return;
+    const prev = p.lastSha;
+    p.lastSha = shas[0]!;
+    const first = !p.commitsReady;
+    p.commitsReady = true;
+    if (first || prev === shas[0]) return;
+    const idx = prev ? shas.indexOf(prev) : -1;
+    const count = Math.max(1, idx === -1 ? shas.length : idx);
+    const branch = BranchLabel.safeParse(p.branch);
+    this.#out({
+      type: "commit.pushed",
+      ts: this.#now(),
+      project: p.id,
+      count,
+      ...(branch.success ? { branch: branch.data } : {}),
+    });
+    await this.#refreshFiles(p);
+  }
+
+  async #actions(p: Tracked): Promise<void> {
+    const r = await this.#request(`/repos/${p.repo}/actions/runs?per_page=20`);
+    if (r === null || r === "unchanged" || r.status !== 200) return;
+    const first = !p.runsReady;
+    p.runsReady = true;
+    for (const run of arr(obj(r.body)?.workflow_runs).reverse()) {
+      const id = posInt(run.id);
+      if (id === undefined) continue;
+      const done = run.status === "completed";
+      const prevDone = p.runs.get(id);
+      p.runs.set(id, done || prevDone === true);
+      if (first || !done || prevDone === true) continue;
+      if (prevDone === undefined && !(Date.parse(str(run.updated_at) ?? "") > p.baseline)) continue;
+      if (run.conclusion === "cancelled" || run.conclusion === "skipped") continue;
+      const branch = BranchLabel.safeParse(run.head_branch);
+      const pr = posInt(arr(run.pull_requests)[0]?.number);
+      this.#out({
+        type: "ci.finished",
+        ts: this.#now(),
+        project: p.id,
+        ok: run.conclusion === "success",
+        ...(branch.success ? { branch: branch.data } : {}),
+        ...(pr ? { pr } : {}),
+      });
+    }
+  }
+}

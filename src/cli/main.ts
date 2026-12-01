@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+import { parseArgs } from "node:util";
+import { loadConfig } from "../config/load.ts";
+import * as c from "./commands.ts";
+import * as live from "./live.ts";
+
+const USAGE = `usage: ccstream [--config <file>] <command>
+commands: sessions | show <id> | hide <id> | status | pause | resume | panic | compose | check
+          run | tail [--from-start] [--json] [--delay <s>] | record <file> [--from-start]
+          replay <file> [--speed <n>]`;
+
+export function main(argv: string[]): number | Promise<number> {
+  let parsed;
+  try {
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { config: { type: "string", default: "./stream.config.yaml" }, help: { type: "boolean", short: "h" }, "from-start": { type: "boolean" }, json: { type: "boolean" }, delay: { type: "string" }, speed: { type: "string" } } });
+  } catch (e) {
+    console.error((e as Error).message);
+    return 1;
+  }
+  const { values, positionals } = parsed;
+  const [cmd, arg] = positionals;
+  const file = values.config ?? "./stream.config.yaml";
+  if (values.help || !cmd) {
+    console.log(USAGE);
+    return cmd ? 0 : 1;
+  }
+  if (["run", "tail", "record", "replay"].includes(cmd)) {
+    return (async () => {
+      try {
+        const l = loadConfig(file);
+        const num = (v: string | undefined, name: string): number | undefined => {
+          if (v === undefined) return undefined;
+          const n = Number(v);
+          if (!Number.isFinite(n) || n < 0) throw new Error(`${name} must be a non-negative number`);
+          return n;
+        };
+        const opts: live.LiveOptions = {
+          fromStart: values["from-start"] === true,
+          json: values.json === true,
+          speed: num(values.speed, "--speed") ?? 1,
+          ...(num(values.delay, "--delay") !== undefined ? { delay: num(values.delay, "--delay") as number } : {}),
+          ...(arg !== undefined ? { file: arg } : {}),
+        };
+        if (cmd === "run") return await live.runRun(l, opts);
+        if (cmd === "tail") return await live.runTail(l, opts, (line) => console.log(line));
+        if (cmd === "record") return await live.runRecord(l, opts);
+        return await live.runReplay(l, opts);
+      } catch (e) {
+        console.error(`error: ${(e as Error).message}`);
+        return 1;
+      }
+    })();
+  }
+  try {
+    if (cmd === "check") {
+      console.log(c.checkText(file));
+      return 0;
+    }
+    const l = loadConfig(file);
+    switch (cmd) {
+      case "sessions":
+        console.log(c.sessionsTable(l));
+        return 0;
+      case "show":
+      case "hide": {
+        if (!arg) throw new Error(`${cmd} needs a session id`);
+        const id = cmd === "show" ? c.showSession(l, arg) : c.hideSession(l, arg);
+        console.log(`${cmd === "show" ? "shown" : "hidden"}: ${id}`);
+        return 0;
+      }
+      case "status":
+        console.log(c.statusText(l.stateDir));
+        return 0;
+      case "pause":
+        c.pause(l.stateDir);
+        console.log("paused");
+        return 0;
+      case "resume":
+        c.resume(l.stateDir);
+        console.log("resumed");
+        return 0;
+      case "panic":
+        c.panic(l.stateDir);
+        console.log("panic: paused");
+        return 0;
+      case "compose":
+        process.stdout.write(c.composeText(l, file));
+        return 0;
+      default:
+        console.error(`unknown command: ${cmd}\n${USAGE}`);
+        return 1;
+    }
+  } catch (e) {
+    console.error(`error: ${(e as Error).message}`);
+    return 1;
+  }
+}
+
+if (import.meta.main) process.exit(await main(process.argv.slice(2)));

@@ -1,0 +1,8 @@
+node_modules
+.git
+state
+stream.config.yaml
+*.log
+tests
+docs
+.env

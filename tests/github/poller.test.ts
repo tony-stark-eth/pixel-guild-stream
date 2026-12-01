@@ -1,0 +1,215 @@
+import { describe, expect, it } from "vitest";
+import { GithubPoller } from "../../src/github/poller.ts";
+import type { StreamEvent } from "../../src/events.ts";
+
+type Handler = (url: string, init: RequestInit) => { status?: number; body?: unknown; headers?: Record<string, string> } | "throw";
+
+function setup(routes: Record<string, Handler>, opts: { token?: string; time?: { t: number } } = {}) {
+  const calls: { url: string; headers: Record<string, string> }[] = [];
+  const time = opts.time ?? { t: 1_000_000 };
+  const fakeFetch = (async (input: string, init: RequestInit = {}) => {
+    const path = input.replace("https://api.github.com", "");
+    calls.push({ url: path, headers: (init.headers ?? {}) as Record<string, string> });
+    const key = Object.keys(routes).find((k) => path.startsWith(k));
+    const r = key ? routes[key]!(path, init) : { status: 404 };
+    if (r === "throw") throw new Error("network");
+    return new Response(r.body === undefined ? null : JSON.stringify(r.body), {
+      status: r.status ?? 200,
+      headers: r.headers ?? {},
+    });
+  }) as unknown as typeof fetch;
+  const anomalies: string[] = [];
+  const poller = new GithubPoller({
+    projects: [{ id: "demo", repo: "o/r" }, { id: "none", repo: null }],
+    pollSeconds: 60,
+    token: opts.token,
+    fetch: fakeFetch,
+    now: () => time.t,
+    raise: (r) => anomalies.push(r),
+  });
+  const events: StreamEvent[] = [];
+  return { poller, events, calls, time, emit: (e: StreamEvent) => events.push(e), anomalies };
+}
+
+
+function world() {
+  const w = {
+    repo: { status: 200, body: { private: false, default_branch: "main" } } as { status: number; body: unknown },
+    tree: { tree: [{ type: "blob", path: "src/a.ts" }, { type: "tree", path: "src" }], truncated: false } as unknown,
+    prs: [] as unknown[],
+    prDetail: { additions: 10, deletions: 2, changed_files: 3 },
+    commits: [{ sha: "a1" }] as unknown[],
+    runs: [] as unknown[],
+  };
+  const routes: Record<string, Handler> = {
+    "/repos/o/r/git/trees": () => ({ body: w.tree }),
+    "/repos/o/r/pulls?": () => ({ body: w.prs }),
+    "/repos/o/r/pulls/": () => ({ body: w.prDetail }),
+    "/repos/o/r/commits": () => ({ body: w.commits }),
+    "/repos/o/r/actions/runs": () => ({ body: { workflow_runs: w.runs } }),
+    "/repos/o/r": () => w.repo,
+  };
+  return { w, routes };
+}
+
+describe("GithubPoller", () => {
+  it("emits nothing on the first poll and exposes tracked files", async () => {
+    const { w, routes } = world();
+    w.prs = [{ number: 1, state: "open", title: "x", merged_at: null }];
+    w.runs = [{ id: 5, status: "completed", conclusion: "success", head_branch: "main", updated_at: new Date(1_000_000).toISOString() }];
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    s.poller.stop();
+    expect(s.events).toEqual([]);
+    expect([...s.poller.get("demo")!]).toEqual(["src/a.ts"]);
+    expect(s.poller.get("none")).toBeNull();
+    expect(s.poller.get("unknown")).toBeNull();
+  });
+
+  it("disables private and missing repos permanently", async () => {
+    for (const repo of [{ status: 200, body: { private: true, default_branch: "main" } }, { status: 404, body: null }]) {
+      const { w, routes } = world();
+      w.repo = repo;
+      const s = setup(routes);
+      await s.poller.start(s.emit);
+      await s.poller.pollOnce();
+      s.poller.stop();
+      expect(s.poller.get("demo")).toBeNull();
+      expect(s.calls.filter((c) => c.url === "/repos/o/r")).toHaveLength(1);
+      expect(s.calls.some((c) => c.url.includes("/pulls"))).toBe(false);
+    }
+  });
+
+  it("emits pr.opened, pr.merged with size, commit.pushed and ci.finished", async () => {
+    const { w, routes } = world();
+    w.prs = [{ number: 1, state: "open", title: "old", merged_at: null }];
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    s.time.t += 5000;
+
+    w.prs = [
+      { number: 2, state: "open", title: "New thing", merged_at: null },
+      { number: 1, state: "closed", title: "old", merged_at: new Date(s.time.t).toISOString() },
+    ];
+    w.commits = [{ sha: "c3" }, { sha: "b2" }, { sha: "a1" }];
+    w.tree = { tree: [{ type: "blob", path: "new.ts" }], truncated: true };
+    w.runs = [
+      { id: 9, status: "completed", conclusion: "failure", head_branch: "feat/x", pull_requests: [{ number: 2 }], updated_at: new Date(s.time.t).toISOString() },
+      { id: 10, status: "completed", conclusion: "cancelled", head_branch: "main", updated_at: new Date(s.time.t).toISOString() },
+    ];
+    await s.poller.pollOnce();
+    s.poller.stop();
+
+    expect(s.events).toEqual([
+      { type: "pr.merged", ts: s.time.t, project: "demo", number: 1, title: "old", additions: 10, deletions: 2, files: 3 },
+      { type: "pr.opened", ts: s.time.t, project: "demo", number: 2, title: "New thing" },
+      { type: "commit.pushed", ts: s.time.t, project: "demo", count: 2, branch: "main" },
+      { type: "ci.finished", ts: s.time.t, project: "demo", ok: false, branch: "feat/x", pr: 2 },
+    ]);
+    expect([...s.poller.get("demo")!]).toEqual(["new.ts"]);
+  });
+
+  it("does not repeat events on the next poll", async () => {
+    const { w, routes } = world();
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    w.prs = [{ number: 2, state: "open", title: "t", merged_at: null }];
+    await s.poller.pollOnce();
+    await s.poller.pollOnce();
+    expect(s.events).toHaveLength(1);
+    s.poller.stop();
+  });
+
+  it("emits ci.finished for a run that was in progress at baseline", async () => {
+    const { w, routes } = world();
+    w.runs = [{ id: 7, status: "in_progress", conclusion: null, head_branch: "main" }];
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    w.runs = [{ id: 7, status: "completed", conclusion: "success", head_branch: "main" }];
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.events).toEqual([{ type: "ci.finished", ts: s.time.t, project: "demo", ok: true, branch: "main" }]);
+  });
+
+  it("omits invalid titles and branches but still emits", async () => {
+    const { w, routes } = world();
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    w.prs = [{ number: 3, state: "open", title: "x".repeat(200), merged_at: null }];
+    w.runs = [{ id: 1, status: "completed", conclusion: "success", head_branch: "bad branch;", updated_at: new Date(s.time.t + 1).toISOString() }];
+    s.time.t += 10;
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.events).toEqual([
+      { type: "pr.opened", ts: s.time.t, project: "demo", number: 3 },
+      { type: "ci.finished", ts: s.time.t, project: "demo", ok: true },
+    ]);
+  });
+
+  it("sends If-None-Match and treats 304 as unchanged", async () => {
+    const { w, routes } = world();
+    let n = 0;
+    routes["/repos/o/r/pulls?"] = (_u, init) => {
+      n++;
+      const inm = (init.headers as Record<string, string>)["if-none-match"];
+      return inm === '"e1"' ? { status: 304 } : { body: w.prs, headers: { etag: '"e1"' } };
+    };
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(n).toBe(2);
+    expect(s.calls.filter((c) => c.url.includes("/pulls?")).at(-1)!.headers["if-none-match"]).toBe('"e1"');
+    expect(s.events).toEqual([]);
+  });
+
+  it("backs off until the rate limit reset", async () => {
+    const { routes } = world();
+    const time = { t: 1_000_000 };
+    routes["/repos/o/r/actions/runs"] = () => ({ body: { workflow_runs: [] }, headers: { "x-ratelimit-remaining": "3", "x-ratelimit-reset": String(time.t / 1000 + 600) } });
+    const s = setup(routes, { time });
+    await s.poller.start(s.emit);
+    const before = s.calls.length;
+    time.t += 60_000;
+    await s.poller.pollOnce();
+    expect(s.calls.length).toBe(before);
+    time.t += 600_000;
+    await s.poller.pollOnce();
+    expect(s.calls.length).toBeGreaterThan(before);
+    s.poller.stop();
+  });
+
+  it("survives network errors and retries initialisation", async () => {
+    const { routes } = world();
+    let fail = true;
+    const orig = routes["/repos/o/r"]!;
+    routes["/repos/o/r"] = (u, i) => (fail ? "throw" : orig(u, i));
+    const s = setup(routes);
+    await expect(s.poller.start(s.emit)).resolves.toBeUndefined();
+    expect(s.poller.get("demo")).toBeNull();
+    fail = false;
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.poller.get("demo")).not.toBeNull();
+  });
+
+  it("sends the token only as Authorization header", async () => {
+    const { routes } = world();
+    const s = setup(routes, { token: "secret-token" });
+    await s.poller.start(s.emit);
+    s.poller.stop();
+    expect(s.calls[0]!.headers.authorization).toBe("Bearer secret-token");
+    expect(s.calls.every((c) => !c.url.includes("secret-token"))).toBe(true);
+  });
+
+  it("costs 3 requests per quiet cycle", async () => {
+    const { routes } = world();
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    const n = s.calls.length;
+    expect(n).toBe(2 + 3);
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.calls.length - n).toBe(3);
+  });
+});

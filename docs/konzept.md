@@ -137,7 +137,7 @@ never:                  # Präfix auf den aufgelösten Pfad, schlägt die Whitel
   - ~/Projects/private-project-b
 never_exact:            # nur genau dieses Verzeichnis, nicht seine Unterordner
   - ~/Projects          # der Homeserver selbst (Memory enthält Zugangsdaten)
-  - ~
+  - "~"
 ```
 
 - Ein Eintrag gilt nur, wenn der Ordner-Slug **genau** dem Slug des
@@ -191,7 +191,8 @@ Eine Stufe `text` mit Zusammenfassungen gibt es nicht mehr.
 
 - Ereignisse warten 30 Sekunden im Puffer.
 - Der Stream **startet pausiert** und pausiert von selbst bei: unbekanntem
-  Eintragstyp, neuer Claude-Code-Version, Scanner-Treffer, Parserfehler.
+  Eintragstyp, neuer Claude-Code-Version (Haupt- und Nebenversion, Patch-Stände
+  laufen durch), Scanner-Treffer, Parserfehler.
 - Freigegeben wird nur von Hand. Der Zustand steht in einer Datei auf dem Host
   und übersteht Neustarts.
 - Notschalter: Tastenkürzel, CLI, Chat-Befehl (an Kevins Twitch-User-ID
@@ -269,8 +270,8 @@ Adapter (Allowlist) ──► Schwärzung ──► Puffer 30 s + Pause ──�
 
 | # | Inhalt | Fertig, wenn |
 |---|---|---|
-| M0 | Konzept, Review, zehn Looks | Look gewählt |
-| M1 | Ereignis-Kern im Container: Adapter mit Allowlist, Whitelist, Schwärzung, GitHub-Ereignisse, automatische Pause, Notschalter, `ccstream tail` | Kanarien-Test grün, echte Session läuft als geschwärzter Strom im Terminal |
+| M0 | Konzept, Review, zehn Looks | erledigt: Abenteurergilde |
+| M1 | Ereignis-Kern: Adapter mit Allowlist, Whitelist, Schwärzung, GitHub-Ereignisse, automatische Pause, Notschalter, `ccstream tail`, Container-Setup | erledigt am 2026-12-01: Kanarien-Test grün, zwei echte Sessions liefen als geschwärzter Strom (48.000 Ereignisse, kein Treffer bei der Lecksuche). Das Container-Image ist noch nicht gebaut und getestet. |
 | M2 | Renderer-Ausschnitt im gewählten Look: ein Projekt, Lead, Arbeiter, Stationen, Ticker, Auftragstafel | zehn Minuten lokale Wiederholung sehen gut aus |
 | M3 | Live-Betrieb: mehrere Projekte, Regie, Ergebniskarten, Leerlauf | ein Abend lokal aufgezeichnet, ohne Leck und ohne toten Bildschirm |
 | M4 | Stream-Paket: OBS-Szene, Ton, Höhepunkte, Chat-Befehle, Vorhersagen | erster öffentlicher Stream |
@@ -290,8 +291,38 @@ PR, CI grün, dann Merge.
 | Aufwand für Grafik | Look nach Machbarkeit wählen, Figuren aus wenigen Bausteinen |
 | GitHub-API-Limit | ein Abruf je Repo pro Minute, bedingte Anfragen |
 
-## 10. Offene Entscheidungen
+## 10. Look: Abenteurergilde
 
-1. Welcher Look (siehe Optikvorschläge).
-2. Detailstufe je Projekt. Vorschlag: `labels` für alle drei, weil alle drei
+Gewählt am 2026-12-01 aus zehn Vorschlägen (Look 03). Fantasy-Gildenhalle in
+16-Bit-Anmutung, eigene Figuren, kein fremdes Spiel als Vorlage.
+
+| In der Session | In der Gilde |
+|---|---|
+| Lead (Fable) | Gildenmeister am Pult |
+| Subagent | Abenteurer. Die Klasse folgt der Arbeit, nicht dem Modell. |
+| Auftrag, Ziel mit Frist | Zettel am Auftragsbrett, Sanduhr |
+| lesen, suchen | Bibliothek (Schreiber) |
+| schreiben | Schmiede (Schmied) |
+| testen | Übungspuppe im Hof (Kämpfer) |
+| ausführen, bauen, Container | Alchemieküche (Alchemist) |
+| web | Rabenturm, Kristallkugel (Späher) |
+| git, PR | Karren am Tor, Truhe |
+| Nachricht | Bote |
+| delegieren | Gildenmeister überreicht eine Schriftrolle |
+| CI grün, CI rot | Fanfare und Banner, Alarmglocke |
+| PR gemergt | Truhe öffnet sich, Ergebniskarte, Trophäe an der Wand |
+| Kontext verdichtet | Gildenmeister meditiert |
+| Leerlauf | Kaminfeuer, Würfelspiel |
+| Projekt | eigene Halle: Schmiedehalle (PoE2), Kartenarchiv (TCG), Heroldsstube (News) |
+
+Die Trophäenwand ist der bleibende Fortschritt: Jeder gemergte PR hinterlässt
+etwas in der Halle.
+
+Die Gilde ist der grafisch aufwendigste Look. M2 beginnt deshalb mit einem
+Figuren-Baukasten (ein Körper, tauschbare Hüte, Werkzeuge und Farben) statt mit
+einzeln gezeichneten Klassen.
+
+## 11. Offene Entscheidungen
+
+1. Detailstufe je Projekt. Vorschlag: `labels` für alle drei, weil alle drei
    Repositories öffentlich sind.
