@@ -23,10 +23,18 @@ import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
 import { createRng } from "./rng.ts";
-import { clock, strings } from "./strings.ts";
+import { CLASS_BY_KIND, CLASS_UNKNOWN, NAMES, SAY, clock, hash, strings } from "./strings.ts";
 
 const MIN_DWELL = 3;
 const FILE_BUBBLE = 2.5;
+const SAY_SECONDS = 2.5;
+const SAY_GAP = 6;
+const SAY_MAX = 3;
+/** Bubble rank: think < say < file < ok/fail. */
+const RANK_THINK = 1;
+const RANK_SAY = 2;
+const RANK_FILE = 3;
+const RANK_RESULT = 4;
 const FAIL_BUBBLE = 1;
 const THINK_MIN = 1.5;
 const THINK_MAX = 4;
@@ -72,6 +80,7 @@ interface Leg {
   pose: Pose;
   item: ItemId | null;
   file: string | null;
+  tool: ToolKind | null;
   /** Errand: seconds to stay. */
   hold: number;
   bubble: Bubble | null;
@@ -101,6 +110,9 @@ interface Actor {
   session: string;
   agent: string;
   label: string;
+  /** Fixed first name from the list in strings.ts (rule 25). */
+  name: string;
+  lastSay: number;
   lead: boolean;
   model: ModelFamily;
   kind: AgentKind;
@@ -178,6 +190,7 @@ function makeLeg(p: Partial<Leg> & Pick<Leg, "kind" | "station" | "x" | "y">): L
     pose: "stand",
     item: null,
     file: null,
+    tool: null,
     hold: 0,
     bubble: null,
     dwellUntil: 0,
@@ -191,7 +204,8 @@ function makeLeg(p: Partial<Leg> & Pick<Leg, "kind" | "station" | "x" | "y">): L
 
 export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   const pace = options.pace !== undefined && options.pace > 0 ? options.pace : 1;
-  const rng = createRng(options.seed ?? 1);
+  const seed = options.seed ?? 1;
+  const rng = createRng(seed);
   const door = slotAt("door", 0);
 
   let t = 0;
@@ -349,6 +363,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         overflow: true,
         item: ITEM_FOR_TOOL[p.tool],
         file: p.file,
+        tool: p.tool,
         carry,
       });
     }
@@ -361,6 +376,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       slot,
       item: ITEM_FOR_TOOL[p.tool],
       file: p.file,
+      tool: p.tool,
       carry,
     });
   }
@@ -426,6 +442,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       session,
       agent,
       label: "",
+      name: "",
+      lastSay: -Infinity,
       lead,
       model,
       kind: opts.kind ?? (lead ? "lead" : "general"),
@@ -452,20 +470,60 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       residentSince: 0,
       drawn: false,
     };
+    a.name = pickName(session, agent);
     a.label = labelOf(a);
     actors.set(a.key, a);
     if (!sessionIdle.has(session)) sessionIdle.set(session, false);
     counts.agents++;
     if (!opts.silent) {
       addEffect({ kind: "poof", age: 0, x: door.x, y: door.y });
-      if (!lead) pushTicker(lastTs, strings.joined(a.agent));
+      if (!lead) {
+        pushTicker(lastTs, strings.joined(rankName(a)));
+        say(a, pick(SAY.greeting));
+      }
     }
     return a;
   }
 
   function labelOf(a: Actor): string {
-    if (!a.lead) return a.agent;
-    return a.model === "other" ? strings.lead : capitalise(a.model);
+    if (a.lead) return strings.lead;
+    return `${CLASS_BY_KIND[a.kind] ?? CLASS_UNKNOWN} ${a.name}`;
+  }
+
+  function rankName(a: Actor): string {
+    return strings.rank(a.label, a.model);
+  }
+
+  /** Name from the fixed list: from seed, session and agent; unused in the hall if possible. */
+  function pickName(session: string, agent: string): string {
+    const used = new Set<string>();
+    for (const o of actors.values()) used.add(o.name);
+    const start = hash(`${seed}/${session}/${agent}`) % NAMES.length;
+    for (let i = 0; i < NAMES.length; i++) {
+      const n = NAMES[(start + i) % NAMES.length] as string;
+      if (!used.has(n)) return n;
+    }
+    return NAMES[start] as string;
+  }
+
+  function pick<T>(items: readonly T[]): T {
+    return rng.pick(items);
+  }
+
+  /** Rule 25: a fixed sentence; one per figure every 6 s, three in the hall at most. */
+  function say(a: Actor, text: string): boolean {
+    if (t - a.lastSay < SAY_GAP) return false;
+    if (a.bubble && a.bubble.until > t && a.bubble.rank > RANK_SAY) return false;
+    let active = 0;
+    for (const o of actors.values()) if (o.bubble && o.bubble.b.kind === "say" && o.bubble.until > t) active++;
+    if (active >= SAY_MAX && !(a.bubble && a.bubble.b.kind === "say" && a.bubble.until > t)) return false;
+    a.lastSay = t;
+    a.bubble = { b: { kind: "say", text }, until: t + SAY_SECONDS, rank: RANK_SAY };
+    return true;
+  }
+
+  function sayForTool(a: Actor, tool: ToolKind): void {
+    say(a, a.lead && tool === "delegate" ? pick(SAY.leadDelegates) : pick(SAY.tool[tool]));
   }
 
   function getActor(session: string, agent: string): Actor {
@@ -534,7 +592,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         leg.item = ITEM_FOR_TOOL[target.tool];
         leg.dwellUntil = Math.max(leg.dwellUntil, t + MIN_DWELL);
         a.pending = null;
-        if (target.file) setBubble(a, { kind: "file", text: target.file }, FILE_BUBBLE, 2);
+        if (target.file) setBubble(a, { kind: "file", text: target.file }, FILE_BUBBLE, RANK_FILE);
+        else sayForTool(a, target.tool);
         return;
       }
       if (t < leg.dwellUntil) {
@@ -628,9 +687,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (Math.abs(cx - a.x) > 0.5) a.facing = cx > a.x ? 1 : -1;
     if (leg.kind === "work") {
       leg.dwellUntil = t + MIN_DWELL;
-      if (leg.file) setBubble(a, { kind: "file", text: leg.file }, FILE_BUBBLE, 2);
+      if (leg.file) setBubble(a, { kind: "file", text: leg.file }, FILE_BUBBLE, RANK_FILE);
+      else if (leg.tool) sayForTool(a, leg.tool);
     } else if (leg.kind === "errand" && leg.bubble) {
-      setBubble(a, leg.bubble, REPORT_SECONDS, 3);
+      setBubble(a, leg.bubble, REPORT_SECONDS, RANK_RESULT);
     }
   }
 
@@ -946,7 +1006,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         const a = actors.get(`${e.session}/${e.agent}`);
         if (!a || a.leaving) break;
         touch(a);
-        pushTicker(e.ts, e.ok === false ? strings.finishedFail(e.agent) : strings.finishedOk(e.agent), e.ok === false ? "bad" : "plain");
+        pushTicker(e.ts, e.ok === false ? strings.finishedFail(rankName(a)) : strings.finishedOk(rankName(a)), e.ok === false ? "bad" : "plain");
         finishAgent(a, e.ok);
         break;
       }
@@ -959,7 +1019,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         startTool(a, { tool: e.tool, file: e.file ?? null });
         if (e.file && t - lastFileLine >= FILE_LINE_GAP) {
           lastFileLine = t;
-          pushTicker(e.ts, strings.working(e.agent, e.file));
+          pushTicker(e.ts, strings.working(rankName(a), e.file));
         }
         break;
       }
@@ -969,7 +1029,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         if (!a) break;
         touch(a);
         if (!a.open.delete(e.call)) a.open.delete(SNAPSHOT_CALL);
-        if (e.ok === false && !a.leaving) setBubble(a, { kind: "fail" }, FAIL_BUBBLE, 3);
+        if (e.ok === false && !a.leaving) setBubble(a, { kind: "fail" }, FAIL_BUBBLE, RANK_RESULT);
         break;
       }
       case "thinking": {
@@ -979,7 +1039,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         const seconds = Math.min(THINK_MAX, Math.max(THINK_MIN, (e.ms ?? THINK_DEFAULT * 1000) / 1000));
         a.thinkUntil = t + seconds;
         a.idleFor = 0;
-        setBubble(a, { kind: "think" }, seconds, 1);
+        if (!(rng.int(3) === 0 && say(a, pick(SAY.thought)))) setBubble(a, { kind: "think" }, seconds, RANK_THINK);
         break;
       }
       case "message.sent": {
@@ -990,6 +1050,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         if (!from.drawn) break;
         const to = e.to ? actors.get(`${e.session}/${e.to}`) : undefined;
         if (to) touch(to);
+        if (to && to.drawn) say(to, pick(SAY.message));
         const dest = to && to.drawn ? { x: to.x, y: to.y } : { x: door.x, y: door.y };
         addEffect({ kind: "courier", age: 0, fromX: from.x, fromY: from.y, toX: dest.x, toY: dest.y });
         break;

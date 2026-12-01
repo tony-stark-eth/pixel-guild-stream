@@ -11,6 +11,8 @@ import type { FrameView, LinkStatus } from "../view.ts";
 export interface StageOptions {
   /** Show only this project. Default: the project of the first session event. */
   project?: string;
+  /** Shared hall (rule 26): stage every project together. `project` is then ignored. */
+  shared?: boolean;
   /**
    * Divides the waiting times that depend on real time (agent expiry), for
    * replays that run faster than life. Default 1.
@@ -57,8 +59,14 @@ export type CreateStage = (options?: StageOptions) => Stage;
  * as the stage: it looks only at events and stepped time.
  */
 export interface DirectorOptions {
-  /** Pin this project: one hall, no switching, exactly the old behaviour. Default: follow the activity. */
+  /** Pin this project: one hall, no switching, exactly the old behaviour. */
   project?: string;
+  /**
+   * "shared" (default): one hall for every project (rule 26), one stage, no curtain.
+   * "tour": one hall per project, the director follows the activity (rule 24).
+   * Ignored when `project` is set.
+   */
+  mode?: "shared" | "tour";
   /** As in StageOptions; also divides the director's own waiting times. */
   pace?: number;
   /** Each hall gets its own seed derived from this one and its project id. */

@@ -190,3 +190,18 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Erstes Zuschauer-Feedback (`state/feedback.ndjson`): Namen wie "sonnet-1"
   sind unklar. Plan: Gildennamen aus fester Liste nach Art des Agents
   (Scout, Courier, Artisan ...), Modell nur als Rang; `!about` erklärt es.
+
+## Stand 2026-12-01, 22:20
+
+- Live eingespielt: Director (Regel 24, zurzeit Tour-Verhalten), Begrüßung,
+  `!about`, Label "Lichtsaat". Einspielen ohne Abbruch: Stand committen, in
+  einem Worktree unter `~/.cache/claude-tmp/cc-session-visualize-stream/wt`
+  bauen, `web/dist` per rsync übernehmen, `stream/goto.sh` oder `reload.sh`.
+  So landet keine halbe Arbeit anderer Agents im Stream.
+- Kevin will alle Projekte zugleich in der Halle und erkennbare Zugehörigkeit:
+  Regel 26 (gemeinsame Halle, Teamfarben, Roster im HUD). Logik: `stage-logic`
+  nach Regel 25. Painter (Schal in Teamfarbe, Schildrand, Roster): Grafik-Fork
+  `leben-art2` nach den Hausbewohnern.
+- Entschieden mit Kevin: Chat-Zeilen ohne Befehl werden nicht gelesen
+  (Prompt-Injection, Token-Kosten). Es bleibt bei festen Befehlen und
+  `!feedback` in die lokale Datei.

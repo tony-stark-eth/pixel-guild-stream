@@ -5,6 +5,7 @@ import type { Stage, StageMemory } from "../../web/src/stage/api.ts";
 import { createStage } from "../../web/src/stage/index.ts";
 import type { ActorView, EffectView, StationId } from "../../web/src/view.ts";
 import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL } from "../../web/src/view.ts";
+import { NAMES, SAY } from "../../web/src/stage/strings.ts";
 import { expectInvariants } from "./invariants.ts";
 
 const P = "demo";
@@ -61,17 +62,17 @@ describe("rule 1: arrival", () => {
     const st = mk();
     st.apply(started("haiku-7", "read"));
     const a = actor(st, "haiku-7");
-    expect(a?.label).toBe("haiku-7");
+    expect(a?.label).toMatch(/^Artisan [A-Z][a-z]+$/);
     expect(a?.look).toEqual({ model: "haiku", kind: "general", variant: 7 });
     expect(st.view().hud.counters[1]?.value).toBe(2); // lead + haiku-7
   });
 
   it("the lead is named after its model and has variant 0", () => {
     const st = mk();
-    expect(actor(st, "lead")?.label).toBe("Lead");
+    expect(actor(st, "lead")?.label).toBe("Guildmaster");
     st.apply({ type: "agent.spawned", ...base(), agent: "lead", model: "fable", kind: "lead", depth: 0 });
     const lead = actor(st, "lead");
-    expect(lead?.label).toBe("Fable");
+    expect(lead?.label).toBe("Guildmaster");
     expect(lead?.lead).toBe(true);
     expect(lead?.look.variant).toBe(0);
   });
@@ -225,17 +226,23 @@ describe("rule 4 and 5: bubbles", () => {
 });
 
 describe("rule 6: thinking", () => {
-  it("shows a think bubble and pose for 1.5 to 4 s", () => {
+  it("shows a think bubble (or a thought) and the think pose for 1.5 to 4 s", () => {
     const st = mk();
+    st.apply(spawned("sonnet-1"));
+    st.apply(spawned("sonnet-2"));
+    run(st, 7); // greetings are over
     st.apply({ type: "thinking", ...base(), agent: "sonnet-1", ms: 100 });
     st.apply({ type: "thinking", ...base(), agent: "sonnet-2", ms: 60000 });
     run(st, 0.1);
-    expect(actor(st, "sonnet-1")?.bubble).toEqual({ kind: "think" });
-    expect(actor(st, "sonnet-1")?.pose).toBe("think");
-    run(st, 1.5);
+    for (const n of ["sonnet-1", "sonnet-2"]) {
+      const b = actor(st, n)?.bubble;
+      expect(b?.kind === "think" || (b?.kind === "say" && SAY.thought.includes(b.text as never))).toBe(true);
+      expect(["think", "sit"]).toContain(actor(st, n)?.pose); // a seated agent keeps sitting
+    }
+    run(st, 1.6);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("think");
+    run(st, 2.6);
     expect(actor(st, "sonnet-1")?.bubble).toBeNull();
-    expect(actor(st, "sonnet-2")?.bubble).toEqual({ kind: "think" });
-    run(st, 2.5);
     expect(actor(st, "sonnet-2")?.bubble).toBeNull();
   });
 
@@ -691,10 +698,11 @@ describe("rule 18 and 19: ticker and counters", () => {
     st.apply(started("sonnet-2", "read", "src/b.ts"));
     st.apply(started("sonnet-3", "read", "src/c.ts"));
     const texts = () => st.view().hud.ticker.map((l) => l.text);
-    expect(texts().filter((t) => t.includes("works on"))).toEqual(["sonnet-1 works on src/a.ts"]);
+    const first = actor(st, "sonnet-1")!;
+    expect(texts().filter((t) => t.includes("works on"))).toEqual([`${first.label} (Sonnet) works on src/a.ts`]);
     run(st, 3.1);
     st.apply(started("sonnet-4", "read", "src/d.ts"));
-    expect(texts()[0]).toBe("sonnet-4 works on src/d.ts");
+    expect(texts()[0]).toBe(`${actor(st, "sonnet-4")!.label} (Sonnet) works on src/d.ts`);
     expect(st.view().hud.ticker.length).toBe(3);
     expect(st.view().hud.ticker[0]?.time).toBe("09:05");
   });
@@ -1210,5 +1218,159 @@ describe("viewer.cheered", () => {
     run(p, 1);
     p.apply(cheer());
     expect(actor(p, "sonnet-1")?.pose).toBe("cheer");
+  });
+});
+
+describe("rule 25: guild names", () => {
+  const kinds = [
+    ["explore", "Scout"],
+    ["fetch", "Courier"],
+    ["general", "Artisan"],
+    ["custom", "Adept"],
+    ["plan", "Helper"],
+  ] as const;
+
+  it("lists are long enough and short enough", () => {
+    expect(NAMES.length).toBeGreaterThanOrEqual(40);
+    expect(new Set(NAMES).size).toBe(NAMES.length);
+    for (const n of NAMES) expect(n.length).toBeLessThanOrEqual(7);
+    const all = [...SAY.thought, ...SAY.greeting, ...SAY.leadDelegates, ...SAY.message, ...Object.values(SAY.tool).flat()];
+    for (const text of all) expect(text.length).toBeLessThanOrEqual(22);
+    for (const list of Object.values(SAY.tool)) expect(list.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("the tag is class plus name, at most 16 characters, class by kind", () => {
+    const st = mk();
+    kinds.forEach(([kind], i) => {
+      st.apply({ type: "agent.spawned", ...base(), agent: `sonnet-${i + 1}`, model: "sonnet", kind, depth: 1 });
+    });
+    kinds.forEach(([, cls], i) => {
+      const label = actor(st, `sonnet-${i + 1}`)!.label;
+      expect(label.startsWith(`${cls} `)).toBe(true);
+      expect(label.length).toBeLessThanOrEqual(16);
+      expect(NAMES.includes(label.slice(cls.length + 1))).toBe(true);
+    });
+  });
+
+  it("a kind that arrives later changes the class but not the name", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", undefined, "k"));
+    const before = actor(st, "sonnet-1")!.label;
+    st.apply(spawned("sonnet-1", "lead", "explore"));
+    const after = actor(st, "sonnet-1")!.label;
+    expect(after.startsWith("Scout ")).toBe(true);
+    expect(after.split(" ")[1]).toBe(before.split(" ")[1]);
+  });
+
+  it("names are deterministic and differ in the hall where possible", () => {
+    const names = (seed: number) => {
+      const st = mk({ seed });
+      for (let i = 1; i <= 12; i++) st.apply(spawned(`sonnet-${i}`));
+      run(st, 0.1);
+      return st.view().actors.map((a) => a.label);
+    };
+    expect(names(3)).toEqual(names(3));
+    expect(names(3)).not.toEqual(names(4));
+    const st = mk();
+    for (let i = 1; i <= 15; i++) {
+      st.apply(spawned(`sonnet-${i}`));
+      run(st, 0.1);
+    }
+    const labels = [...Array(15).keys()].map((i) => actor(st, `sonnet-${i + 1}`)?.label).filter(Boolean);
+    expect(labels.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(labels.map((l) => l!.split(" ")[1])).size).toBe(labels.length);
+  });
+
+  it("the ticker shows the model as rank", () => {
+    const st = mk();
+    st.apply({ type: "agent.spawned", ...base(), agent: "haiku-2", model: "haiku", kind: "fetch", depth: 1 });
+    const line = st.view().hud.ticker[0]!.text;
+    expect(line).toMatch(/^Courier [A-Z][a-z]+ \(Haiku\) joined the guild$/);
+  });
+});
+
+describe("rule 25: speech bubbles", () => {
+  const sayText = (st: Stage, agent: string) => {
+    const b = actor(st, agent)?.bubble;
+    return b?.kind === "say" ? b.text : null;
+  };
+
+  it("a tool without a file says a fixed sentence of its kind, for 2.5 s", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "test", undefined, "k"));
+    run(st, 7);
+    const t0 = st.view().t;
+    expect(atStation(actor(st, "sonnet-1"), "yard")).toBe(true);
+    const seen = new Set<string>();
+    while (st.view().t - t0 < 4) {
+      st.step(DT);
+      const text = sayText(st, "sonnet-1");
+      if (text) seen.add(text);
+    }
+    expect(seen.size).toBeLessThanOrEqual(1);
+    for (const text of seen) expect(SAY.tool.test.includes(text as never)).toBe(true);
+  });
+
+  it("the greeting is a fixed sentence, at most one say per 6 s per figure", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    const text = sayText(st, "sonnet-1");
+    expect(text !== null && SAY.greeting.includes(text as never)).toBe(true);
+    run(st, 2.6);
+    expect(sayText(st, "sonnet-1")).toBeNull();
+    st.apply({ type: "message.sent", ...base(), from: "lead", to: "sonnet-1" });
+    run(st, 0.1);
+    expect(sayText(st, "sonnet-1")).toBeNull();
+    run(st, 4);
+    st.apply({ type: "message.sent", ...base(), from: "lead", to: "sonnet-1" });
+    const m = sayText(st, "sonnet-1");
+    expect(m !== null && SAY.message.includes(m as never)).toBe(true);
+  });
+
+  it("at most three say bubbles in the hall at the same time", () => {
+    const st = mk();
+    for (let i = 1; i <= 12; i++) st.apply(spawned(`sonnet-${i}`));
+    run(st, 0.1);
+    const count = () => st.view().actors.filter((a) => a.bubble?.kind === "say").length;
+    expect(count()).toBe(3);
+    let max = 0;
+    run(st, 30, () => (max = Math.max(max, count())));
+    expect(max).toBeLessThanOrEqual(3);
+  });
+
+  it("file and result bubbles rank above say, say above think", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", "src/a.ts", "a"));
+    let guard = 0;
+    while (actor(st, "sonnet-1")?.pose !== "work" && guard++ < 600) st.step(DT);
+    expect(actor(st, "sonnet-1")?.bubble).toMatchObject({ kind: "file" }); // over the greeting
+    st.apply(finished("sonnet-1", "a", false));
+    expect(actor(st, "sonnet-1")?.bubble).toEqual({ kind: "fail" });
+    const st2 = mk();
+    st2.apply(spawned("sonnet-1"));
+    st2.apply({ type: "thinking", ...base(), agent: "sonnet-1", ms: 3000 });
+    expect(sayText(st2, "sonnet-1")).not.toBeNull(); // the greeting stays over the dots
+  });
+
+  it("the lead says a delegating line when it delegates", () => {
+    const st = mk();
+    run(st, 7);
+    st.apply(started("lead", "delegate", undefined, "d"));
+    let text: string | null = null;
+    run(st, 8, () => {
+      text ??= sayText(st, "lead");
+    });
+    expect(text !== null && SAY.leadDelegates.includes(text as never)).toBe(true);
+  });
+
+  it("is deterministic for a seed", () => {
+    const frames = (seed: number) => {
+      const st = mk({ seed });
+      for (let i = 1; i <= 6; i++) st.apply(started(`sonnet-${i}`, "run", undefined, `c${i}`));
+      const out: unknown[] = [];
+      run(st, 20, () => out.push(st.view().actors.map((a) => a.bubble)));
+      return JSON.stringify(out);
+    };
+    expect(frames(2)).toBe(frames(2));
   });
 });

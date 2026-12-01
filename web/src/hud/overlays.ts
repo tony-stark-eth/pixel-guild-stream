@@ -81,8 +81,8 @@ function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: R
   let w = 15;
   const h = 11;
   let text = "";
-  if (b.kind === "file") {
-    const name = b.text.split("/").pop() ?? b.text;
+  if (b.kind === "file" || b.kind === "say") {
+    const name = b.kind === "file" ? (b.text.split("/").pop() ?? b.text) : b.text;
     ctx.font = `400 ${fpx(13, s)}px ${FONT_PIXEL}`;
     text = fitText(ctx, name, 110 * s);
     w = Math.ceil(ctx.measureText(text).width / s) + 9;
@@ -101,6 +101,7 @@ function drawBubble(ctx: Ctx, s: number, a: ActorView, bottom: number, placed: R
       break;
     }
     case "file":
+    case "say":
       bubbleFrame(ctx, s, r, C.parchmentLight, C.parchmentDark, tailX);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";

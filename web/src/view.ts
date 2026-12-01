@@ -82,6 +82,8 @@ export interface ActorView {
   bubble: Bubble | null;
   /** 0..1, fades figures in and out at the door. */
   alpha: number;
+  /** Shared hall (rule 26): index of the figure's project in `hud.roster`. Painted as scarf and tag colour. */
+  team?: number;
 }
 
 /** One-shot happenings. `age` is seconds since the effect began. */
@@ -184,6 +186,8 @@ export interface CardView {
   title?: string;
   /** At most 4, e.g. { label: "added", value: "+120" }. */
   stats: { label: string; value: string }[];
+  /** Shared hall (rule 26): the project the card is about. */
+  team?: number;
 }
 
 export type LinkStatus = "live" | "demo" | "paused" | "offline";
@@ -193,6 +197,23 @@ export interface TickerLine {
   time: string;
   text: string;
   tone: "plain" | "good" | "bad";
+  /** Shared hall (rule 26): the project the line is about, painted as a coloured dot. */
+  team?: number;
+}
+
+/** Number of team colours the painters know. A seventh project reuses colour 0. */
+export const TEAM_COLOURS = 6;
+
+/** One project in the shared hall (rule 26). */
+export interface RosterEntry {
+  /** 0..TEAM_COLOURS-1, the colour index used by `ActorView.team`. */
+  team: number;
+  /** Project label from the config file. */
+  label: string;
+  /** Activity light: 0 quiet, 1 some, 2 busy, 3 very busy. */
+  level: 0 | 1 | 2 | 3;
+  /** Agents of this project now in the hall, leads included. */
+  agents: number;
 }
 
 export interface HudView {
@@ -208,6 +229,8 @@ export interface HudView {
   counters: { label: string; value: number }[];
   /** Agents that are present but not drawn. */
   crowd: number;
+  /** Shared hall (rule 26): every project, in team order. Absent in a single-project hall. */
+  roster?: RosterEntry[];
 }
 
 export interface FrameView {

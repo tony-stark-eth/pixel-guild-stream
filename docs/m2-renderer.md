@@ -290,3 +290,37 @@ in `web/src/stage/strings.ts`; kein Text aus einem Ereignis.
   Halle höchstens drei `say`-Blasen zugleich. Rang: `ok`/`fail` vor `file`
   vor `say` vor `think`.
 - Die Blase wird wie `file` gemalt (Text in der Blase), nur ohne Datei-Symbol.
+
+## Regel 26: Gemeinsame Halle
+
+Kevin am 2026-12-01: "Nur ein Projekt in der Halle zu wenig?" und "es sollte
+ersichtlich sein zu welchem Projekt die Figuren gehören". Die gemeinsame Halle
+ist ab jetzt der Standard; die Tour (Regel 24) bleibt als `mode=tour`.
+
+- **Eine Stage für alle Projekte** (`StageOptions.shared`). Ereignisse aller
+  Projekte werden inszeniert. `StageMemory.project` ist dann `"*"`.
+- **Teams:** Jedes Projekt bekommt einen Index in der Reihenfolge des
+  Snapshots, sonst des ersten Auftretens (`RosterEntry.team`, modulo
+  `TEAM_COLOURS`). Jede Figur trägt `ActorView.team`.
+- **Erkennbarkeit:** Der Painter malt Schal oder Umhang in der Teamfarbe und
+  einen farbigen Rand am Namensschild. Der Lead einer Session trägt als
+  Schild das **Label seines Projekts** (höchstens 20 Zeichen, sonst mit "…"
+  gekürzt), nicht "Guildmaster". Agents behalten ihren Gildennamen (Regel 25).
+- **Plätze der Leads:** bis zu sechs feste Plätze (`layout.ts`), der erste am
+  Schreibtisch wie bisher, die weiteren an gut sichtbaren Stellen im
+  vorderen Bereich. Agents eines Leads erscheinen an der Tür und melden sich
+  bei ihrem Lead.
+- **HUD:** Titel ist fest "Adventurers' Guild". `HudView.roster` listet alle
+  Projekte mit Farbe, Label, Aktivitätslicht und Zahl der Figuren. Aktivität
+  wie in Regel 24 (gleiche Gewichte, Halbwert 45 s); Stufen: unter 1 → 0,
+  unter 5 → 1, unter 15 → 2, sonst 3. Ziele aller Projekte, nach Datum.
+  Zähler sind Summen über alle Projekte.
+- **Ticker und Karten** tragen `team`; die Karte nennt das Projekt im
+  `heading` ("Quest complete · TCG Scanner").
+- **Gedränge:** höchstens 18 gezeichnete Figuren. Jeder Lead ist immer zu
+  sehen; die übrigen Plätze werden reihum auf die Teams verteilt, der Rest
+  zählt in `crowd`.
+- **Director:** `mode: "shared"` (Standard) hält genau eine geteilte Stage,
+  ohne Vorhang. `mode: "tour"` und `project=<id>` verhalten sich wie bisher.
+  In `main.ts`: URL-Parameter `mode=tour`.
+- Kein neuer Text aus Ereignissen: Labels kommen aus der Konfiguration.
