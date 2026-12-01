@@ -1,0 +1,163 @@
+# M2: Renderer im Gilden-Look
+
+Lead-Dokument. Verträge im Code: `web/src/view.ts`, `web/src/layout.ts`,
+`web/src/art/palette.ts`, `web/src/stage/api.ts`. Referenzbild:
+`docs/visual-proposals/mockups/03-abenteurergilde.svg`.
+
+## 1. Entscheidungen
+
+- **Canvas 2D statt PixiJS.** Die Szene ist Pixelgrafik auf 640×360 mit unter
+  hundert Sprites. Canvas 2D reicht dafür, läuft ohne GPU im Headless-Browser
+  (Screenshots für die Abnahme) und hat keine Laufzeit-Abhängigkeit. Die
+  Painter hängen nur an `FrameView`; ein späterer Wechsel bleibt möglich.
+- **Zwei Ebenen.** Welt-Ebene 640×360, ohne Glättung ganzzahlig vergrößert
+  (2 → 1280×720). Darüber eine Text-Ebene in Ausgabeauflösung für scharfe
+  Schrift (Namensschilder, HUD).
+- **Grafik als Daten.** Figuren und Requisiten sind Rechtecklisten auf dem
+  Pixelraster mit Palettenschlüsseln, beim Start in Canvas-Atlanten gebacken.
+  Keine Bilddateien, kein fremdes Asset-Paket.
+- **Schrift lokal gebündelt** über `@fontsource` (OFL): Pixelify Sans für
+  Schilder und HUD, Alegreya für die Titeltafel. Kein Netzabruf zur Laufzeit.
+- **Sprache der Szene: Englisch**, alle Texte in `web/src/stage/strings.ts`.
+- **Zeitbasis ist die Ankunft**, nicht der Zeitstempel im Ereignis. Die Regie
+  rechnet mit festem Schritt (1/30 s); damit sind Bilder reproduzierbar.
+
+## 2. Aufbau
+
+```
+EventSource ──StreamEvent──► Stage ──FrameView──► Painter ──► Canvas
+(ws | demo)                  (stage/)             (art/, hall/, hud/)
+```
+
+| Pfad | Inhalt | DOM |
+|---|---|---|
+| `web/src/source/ws.ts` | WebSocket-Client, prüft jedes Ereignis mit `StreamEvent.safeParse`, verbindet neu | ja |
+| `web/src/source/demo.ts` | erfundene Session aus einem Zufallsgenerator mit Seed | nein |
+| `web/src/stage/` | Regie: Ereignisse → Figuren, Wege, Effekte, HUD-Werte | nein |
+| `web/src/art/` | Figuren-Baukasten, `drawFigure` | ja |
+| `web/src/hall/` | Halle, Stationen, Effekte | ja |
+| `web/src/hud/` | Titel, Ticker, Zähler, Schilder, Sprechblasen, Pausenvorhang | ja |
+| `web/src/main.ts`, `web/index.html` | Verdrahtung, Bildschleife | ja |
+| `web/kit.html`, `web/hall.html` | Musterbögen für die Abnahme | ja |
+
+URL-Parameter von `index.html`: `source=ws|demo` (Standard `ws`),
+`ws=ws://127.0.0.1:4780`, `project=<id>`, `pace=<n>`, `seed=<n>`, `scale=<n>`,
+`at=<sekunden>` (rechnet die Demo bis dahin vor, malt ein Bild, setzt
+`document.title = "ready"`; für Screenshots).
+
+## 3. Was die Szene zeigen darf
+
+Der Renderer bekommt nur `StreamEvent`. Daraus folgt, was im Bild Text sein
+kann:
+
+- Projektname und Ziele: aus der Konfiguration.
+- Namensschild: `AgentRef` (`sonnet-3`); beim Lead die Modellfamilie (`Fable`).
+- Dateiname in der Sprechblase: nur `tool.started.file` (verfolgte Datei eines
+  öffentlichen Repos).
+- PR-Nummer, PR-Titel, Branch: aus der GitHub-API.
+- Alles andere sind Zähler und feste Sätze aus `strings.ts`.
+
+Das Referenzbild zeigt Dinge, die es nicht gibt (Auftragstext, Testzahlen).
+Die werden nicht nachgebaut.
+
+## 4. Regie-Regeln
+
+Station und Gegenstand je Werkzeugart: `STATION_FOR_TOOL`, `ITEM_FOR_TOOL`.
+
+1. **Auftritt.** Das erste Ereignis eines Agents lässt ihn an der Tür
+   erscheinen (Einblenden, `poof`). Ein Agent aus dem Snapshot steht sofort an
+   seinem Platz. Unbekannter Agent in einem Ereignis: anlegen, Modell aus dem
+   Präfix der Referenz, Art `general`.
+2. **Übergabe.** Ein neuer Agent mit `parent` geht zuerst zum Pult
+   (`desk.slots[1]`), nimmt eine Schriftrolle (`carry`, 0,6 s) und geht dann
+   an die Arbeit. Kommen mehr als drei Agents in zwei Sekunden, machen nur die
+   ersten drei den Umweg.
+3. **Arbeit.** `tool.started` setzt das Ziel: freier Platz der Station. Unterwegs
+   gewinnt das jüngste Ziel. Angekommen: Pose `work` mit Gegenstand, mindestens
+   1,5 s, auch wenn `tool.finished` schon da ist. Während der Mindestzeit wird
+   höchstens ein nächstes Ziel vorgemerkt (das jüngste).
+4. **Dateiname.** Trägt `tool.started` ein `file`, zeigt die Figur am Platz
+   2,5 s eine `file`-Blase.
+5. **Fehlschlag.** `tool.finished` mit `ok: false`: `fail`-Blase für 1 s.
+   Erfolge bekommen keine Blase (zu viel Unruhe).
+6. **Denken.** `thinking`: Blase `think`, Pose `think` wenn die Figur nicht
+   arbeitet; Dauer 1,5 s bis 4 s.
+7. **Leerlauf.** Ohne offenen Aufruf: 2 s stehen, dann geht der Lead ans Pult
+   (`desk.slots[0]`), andere setzen sich an den Tisch (`sit`), solange Plätze
+   frei sind; sonst bleiben sie stehen.
+8. **Volle Station.** Sind alle Plätze belegt, wird der Agent nicht gezeichnet
+   und zählt als `overflow` der Station (Schild zeigt `+N`).
+9. **Menge.** Höchstens 16 Figuren im Bild. Vorrang: Leads, Agents mit offenem
+   Aufruf, dann die zuletzt aktiven. Der Rest steht in `hud.crowd`.
+10. **Abgang.** `agent.finished`: zum Pult, `ok`- oder `fail`-Blase, dann zur
+    Tür und ausblenden. Ohne Ereignis seit 90 s (geteilt durch `pace`) und
+    ohne offenen Aufruf: stiller Abgang zur Tür. Mit offenem Aufruf nach
+    15 Minuten (geteilt durch `pace`). Grund: `agent.finished` fehlt in echten
+    Daten oft (14 von 201).
+11. **Nachricht.** `message.sent`: Effekt `courier` vom Absender zum Empfänger;
+    ohne Empfänger zur Tür. Ist der Absender nicht im Bild: kein Effekt.
+12. **Auftrag.** `order.received`: Effekt `order`, `hall.notes` plus eins
+    (höchstens 6, dann fällt der älteste weg); der Lead geht zum Brett, steht
+    1,5 s, geht zurück.
+13. **Verdichtung.** `context.compacted`: Lead geht ans Pult, `meditate` 4 s.
+14. **GitHub.** `commit.pushed` und `pr.opened`: Effekt `cart` mit Aufschrift
+    (`3 commits`, `PR #12`). `pr.merged`: Effekt `chest`, `hall.trophies` plus
+    eins, alle jubeln 1,5 s. `ci.finished`: `fanfare` (alle jubeln 1,5 s) oder
+    `alarm`.
+15. **Ruhe.** `session.idle`: `hall.idle`, alle ohne Aufruf setzen sich.
+    `session.active` hebt das auf. `session.ended`: alle gehen ab.
+16. **Pause.** `gate.paused`, Snapshot mit `paused: true` oder Verbindungs­abbruch:
+    Halle sofort leeren (keine Abgangs-Animation), Status `paused` oder
+    `offline`; das HUD zeigt den Vorhang. `gate.resumed`: auf den Snapshot
+    warten.
+17. **Snapshot.** Abgleich: fehlende Agents anlegen, nicht mehr genannte
+    entfernen, Projekt und Ziele übernehmen.
+18. **Ticker.** Nur Bemerkenswertes: Auftritt und Abgang von Agents, Auftrag,
+    Verdichtung, Commits, PR geöffnet und gemergt (mit Titel), CI, Pause.
+    Werkzeugaufrufe nur, wenn sie einen Dateinamen tragen, und höchstens eine
+    Zeile je 3 s. Uhrzeit aus dem Zeitstempel des Ereignisses.
+19. **Zähler.** `Deeds` (beendete Werkzeugaufrufe), `Agents` (aufgetreten),
+    `Commits`, `PRs` (gemergt).
+
+Bewegung: geradlinig zum Ziel mit `WALK_SPEED`, y bleibt im Boden. Kein
+Ausweichen; die Tiefe regelt die Sortierung nach y.
+
+## 5. Art Direction
+
+- **Anmutung:** 16-Bit-Gildenhalle von der Seite, warmes Fackellicht auf
+  violettgrauem Stein, Holzboden. Harte Pixelkanten, keine Verläufe außer
+  Lichtschein (additiv, wenige Stufen).
+- **Raster:** alles in ganzen logischen Pixeln. Konturen 1 px in `ink` nur wo
+  nötig (Figuren gegen den Boden), sonst Flächen mit einer Schattenstufe.
+- **Figur:** Rahmen 32×48, Füße bei (16, 46). Kopf etwa 10×9, Rumpf 12×14,
+  Beine 7 hoch; Hüte dürfen bis an den Rahmen. Lesbar auf 720p: zwei Augen,
+  keine weiteren Gesichtszüge.
+  - Tunika = Modellfamilie (`TUNIC`), Hut = Art des Agents, Gegenstand = Arbeit.
+  - Hüte: `general` Stirnband oder Kappe, `explore` Kapuze, `plan`
+    Gelehrtenkappe, `fetch` Botenhut mit Feder, `fork` kleiner Zauberhut,
+    `custom` vier Abenteurerhüte nach `variant`.
+  - Gildenmeister: eigene Figur, größer (bis 44 hoch im selben Rahmen), Robe in
+    der Tunikafarbe des Modells, Spitzhut mit Stern, Bart, Stab mit Lichtkugel.
+  - Posen laut `Pose`; `walk` vier Bilder, `work` zwei bis vier je Gegenstand.
+    Blick nach links durch Spiegeln.
+- **Halle:** Stationen laut `layout.ts`, von links: Tor (Ankunft), Bibliothek,
+  Auftragsbrett, Pult mit Teppich und Banner, langer Tisch, Schmiede mit Esse
+  und Amboss, Alchemieküche mit Regal und Kessel, Übungspuppe, Rabenfenster
+  mit Kristallkugel, Tor mit Karren und Truhe. Vier Fackeln. Trophäenreihe oben.
+- **Lebendigkeit:** Feuer, Fackeln, Kessel und Kristallkugel bewegen sich
+  immer; stärker, wenn `stations[..].active > 0` (Funken am Amboss, Dampf am
+  Kessel, heller Schein der Kugel). `hall.idle` dimmt die Fackeln.
+- **HUD:** Pergament. Oben links Titeltafel mit Projektname und erstem Ziel,
+  oben rechts Status (`LIVE`, `DEMO`), unten links Ticker mit drei Zeilen,
+  unten rechts vier Zähler. Pausenvorhang: Halle abgedunkelt, Tafel
+  "The guild is resting".
+- **Schriftgrößen** (Ausgabe 720p): Namensschild 13 px, Stationsschild 13 px,
+  Ticker 15 px, Zähler 22 px, Titel 24 px. Nichts unter 12 px.
+
+## 6. Abnahme
+
+- `npm run check` grün (Typen für `src`, `tests`, `web`; Tests).
+- `web/kit.html`: alle Figuren, Hüte, Gegenstände, Posen auf einem Bogen.
+- `index.html?source=demo&seed=1&at=60`: gleiches Bild bei jedem Lauf.
+- Zehn Minuten Wiederholung von `recordings/poe2-probe.ndjson` ohne Fehler in
+  der Konsole, höchstens 16 Figuren, kein freier Text im Bild.
