@@ -1,0 +1,6 @@
+{"type":"permission-mode","permissionMode":"default","sessionId":"s"}
+{"type":"user","timestamp":"2030-01-01T10:00:00.000Z","cwd":"/work/demo","version":"2.1.100","isSidechain":false,"origin":{"kind":"human"},"turnOrigin":"human","message":{"role":"user","content":"INVENTED-PROMPT-TEXT"}}
+{"type":"assistant","timestamp":"2030-01-01T10:00:01.000Z","cwd":"/work/demo","version":"2.1.100","thinkingDurationMs":1200,"message":{"model":"model-x","role":"assistant","content":[{"type":"thinking","thinking":"INVENTED-THOUGHT"},{"type":"tool_use","id":"toolu_1","name":"Read","input":{"file_path":"/work/demo/src/a.ts","offset":3}}]}}
+{"type":"user","timestamp":"2030-01-01T10:00:02.000Z","cwd":"/work/demo","version":"2.1.100","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"INVENTED-RESULT"}]}}
+{"type":"assistant","timestamp":"2030-01-01T10:00:03.000Z","cwd":"/work/demo","version":"2.1.100","message":{"model":"model-x","role":"assistant","content":[{"type":"tool_use","id":"toolu_2","name":"Bash","input":{"command":"make test","description":"INVENTED-DESC"}}]}}
+{"type":"system","subtype":"compact_boundary","timestamp":"2030-01-01T10:00:04.000Z","cwd":"/work/demo","version":"2.1.100","content":"INVENTED"}
