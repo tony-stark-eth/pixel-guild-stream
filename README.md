@@ -3,7 +3,7 @@
 Macht die Arbeit laufender Claude-Code-Sessions als animierte Szene sichtbar,
 sicher genug für einen öffentlichen Twitch-Stream.
 
-Status: Planung. Noch kein Code.
+Status: Ereignis-Kern (M1) fertig, Renderer (M2) als Nächstes.
 
 - [Konzept und Plan](docs/konzept.md)
 - [Review des Konzepts](docs/review.md)
