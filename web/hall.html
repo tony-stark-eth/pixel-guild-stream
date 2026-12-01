@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>hall preview</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0c0910;
+        overflow: hidden;
+      }
+      #stage {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform-origin: 0 0;
+      }
+      #stage canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: block;
+      }
+      #world {
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="world"></canvas>
+      <canvas id="text"></canvas>
+    </div>
+    <script type="module" src="/src/hall-preview.ts"></script>
+  </body>
+</html>
