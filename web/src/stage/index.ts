@@ -1218,6 +1218,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       viewerCheer();
       return;
     }
+    if (e.type === "viewer.attacked") return; // rule 33, drawn by the boss painter (to do)
     if (e.type === "snapshot") {
       applySnapshot(e);
       return;

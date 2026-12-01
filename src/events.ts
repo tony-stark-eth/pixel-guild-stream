@@ -185,6 +185,12 @@ export const CiFinished = z.strictObject({
  */
 export const ViewerCheered = z.strictObject({ type: z.literal("viewer.cheered"), ts: Ts });
 
+/**
+ * A viewer attacked (chat command `!attack`, rule 33): hits the boss, or the
+ * training dummy when there is none. Like `viewer.cheered`, no name, no text.
+ */
+export const ViewerAttacked = z.strictObject({ type: z.literal("viewer.attacked"), ts: Ts });
+
 export const GatePaused = z.strictObject({ type: z.literal("gate.paused"), ts: Ts, reason: PauseReason });
 export const GateResumed = z.strictObject({ type: z.literal("gate.resumed"), ts: Ts });
 
@@ -192,6 +198,8 @@ export const GateResumed = z.strictObject({ type: z.literal("gate.resumed"), ts:
 export const ProjectInfo = z.strictObject({
   id: ProjectId,
   label: z.string().min(1).max(40),
+  /** Short name for tight places such as the roster strip (rule 30); falls back to `label`. */
+  short: z.string().min(1).max(12).optional(),
   theme: z.string().regex(/^[a-z][a-z0-9-]{0,23}$/),
   goals: z
     .array(z.strictObject({ text: z.string().min(1).max(80), due: z.iso.date().optional() }))
@@ -252,6 +260,7 @@ export const StreamEvent = z.discriminatedUnion("type", [
   GatePaused,
   GateResumed,
   ViewerCheered,
+  ViewerAttacked,
 ]);
 export type StreamEvent = z.infer<typeof StreamEvent>;
 export type StreamEventType = StreamEvent["type"];

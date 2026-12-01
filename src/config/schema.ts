@@ -26,6 +26,8 @@ export const ProjectConfig = z.strictObject({
     .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)
     .optional(),
   label: z.string().min(1).max(40),
+  /** Short name for the roster strip, at most 12 characters. Defaults to `label`. */
+  short: z.string().min(1).max(12).optional(),
   theme: z.string().regex(/^[a-z][a-z0-9-]{0,23}$/),
   detail: DetailLevel.default("abstract"),
   sessions: SessionPolicy.default("tagged"),
