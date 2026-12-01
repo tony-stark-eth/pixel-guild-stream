@@ -82,6 +82,12 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Verzögerung und Pause, gedrosselt. Weg: Helix `POST /helix/chat/messages`,
   Scope `user:write:chat`, Geräte-Anmeldung mit öffentlichem Client. Kevin
   legt die Anwendung an und schickt die Client-ID; Token nur in `.env`.
+- Twitch-Token (Kevin bestätigte am 2026-12-01 zweimal per Geräte-Anmeldung):
+  liegt in `.env.chat` (git-ignoriert, 0600), Rechte `user:write:chat` und
+  `channel:manage:broadcast`. Titel, Kategorie (Software and Game
+  Development, id 1469308723) und Tags sind am 2026-12-01 per
+  `PATCH /helix/channels` gesetzt. Idee: Titel je aktivem Projekt
+  automatisch setzen (Text aus der Konfiguration).
 - Grafik für Karten, Hausbewohner und Nacht: Regie ist fertig (Regeln 20
   bis 23), der Grafik-Fork wurde durch Kevins Abbruch gestoppt. Erst auf
   sein Wort neu starten. Rest davon: `web/src/art/critter-sprites.ts`
