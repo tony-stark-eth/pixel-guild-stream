@@ -10,7 +10,9 @@ import { FLOOR_BOTTOM, H, TOP_BAND, W } from "../layout.ts";
 import type { Ctx, DrawHud, HudView, LinkStatus } from "../view.ts";
 import { X } from "../hall/colors.ts";
 import { FONT_PIXEL, FONT_SERIF } from "./fonts.ts";
+import { ROSTER, layoutRoster } from "./roster.ts";
 import { STATUS_TEXT, statusText } from "./status-text.ts";
+import { teamHex, teamHexDark } from "../team.ts";
 
 /** Fixed words of the HUD. Everything else on screen comes from HudView. */
 export const HUD_TEXT = {
@@ -109,7 +111,8 @@ function hourglass(ctx: Ctx, s: number, x: number, y: number, t: number): void {
   box(ctx, s, x + 2.5, y + 3 + (Math.floor(t * 4) % 3) * 0.5, 0.5, 0.5, C.text);
 }
 
-function drawTitle(ctx: Ctx, hud: HudView, t: number, s: number): void {
+/** Returns the right edge of the plate. `maxW` keeps room for the roster. */
+function drawTitle(ctx: Ctx, hud: HudView, t: number, s: number, maxW = 330): number {
   const goal = hud.goals[0];
   ctx.font = `700 ${fpx(24, s)}px ${FONT_SERIF}`;
   const titleW = ctx.measureText(hud.title).width / s;
@@ -120,7 +123,7 @@ function drawTitle(ctx: Ctx, hud: HudView, t: number, s: number): void {
     ctx.font = `400 ${fpx(15, s)}px ${FONT_SERIF}`;
     goalW = ctx.measureText(goalText).width / s + 10;
   }
-  const w = Math.min(330, Math.max(150, Math.ceil(Math.max(titleW, goalW)) + 24));
+  const w = Math.min(maxW, Math.max(150, Math.ceil(Math.max(titleW, goalW)) + 24));
   const h = goal ? 31 : 21;
   const x = 8;
   const y = 4;
@@ -137,11 +140,13 @@ function drawTitle(ctx: Ctx, hud: HudView, t: number, s: number): void {
     ctx.font = `400 ${fpx(15, s)}px ${FONT_SERIF}`;
     ctx.fillText(fitText(ctx, goalText, (w - 32) * s), (x + 20) * s, (y + 26.5) * s);
   }
+  return x + w;
 }
 
 // ── status seal ─────────────────────────────────────────────────────────────
 
-function drawStatus(ctx: Ctx, status: LinkStatus, delaySeconds: number | undefined, t: number, s: number): void {
+/** Returns the left edge of the status tail. */
+function drawStatus(ctx: Ctx, status: LinkStatus, delaySeconds: number | undefined, t: number, s: number): number {
   const text = statusText(status, delaySeconds);
   ctx.font = `700 ${fpx(14, s)}px ${FONT_PIXEL}`;
   const tw = Math.ceil(ctx.measureText(text).width / s);
@@ -179,6 +184,57 @@ function drawStatus(ctx: Ctx, status: LinkStatus, delaySeconds: number | undefin
   dot(ctx, s, sealX, sealY, 3, on ? X.white : light);
   box(ctx, s, sealX - 6, sealY - 7, 3, 1, light);
   box(ctx, s, sealX - 8, sealY - 5, 1, 3, light);
+  return x - 5;
+}
+
+/** Shared hall (rule 26): one swatch per project with its label, activity light and head count. */
+function drawRoster(ctx: Ctx, hud: HudView, s: number, left: number, right: number): void {
+  const roster = hud.roster;
+  if (!roster || roster.length === 0) return;
+  const x0 = left + 6;
+  const avail = right - 8 - x0 - ROSTER.pad * 2;
+  if (avail < 20) return;
+  ctx.font = `400 ${fpx(13, s)}px ${FONT_PIXEL}`;
+  const layout = layoutRoster(
+    roster,
+    avail,
+    (text) => ctx.measureText(text).width / s,
+    (text, w) => fitText(ctx, text, w * s),
+  );
+  if (layout.items.length === 0) return;
+  const y = 9;
+  const h = 14;
+  const w = layout.width + ROSTER.pad * 2;
+  box(ctx, s, x0 + 2, y + 2, w, h, "rgba(10,6,14,0.5)");
+  box(ctx, s, x0, y, w, h, C.parchment);
+  box(ctx, s, x0, y, w, 1, C.parchmentLight);
+  box(ctx, s, x0, y + h - 1, w, 1, C.parchmentDark);
+  box(ctx, s, x0, y, 1, h, C.parchmentDark);
+  box(ctx, s, x0 + w - 1, y, 1, h, C.parchmentDark);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  for (const item of layout.items) {
+    let x = x0 + ROSTER.pad + item.x;
+    const colour = teamHex(item.entry.team);
+    box(ctx, s, x, y + 4, ROSTER.swatch, ROSTER.swatch, teamHexDark(item.entry.team));
+    box(ctx, s, x + 1, y + 5, ROSTER.swatch - 2, ROSTER.swatch - 2, colour);
+    x += ROSTER.swatch + ROSTER.gap;
+    if (item.label !== "") {
+      ctx.font = `400 ${fpx(13, s)}px ${FONT_PIXEL}`;
+      ctx.fillStyle = C.text;
+      ctx.fillText(item.label, x * s, (y + h / 2) * s + 1);
+      x += item.labelW + ROSTER.gap;
+    }
+    for (let i = 0; i < 3; i++) {
+      const lit = i < item.entry.level;
+      box(ctx, s, x + i * 4, y + 6, 3, 3, lit ? colour : C.parchmentEdge);
+      if (lit) box(ctx, s, x + i * 4, y + 8, 3, 1, teamHexDark(item.entry.team));
+    }
+    x += ROSTER.pips + ROSTER.gap;
+    ctx.font = `700 ${fpx(13, s)}px ${FONT_PIXEL}`;
+    ctx.fillStyle = C.textSoft;
+    ctx.fillText(String(item.entry.agents), x * s, (y + h / 2) * s + 1);
+  }
 }
 
 // ── ticker ──────────────────────────────────────────────────────────────────
@@ -204,9 +260,15 @@ function drawTicker(ctx: Ctx, hud: HudView, s: number): void {
     ctx.font = `400 ${fpx(15, s)}px ${FONT_PIXEL}`;
     ctx.fillStyle = C.textFaint;
     ctx.fillText(line.time, (x + 12) * s, base);
-    const tx = x + 12 + Math.ceil(ctx.measureText("00:00").width / s) + 5;
+    let tx = x + 12 + Math.ceil(ctx.measureText("00:00").width / s) + 5;
     // tone mark
     const mark = line.tone === "good" ? X.good : line.tone === "bad" ? X.bad : C.textFaint;
+    if (line.team !== undefined) {
+      // shared hall: a dot in the project colour between the time and the mark
+      box(ctx, s, tx, y + 7.5 + i * 12, 5, 5, teamHexDark(line.team));
+      box(ctx, s, tx + 1, y + 8.5 + i * 12, 3, 3, teamHex(line.team));
+      tx += 8;
+    }
     box(ctx, s, tx, y + 8 + i * 12, 3, 3, mark);
     box(ctx, s, tx + 1, y + 7 + i * 12, 1, 5, mark);
     box(ctx, s, tx - 1, y + 9 + i * 12, 5, 1, mark);
@@ -368,8 +430,10 @@ export const drawHud: DrawHud = (ctx, hud, t, scale) => {
   const resting = hud.status === "paused" || hud.status === "offline";
   if (resting) drawCurtain(ctx, hud.status, t, scale);
   else drawCrowd(ctx, hud.crowd, scale);
-  drawTitle(ctx, hud, t, scale);
-  drawStatus(ctx, hud.status, hud.delaySeconds, t, scale);
+  const shared = hud.roster !== undefined && hud.roster.length > 0;
+  const titleRight = drawTitle(ctx, hud, t, scale, shared ? 250 : 330);
+  const statusLeft = drawStatus(ctx, hud.status, hud.delaySeconds, t, scale);
+  if (shared) drawRoster(ctx, hud, scale, titleRight, statusLeft);
   drawTicker(ctx, hud, scale);
   drawCounters(ctx, hud, scale);
   ctx.restore();

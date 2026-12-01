@@ -10,6 +10,20 @@ const EPOCH = Date.UTC(2026, 0, 1, 9, 0);
 const PROJECT = "demo";
 const SESSION = "s1";
 
+/** A project of the demo: its own lead and agents. Only the first one has bursts and compactions. */
+interface Ctx {
+  project: string;
+  session: string;
+  /** Agents the lead keeps busy: min + 0..span-1. */
+  min: number;
+  span: number;
+}
+const MAIN: Ctx = { project: PROJECT, session: SESSION, min: 4, span: 5 };
+const SIDES: readonly Ctx[] = [
+  { project: "tcg-scanner", session: "s2", min: 1, span: 3 },
+  { project: "poe2", session: "s3", min: 1, span: 2 },
+];
+
 const TOOL_MIX: readonly (readonly [ToolKind, number])[] = [
   ["run", 52],
   ["search", 14],
@@ -45,6 +59,7 @@ const TITLES = [
 const KINDS: readonly AgentKind[] = ["general", "explore", "fetch", "custom"];
 
 interface Item {
+  ctx: Ctx;
   at: number;
   seq: number;
   fn: () => void;
@@ -60,14 +75,23 @@ export function demoSource(seed: number): EventSource {
   let callN = 0;
   let agentN = 0;
   let prN = 100;
-  const alive: string[] = [];
+  let ctx: Ctx = MAIN;
+  const aliveBySession = new Map<string, string[]>();
+  const al = (): string[] => {
+    let list = aliveBySession.get(ctx.session);
+    if (!list) {
+      list = [];
+      aliveBySession.set(ctx.session, list);
+    }
+    return list;
+  };
 
   const ts = (): number => EPOCH + Math.round(cur * 1000);
   const send = (e: StreamEvent): void => {
     if (emitFn) emitFn(e);
   };
   const at = (delay: number, fn: () => void): void => {
-    const item: Item = { at: cur + delay, seq: seq++, fn };
+    const item: Item = { ctx, at: cur + delay, seq: seq++, fn };
     let i = queue.length;
     while (i > 0) {
       const q = queue[i - 1] as Item;
@@ -94,8 +118,8 @@ export function demoSource(seed: number): EventSource {
     const started: Extract<StreamEvent, { type: "tool.started" }> = {
       type: "tool.started",
       ts: ts(),
-      project: PROJECT,
-      session: SESSION,
+      project: ctx.project,
+      session: ctx.session,
       agent,
       call,
       tool,
@@ -106,8 +130,8 @@ export function demoSource(seed: number): EventSource {
       send({
         type: "tool.finished",
         ts: ts(),
-        project: PROJECT,
-        session: SESSION,
+        project: ctx.project,
+        session: ctx.session,
         agent,
         call,
         ok: rng.chance(0.9),
@@ -120,8 +144,8 @@ export function demoSource(seed: number): EventSource {
     send({
       type: "thinking",
       ts: ts(),
-      project: PROJECT,
-      session: SESSION,
+      project: ctx.project,
+      session: ctx.session,
       agent,
       ms: 800 + rng.int(3200),
     });
@@ -130,10 +154,10 @@ export function demoSource(seed: number): EventSource {
   /** The same kind of call two to five times in a row, like a real agent. */
   function repeatCalls(agent: string, tool: ToolKind, n: number, next: () => void): void {
     toolCall(agent, tool, () => {
-      if (agent !== "lead" && alive.length > 1 && rng.chance(0.08)) {
-        const peers = alive.filter((p) => p !== agent);
+      if (agent !== "lead" && al().length > 1 && rng.chance(0.08)) {
+        const peers = al().filter((p) => p !== agent);
         const to = rng.chance(0.4) ? "lead" : rng.chance(0.1) ? null : rng.pick(peers);
-        send({ type: "message.sent", ts: ts(), project: PROJECT, session: SESSION, from: agent, to });
+        send({ type: "message.sent", ts: ts(), project: ctx.project, session: ctx.session, from: agent, to });
       }
       if (n > 1) at(0.1 + rng.next() * 0.8, () => repeatCalls(agent, tool, n - 1, next));
       else next();
@@ -153,12 +177,12 @@ export function demoSource(seed: number): EventSource {
     agentN = (agentN % 9999) + 1;
     const model = rng.chance(0.65) ? "sonnet" : "haiku";
     const agent = `${model}-${agentN}`;
-    alive.push(agent);
+    al().push(agent);
     send({
       type: "agent.spawned",
       ts: ts(),
-      project: PROJECT,
-      session: SESSION,
+      project: ctx.project,
+      session: ctx.session,
       agent,
       model,
       kind: rng.pick(KINDS),
@@ -172,21 +196,21 @@ export function demoSource(seed: number): EventSource {
         send({
           type: "agent.finished",
           ts: ts(),
-          project: PROJECT,
-          session: SESSION,
+          project: ctx.project,
+          session: ctx.session,
           agent,
           ok: r < 0.9 ? true : r < 0.95 ? false : null,
         });
-        const i = alive.indexOf(agent);
-        if (i >= 0) alive.splice(i, 1);
+        const i = al().indexOf(agent);
+        if (i >= 0) al().splice(i, 1);
       });
     });
   }
 
   /** The lead keeps four to eight agents busy. */
   function staffing(): void {
-    const target = 4 + rng.int(5);
-    if (alive.length < target) {
+    const target = ctx.min + rng.int(ctx.span);
+    if (al().length < target) {
       toolCall("lead", "delegate", () => undefined);
       at(0.3, () => spawnAgent(false));
     }
@@ -207,14 +231,14 @@ export function demoSource(seed: number): EventSource {
 
   function orders(): void {
     at(60 + rng.next() * 120, () => {
-      send({ type: "order.received", ts: ts(), project: PROJECT, session: SESSION });
+      send({ type: "order.received", ts: ts(), project: ctx.project, session: ctx.session });
       orders();
     });
   }
 
   function compactions(): void {
     at(180 + rng.next() * 300, () => {
-      send({ type: "context.compacted", ts: ts(), project: PROJECT, session: SESSION });
+      send({ type: "context.compacted", ts: ts(), project: ctx.project, session: ctx.session });
       compactions();
     });
   }
@@ -225,18 +249,18 @@ export function demoSource(seed: number): EventSource {
       send({
         type: "commit.pushed",
         ts: ts(),
-        project: PROJECT,
+        project: ctx.project,
         count: 1 + rng.int(5),
         branch: "feature/demo-tree",
       });
       at(15, () => {
-        send({ type: "pr.opened", ts: ts(), project: PROJECT, number, title: rng.pick(TITLES) });
+        send({ type: "pr.opened", ts: ts(), project: ctx.project, number, title: rng.pick(TITLES) });
         at(30, () => {
           const ok = rng.chance(0.85);
-          send({ type: "ci.finished", ts: ts(), project: PROJECT, ok, branch: "feature/demo-tree", pr: number });
+          send({ type: "ci.finished", ts: ts(), project: ctx.project, ok, branch: "feature/demo-tree", pr: number });
           if (ok) {
             at(25, () => {
-              send({ type: "pr.merged", ts: ts(), project: PROJECT, number, title: rng.pick(TITLES) });
+              send({ type: "pr.merged", ts: ts(), project: ctx.project, number, title: rng.pick(TITLES) });
             });
           }
         });
@@ -245,12 +269,20 @@ export function demoSource(seed: number): EventSource {
     });
   }
 
+  const withCtx = (c: Ctx, fn: () => void): void => {
+    const saved = ctx;
+    ctx = c;
+    fn();
+    ctx = saved;
+  };
+
   return {
     start(emit, link) {
       emitFn = emit;
       link("demo");
       clock = 0;
       cur = 0;
+      const all = [MAIN, ...SIDES];
       send({
         type: "snapshot",
         ts: ts(),
@@ -262,17 +294,17 @@ export function demoSource(seed: number): EventSource {
             theme: "forge",
             goals: [{ text: "Ship the planner", due: "2026-03-01" }, { text: "Polish the guild hall" }],
           },
+          { id: "tcg-scanner", label: "TCG Scanner", theme: "forge", goals: [{ text: "Scan 100 cards", due: "2026-02-14" }] },
+          { id: "poe2", label: "PoE2 Build Planner", theme: "forge", goals: [{ text: "Ready for 1.0", due: "2026-12-11" }] },
         ],
-        sessions: [
-          {
-            session: SESSION,
-            project: PROJECT,
-            state: "active",
-            agents: [{ agent: "lead", model: "fable", kind: "lead", depth: 0 }],
-          },
-        ],
+        sessions: all.map((c) => ({
+          session: c.session,
+          project: c.project,
+          state: "active" as const,
+          agents: [{ agent: "lead", model: "fable" as const, kind: "lead" as const, depth: 0 }],
+        })),
       });
-      send({ type: "session.started", ts: ts(), project: PROJECT, session: SESSION });
+      for (const c of all) send({ type: "session.started", ts: ts(), project: c.project, session: c.session });
       at(1.5, leadWork);
       at(2, () => {
         for (let i = 0; i < 3; i++) at(i * 0.8, () => spawnAgent(false));
@@ -282,6 +314,14 @@ export function demoSource(seed: number): EventSource {
       orders();
       compactions();
       github();
+      for (const c of SIDES) {
+        withCtx(c, () => {
+          at(3 + rng.next() * 3, leadWork);
+          at(6 + rng.next() * 6, staffing);
+          orders();
+          github();
+        });
+      }
     },
     advance(dt) {
       if (!emitFn) return;
@@ -289,7 +329,9 @@ export function demoSource(seed: number): EventSource {
       while (queue.length > 0 && (queue[0] as Item).at <= target) {
         const item = queue.shift() as Item;
         cur = item.at;
+        ctx = item.ctx;
         item.fn();
+        ctx = MAIN;
       }
       clock = target;
       cur = target;
