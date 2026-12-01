@@ -124,9 +124,29 @@ Ausweichen; die Tiefe regelt die Sortierung nach y.
 
 ## 5. Art Direction
 
+- **Messlatte (Kevin, 2026-12-01): ansprechend für die breite Masse.** Das
+  Referenzbild ist die Idee, nicht die Qualität. Ziel ist eine gemütliche,
+  liebevolle Pixelszene, bei der man gern zusieht, auch ohne zu wissen, was
+  ein Agent ist:
+  - **Niedliche Figuren:** Chibi-Proportion (Kopf rund 40 % der Höhe), große
+    Augen mit Glanzpunkt, runde Formen statt Klötze, Schattenstufe und
+    Lichtkante an jeder Fläche. Bewegung mit Schwung: Hüpfer im Laufzyklus,
+    Ausholen und Nachfedern bei der Arbeit, Atmen im Stand.
+  - **Licht macht die Stimmung:** dunkle, warme Halle mit Lichtinseln um
+    Fackeln, Esse, Kessel und Kristallkugel. Lichtebene über Halle und
+    Figuren (Abdunkeln plus additiver Schein, in `drawHallFront`), Vignette,
+    Staub im Licht, Funken, Dampf.
+  - **Tiefe und Material:** Wand und Boden mit Struktur (Fugen, Maserung,
+    Dithering, Glanzlichter), Schlagschatten unter Requisiten, Balken und
+    Bögen im Vordergrund.
+  - **Kleine Geschichten:** schlafende Katze am Feuer, Rabe am Fenster, der
+    den Kopf dreht, tropfende Kerzen, blubbernde Flaschen. Ständig bewegt
+    sich irgendwo etwas Kleines.
+  - **Farbe:** satt und warm, klare Akzentfarben je Station, damit ein
+    Standbild als Vorschaubild taugt.
 - **Anmutung:** 16-Bit-Gildenhalle von der Seite, warmes Fackellicht auf
-  violettgrauem Stein, Holzboden. Harte Pixelkanten, keine Verläufe außer
-  Lichtschein (additiv, wenige Stufen).
+  violettgrauem Stein, Holzboden. Harte Pixelkanten; Verläufe nur als
+  Lichtschein in wenigen Stufen.
 - **Raster:** alles in ganzen logischen Pixeln. Konturen 1 px in `ink` nur wo
   nötig (Figuren gegen den Boden), sonst Flächen mit einer Schattenstufe.
 - **Figur:** Rahmen 32×48, Füße bei (16, 46). Kopf etwa 10×9, Rumpf 12×14,

@@ -1,0 +1,675 @@
+import { describe, expect, it } from "vitest";
+import type { StreamEvent, ToolKind } from "../../src/events.ts";
+import { STATIONS } from "../../web/src/layout.ts";
+import type { Stage } from "../../web/src/stage/api.ts";
+import { createStage } from "../../web/src/stage/index.ts";
+import type { ActorView, EffectView, StationId } from "../../web/src/view.ts";
+import { EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL } from "../../web/src/view.ts";
+import { expectInvariants } from "./invariants.ts";
+
+const P = "demo";
+const S = "s1";
+const T0 = Date.UTC(2026, 0, 1, 9, 5);
+const DT = 1 / 30;
+
+let callN = 0;
+const base = () => ({ ts: T0, project: P, session: S });
+
+function spawned(agent: string, parent: string | undefined = undefined, kind: "general" | "explore" = "general"): StreamEvent {
+  const model = agent.split("-")[0] as "sonnet";
+  return { type: "agent.spawned", ...base(), agent, model, kind, depth: 1, ...(parent ? { parent } : {}) };
+}
+function started(agent: string, tool: ToolKind, file?: string, call = `c${++callN}`): StreamEvent {
+  return { type: "tool.started", ...base(), agent, call, tool, ...(file ? { file } : {}) };
+}
+function finished(agent: string, call: string, ok: boolean | null = true): StreamEvent {
+  return { type: "tool.finished", ...base(), agent, call, ok };
+}
+function mk(opts: Parameters<typeof createStage>[0] = {}): Stage {
+  const st = createStage({ project: P, ...opts });
+  st.setLink("live");
+  st.apply({ type: "session.started", ...base() });
+  return st;
+}
+function run(st: Stage, seconds: number, each?: () => void): void {
+  for (let i = 0; i < Math.round(seconds * 30); i++) {
+    st.step(DT);
+    each?.();
+  }
+}
+const actor = (st: Stage, agent: string): ActorView | undefined => st.view().actors.find((a) => a.id === `${S}/${agent}`);
+const near = (a: ActorView | undefined, p: { x: number; y: number }): boolean =>
+  !!a && Math.abs(a.x - p.x) < 0.5 && Math.abs(a.y - p.y) < 0.5;
+const slotsOf = (id: StationId) => STATIONS[id].slots;
+const atStation = (a: ActorView | undefined, id: StationId): boolean => slotsOf(id).some((p) => near(a, p));
+const effect = (st: Stage, kind: EffectView["kind"]) => st.view().effects.find((e) => e.kind === kind);
+
+describe("rule 1: arrival", () => {
+  it("a first event makes the agent appear at the door and fade in", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    const a = actor(st, "sonnet-1");
+    expect(a).toBeDefined();
+    expect(near(a, slotsOf("door")[0]!)).toBe(true);
+    expect(a?.alpha).toBe(0);
+    expect(effect(st, "poof")).toBeDefined();
+    run(st, 0.5);
+    expect(actor(st, "sonnet-1")?.alpha).toBe(1);
+  });
+
+  it("creates an unknown agent lazily from the ref prefix", () => {
+    const st = mk();
+    st.apply(started("haiku-7", "read"));
+    const a = actor(st, "haiku-7");
+    expect(a?.label).toBe("haiku-7");
+    expect(a?.look).toEqual({ model: "haiku", kind: "general", variant: 7 });
+    expect(st.view().hud.counters[1]?.value).toBe(2); // lead + haiku-7
+  });
+
+  it("the lead is named after its model and has variant 0", () => {
+    const st = mk();
+    expect(actor(st, "lead")?.label).toBe("Lead");
+    st.apply({ type: "agent.spawned", ...base(), agent: "lead", model: "fable", kind: "lead", depth: 0 });
+    const lead = actor(st, "lead");
+    expect(lead?.label).toBe("Fable");
+    expect(lead?.lead).toBe(true);
+    expect(lead?.look.variant).toBe(0);
+  });
+});
+
+describe("rule 3: work", () => {
+  it("goes to the station of each tool kind and holds the matching item", () => {
+    const tools: ToolKind[] = ["read", "search", "write", "run", "test", "build", "git", "container", "web", "delegate", "message", "other"];
+    const st = mk();
+    tools.forEach((tool, i) => st.apply(started(`sonnet-${i + 1}`, tool)));
+    run(st, 16);
+    tools.forEach((tool, i) => {
+      const a = actor(st, `sonnet-${i + 1}`);
+      expect(a?.pose, tool).toBe("work");
+      expect(a?.item, tool).toBe(ITEM_FOR_TOOL[tool]);
+      expect(atStation(a, STATION_FOR_TOOL[tool]), tool).toBe(true);
+    });
+  });
+
+  it("works at least 1.5 s even if the call finished before arrival", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", undefined, "cx"));
+    st.apply(finished("sonnet-1", "cx"));
+    let guard = 0;
+    while (actor(st, "sonnet-1")?.pose !== "work" && guard++ < 600) st.step(DT);
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
+    run(st, 1.3);
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
+    run(st, 0.4);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("work");
+  });
+
+  it("the latest target wins while walking", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read"));
+    run(st, 0.5);
+    st.apply(started("sonnet-1", "write"));
+    const workSpots: ActorView[] = [];
+    run(st, 15, () => {
+      const a = actor(st, "sonnet-1");
+      if (a?.pose === "work") workSpots.push(a);
+    });
+    expect(workSpots.length).toBeGreaterThan(0);
+    expect(workSpots.every((a) => atStation(a, "forge"))).toBe(true);
+  });
+
+  it("during the minimum dwell only the newest next target is remembered", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read"));
+    let guard = 0;
+    while (actor(st, "sonnet-1")?.pose !== "work" && guard++ < 600) st.step(DT);
+    st.apply(started("sonnet-1", "write"));
+    st.apply(started("sonnet-1", "test"));
+    const spots: ActorView[] = [];
+    run(st, 15, () => {
+      const a = actor(st, "sonnet-1");
+      if (a?.pose === "work") spots.push(a);
+    });
+    expect(spots.some((a) => atStation(a, "forge"))).toBe(false);
+    expect(atStation(actor(st, "sonnet-1"), "yard")).toBe(true);
+  });
+
+  it("stays at the station while a call is open", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", undefined, "long"));
+    run(st, 30);
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
+    st.apply(finished("sonnet-1", "long"));
+    run(st, 0.1);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("work");
+  });
+});
+
+describe("rule 2: handover", () => {
+  it("a child with a parent visits the desk, takes a scroll and carries it to work", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1", "lead"));
+    st.apply(started("sonnet-1", "read"));
+    let sawCarryAtDesk = false;
+    let sawCarryWalk = false;
+    run(st, 15, () => {
+      const a = actor(st, "sonnet-1");
+      if (a?.pose === "carry" && near(a, slotsOf("desk")[1]!)) sawCarryAtDesk = true;
+      else if (a?.pose === "carry") sawCarryWalk = true;
+    });
+    expect(sawCarryAtDesk).toBe(true);
+    expect(sawCarryWalk).toBe(true);
+    expect(atStation(actor(st, "sonnet-1"), "library")).toBe(true);
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
+  });
+
+  it("with more than three spawns in two seconds only the first three detour", () => {
+    const st = mk();
+    for (let i = 1; i <= 5; i++) {
+      st.apply(spawned(`sonnet-${i}`, "lead"));
+      st.apply(started(`sonnet-${i}`, "read"));
+    }
+    run(st, 2);
+    const working = [1, 2, 3, 4, 5].filter((i) => actor(st, `sonnet-${i}`)?.pose === "work");
+    expect(working).toEqual([4, 5]);
+    run(st, 12);
+    expect([1, 2, 3, 4, 5].every((i) => actor(st, `sonnet-${i}`)?.pose === "work")).toBe(false); // library has 4 slots
+    expect(st.view().hall.stations.library.active).toBe(4);
+    expect(st.view().hall.stations.library.overflow).toBe(1);
+  });
+});
+
+describe("rule 4 and 5: bubbles", () => {
+  it("shows the file name for 2.5 s at the slot", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", "src/planner/tree.ts"));
+    let guard = 0;
+    while (actor(st, "sonnet-1")?.pose !== "work" && guard++ < 600) st.step(DT);
+    expect(actor(st, "sonnet-1")?.bubble).toEqual({ kind: "file", text: "src/planner/tree.ts" });
+    run(st, 2.3);
+    expect(actor(st, "sonnet-1")?.bubble).toEqual({ kind: "file", text: "src/planner/tree.ts" });
+    run(st, 0.4);
+    expect(actor(st, "sonnet-1")?.bubble).toBeNull();
+  });
+
+  it("a failed call shows a fail bubble for 1 s, a success shows none", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "run", undefined, "a"));
+    st.apply(started("sonnet-2", "run", undefined, "b"));
+    run(st, 10);
+    st.apply(finished("sonnet-1", "a", false));
+    st.apply(finished("sonnet-2", "b", true));
+    expect(actor(st, "sonnet-1")?.bubble).toEqual({ kind: "fail" });
+    expect(actor(st, "sonnet-2")?.bubble).toBeNull();
+    run(st, 1.1);
+    expect(actor(st, "sonnet-1")?.bubble).toBeNull();
+  });
+});
+
+describe("rule 6: thinking", () => {
+  it("shows a think bubble and pose for 1.5 to 4 s", () => {
+    const st = mk();
+    st.apply({ type: "thinking", ...base(), agent: "sonnet-1", ms: 100 });
+    st.apply({ type: "thinking", ...base(), agent: "sonnet-2", ms: 60000 });
+    run(st, 0.1);
+    expect(actor(st, "sonnet-1")?.bubble).toEqual({ kind: "think" });
+    expect(actor(st, "sonnet-1")?.pose).toBe("think");
+    run(st, 1.5);
+    expect(actor(st, "sonnet-1")?.bubble).toBeNull();
+    expect(actor(st, "sonnet-2")?.bubble).toEqual({ kind: "think" });
+    run(st, 2.5);
+    expect(actor(st, "sonnet-2")?.bubble).toBeNull();
+  });
+
+  it("does not change the pose of a working agent", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", undefined, "k"));
+    run(st, 10);
+    st.apply({ type: "thinking", ...base(), agent: "sonnet-1" });
+    run(st, 0.1);
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
+  });
+});
+
+describe("rule 7: idle", () => {
+  it("the lead returns to desk slot 0 and stands", () => {
+    const st = mk();
+    st.apply(started("lead", "read", undefined, "k"));
+    run(st, 10);
+    expect(atStation(actor(st, "lead"), "library")).toBe(true);
+    st.apply(finished("lead", "k"));
+    run(st, 8);
+    const lead = actor(st, "lead");
+    expect(near(lead, slotsOf("desk")[0]!)).toBe(true);
+    expect(lead?.pose).toBe("stand");
+  });
+
+  it("others sit at the table while seats are free, the rest stands", () => {
+    const st = mk();
+    for (let i = 1; i <= 6; i++) st.apply(spawned(`sonnet-${i}`));
+    run(st, 15);
+    const poses = [1, 2, 3, 4, 5, 6].map((i) => actor(st, `sonnet-${i}`)?.pose);
+    expect(poses.filter((p) => p === "sit")).toHaveLength(4);
+    expect(poses.filter((p) => p === "stand")).toHaveLength(2);
+  });
+
+  it("an agent with work evicts nothing it does not need: a sitter gives way at the table", () => {
+    const st = mk();
+    for (let i = 1; i <= 4; i++) st.apply(spawned(`sonnet-${i}`));
+    run(st, 12);
+    st.apply(started("sonnet-9", "other"));
+    run(st, 12);
+    expect(actor(st, "sonnet-9")?.pose).toBe("work");
+    expect(atStation(actor(st, "sonnet-9"), "table")).toBe(true);
+  });
+});
+
+describe("rule 8: full station", () => {
+  it("hides agents that find no slot and counts them as overflow", () => {
+    const st = mk();
+    for (let i = 1; i <= 5; i++) st.apply(started(`sonnet-${i}`, "web", undefined, `w${i}`));
+    run(st, 15);
+    const v = st.view();
+    expect(v.hall.stations.tower.active).toBe(3);
+    expect(v.hall.stations.tower.overflow).toBe(2);
+    expect(v.actors.filter((a) => a.id !== `${S}/lead`)).toHaveLength(3);
+    // a freed slot is taken over
+    st.apply(finished("sonnet-1", "w1"));
+    run(st, 10);
+    const w = st.view();
+    expect(w.hall.stations.tower.overflow).toBe(1);
+    expect(w.hall.stations.tower.active).toBe(3);
+  });
+});
+
+describe("rule 9: crowd", () => {
+  it("draws at most 16, prefers leads and agents with open calls, and counts the rest", () => {
+    const st = mk();
+    for (let i = 1; i <= 20; i++) {
+      st.apply(spawned(`sonnet-${i}`));
+      run(st, 0.1);
+    }
+    st.apply(started("sonnet-1", "read", undefined, "keep"));
+    run(st, 0.1);
+    const v = st.view();
+    expect(v.actors).toHaveLength(16);
+    expect(v.hud.crowd).toBe(5);
+    expect(actor(st, "lead")).toBeDefined();
+    expect(actor(st, "sonnet-1")).toBeDefined(); // oldest, but has an open call
+    expect(actor(st, "sonnet-2")).toBeUndefined(); // oldest idle
+    expect(actor(st, "sonnet-20")).toBeDefined(); // most recent
+    expectInvariants(v);
+  });
+});
+
+describe("rule 10: departure", () => {
+  it("agent.finished: report at the desk with a bubble, then leave through the door", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    run(st, 3);
+    st.apply({ type: "agent.finished", ...base(), agent: "sonnet-1", ok: false });
+    let reported = false;
+    run(st, 15, () => {
+      const a = actor(st, "sonnet-1");
+      if (a && near(a, slotsOf("desk")[1]!) && a.bubble?.kind === "fail") reported = true;
+    });
+    expect(reported).toBe(true);
+    expect(actor(st, "sonnet-1")).toBeUndefined();
+    expect(st.view().hud.ticker[0]?.tone).toBe("bad");
+  });
+
+  it("leaves silently after 90 s without events", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    run(st, 80);
+    expect(actor(st, "sonnet-1")).toBeDefined();
+    run(st, 20);
+    expect(actor(st, "sonnet-1")).toBeUndefined();
+  });
+
+  it("the waiting times are divided by pace", () => {
+    const st = mk({ pace: 10 });
+    st.apply(spawned("sonnet-1"));
+    run(st, 6);
+    expect(actor(st, "sonnet-1")).toBeDefined();
+    run(st, 10);
+    expect(actor(st, "sonnet-1")).toBeUndefined();
+  });
+
+  it("with an open call it stays for 15 minutes", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "run", undefined, "open"));
+    run(st, 600);
+    expect(actor(st, "sonnet-1")).toBeDefined();
+    run(st, 320);
+    expect(actor(st, "sonnet-1")).toBeUndefined();
+  });
+});
+
+describe("rule 11: messages", () => {
+  it("a courier flies from sender to recipient, or to the door without recipient", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", undefined, "a"));
+    st.apply(started("sonnet-2", "run", undefined, "b"));
+    run(st, 12);
+    const from = actor(st, "sonnet-1")!;
+    const to = actor(st, "sonnet-2")!;
+    st.apply({ type: "message.sent", ...base(), from: "sonnet-1", to: "sonnet-2" });
+    const c = effect(st, "courier");
+    expect(c).toMatchObject({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y });
+    run(st, 2);
+    st.apply({ type: "message.sent", ...base(), from: "sonnet-1", to: null });
+    expect(effect(st, "courier")).toMatchObject({ toX: slotsOf("door")[0]!.x, toY: slotsOf("door")[0]!.y });
+  });
+
+  it("no effect when the sender is not in the picture", () => {
+    const st = mk();
+    st.apply({ type: "message.sent", ...base(), from: "sonnet-9", to: null });
+    expect(effect(st, "courier")).toBeUndefined();
+  });
+});
+
+describe("rule 12 and 13: orders and compaction", () => {
+  it("an order pins a note (max 6), flies a scroll, and the lead visits the board", () => {
+    const st = mk();
+    run(st, 6);
+    st.apply({ type: "order.received", ...base() });
+    expect(st.view().hall.notes).toBe(1);
+    expect(effect(st, "order")).toBeDefined();
+    let atBoard = false;
+    run(st, 6, () => {
+      if (near(actor(st, "lead"), slotsOf("board")[0]!)) atBoard = true;
+    });
+    expect(atBoard).toBe(true);
+    run(st, 6);
+    expect(near(actor(st, "lead"), slotsOf("desk")[0]!)).toBe(true);
+    for (let i = 0; i < 9; i++) st.apply({ type: "order.received", ...base() });
+    expect(st.view().hall.notes).toBe(6);
+  });
+
+  it("compaction sends the lead to the desk to meditate for 4 s", () => {
+    const st = mk();
+    run(st, 8);
+    st.apply({ type: "context.compacted", ...base() });
+    run(st, 0.2);
+    expect(actor(st, "lead")?.pose).toBe("meditate");
+    run(st, 3.5);
+    expect(actor(st, "lead")?.pose).toBe("meditate");
+    run(st, 0.5);
+    expect(actor(st, "lead")?.pose).not.toBe("meditate");
+  });
+});
+
+describe("rule 14: GitHub", () => {
+  it("commits and PRs roll the cart with a label", () => {
+    const st = mk();
+    st.apply({ type: "commit.pushed", ...base(), count: 3, branch: "main" });
+    expect(effect(st, "cart")).toMatchObject({ label: "3 commits" });
+    st.apply({ type: "pr.opened", ...base(), number: 12, title: "Add things" });
+    expect(st.view().effects.filter((e) => e.kind === "cart").map((e) => (e as { label: string }).label)).toEqual(["3 commits", "PR #12"]);
+  });
+
+  it("a merge opens the chest, adds a trophy and everybody cheers for 1.5 s", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "run", undefined, "k"));
+    run(st, 10);
+    st.apply({ type: "pr.merged", ...base(), number: 12, title: "Add things" });
+    expect(effect(st, "chest")).toMatchObject({ label: "PR #12" });
+    expect(st.view().hall.trophies).toBe(1);
+    run(st, 0.1);
+    expect(actor(st, "sonnet-1")?.pose).toBe("cheer");
+    run(st, 1.5);
+    expect(actor(st, "sonnet-1")?.pose).toBe("work");
+  });
+
+  it("CI green cheers with a fanfare, CI red sounds the alarm", () => {
+    const st = mk();
+    st.apply({ type: "ci.finished", ...base(), ok: true });
+    expect(effect(st, "fanfare")).toBeDefined();
+    expect(actor(st, "lead")?.pose).toBe("cheer");
+    st.apply({ type: "ci.finished", ...base(), ok: false });
+    expect(effect(st, "alarm")).toBeDefined();
+    expect(st.view().hud.ticker.map((l) => l.tone)).toEqual(["bad", "good"]);
+  });
+});
+
+describe("effects", () => {
+  const makers: Record<string, StreamEvent> = {
+    order: { type: "order.received", ...base() },
+    fanfare: { type: "ci.finished", ...base(), ok: true },
+    alarm: { type: "ci.finished", ...base(), ok: false },
+    chest: { type: "pr.merged", ...base(), number: 1 },
+    cart: { type: "commit.pushed", ...base(), count: 1 },
+  };
+  for (const [kind, event] of Object.entries(makers)) {
+    it(`${kind} is created with age 0 and removed after EFFECT_SECONDS`, () => {
+      const st = mk();
+      st.apply(event);
+      const k = kind as EffectView["kind"];
+      expect(effect(st, k)?.age).toBe(0);
+      run(st, EFFECT_SECONDS[k] - 0.1);
+      expect(effect(st, k)).toBeDefined();
+      expect(effect(st, k)?.age).toBeGreaterThan(EFFECT_SECONDS[k] - 0.2);
+      run(st, 0.2);
+      expect(effect(st, k)).toBeUndefined();
+    });
+  }
+
+  it("courier and poof are removed after their time", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", undefined, "k"));
+    run(st, 10);
+    st.apply({ type: "message.sent", ...base(), from: "sonnet-1", to: null });
+    expect(effect(st, "courier")).toBeDefined();
+    run(st, EFFECT_SECONDS.courier + 0.1);
+    expect(effect(st, "courier")).toBeUndefined();
+    expect(effect(st, "poof")).toBeUndefined();
+  });
+});
+
+describe("rule 15: calm", () => {
+  it("session.idle sets hall.idle and everybody without a call sits; session.active reverts", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    st.apply({ type: "session.idle", ...base() });
+    expect(st.view().hall.idle).toBe(true);
+    run(st, 6);
+    expect(actor(st, "sonnet-1")?.pose).toBe("sit");
+    st.apply({ type: "session.active", ...base() });
+    expect(st.view().hall.idle).toBe(false);
+  });
+
+  it("session.ended sends everybody out", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    run(st, 3);
+    st.apply({ type: "session.ended", ...base() });
+    run(st, 10);
+    expect(st.view().actors).toHaveLength(0);
+  });
+});
+
+describe("rule 16: pause", () => {
+  it("clears the hall at once on offline, pause and snapshot with paused", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read"));
+    run(st, 1);
+    st.setLink("offline");
+    expect(st.view().actors).toHaveLength(0);
+    expect(st.view().hud.status).toBe("offline");
+
+    const st2 = mk();
+    st2.apply(spawned("sonnet-1"));
+    st2.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    expect(st2.view().actors).toHaveLength(0);
+    expect(st2.view().hud.status).toBe("paused");
+    expect(st2.view().hud.ticker[0]?.tone).toBe("bad");
+    st2.apply(spawned("sonnet-2")); // ignored while paused
+    expect(st2.view().actors).toHaveLength(0);
+
+    const st3 = mk();
+    st3.apply(spawned("sonnet-1"));
+    st3.apply({ type: "snapshot", ts: T0, paused: true, projects: [], sessions: [] });
+    expect(st3.view().actors).toHaveLength(0);
+    expect(st3.view().hud.status).toBe("paused");
+  });
+
+  it("gate.resumed waits for the snapshot", () => {
+    const st = mk();
+    st.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    st.apply({ type: "gate.resumed", ts: T0 });
+    expect(st.view().hud.status).toBe("paused");
+    st.apply({ type: "snapshot", ts: T0, paused: false, projects: [], sessions: [] });
+    expect(st.view().hud.status).toBe("live");
+  });
+});
+
+describe("rule 17: snapshot", () => {
+  const info = { id: P, label: "Demo Guild", theme: "forge", goals: [{ text: "Ship it", due: "2026-03-01" }, { text: "Polish" }] };
+  const agent = (name: string, tool?: ToolKind) => ({
+    agent: name,
+    model: (name === "lead" ? "fable" : "sonnet") as "fable" | "sonnet",
+    kind: (name === "lead" ? "lead" : "general") as "lead" | "general",
+    depth: 0,
+    ...(tool ? { tool } : {}),
+  });
+
+  it("creates missing agents in place, removes unmentioned ones, takes project and goals", () => {
+    const st = createStage();
+    st.setLink("live");
+    st.apply({
+      type: "snapshot",
+      ts: T0,
+      paused: false,
+      projects: [info],
+      sessions: [{ session: S, project: P, state: "active", agents: [agent("lead"), agent("sonnet-1", "read")] }],
+    });
+    const v = st.view();
+    expect(v.hud.title).toBe("Demo Guild");
+    expect(v.hud.goals).toEqual([{ text: "Ship it", due: "2026-03-01" }, { text: "Polish" }]);
+    expect(v.actors).toHaveLength(2);
+    const a = actor(st, "sonnet-1");
+    expect(a?.alpha).toBe(1);
+    expect(a?.pose).toBe("work");
+    expect(atStation(a, "library")).toBe(true);
+    expect(near(actor(st, "lead"), slotsOf("desk")[0]!)).toBe(true);
+    expect(v.effects).toHaveLength(0);
+
+    st.apply({
+      type: "snapshot",
+      ts: T0,
+      paused: false,
+      projects: [info],
+      sessions: [{ session: S, project: P, state: "active", agents: [agent("lead"), agent("sonnet-2")] }],
+    });
+    expect(actor(st, "sonnet-1")).toBeUndefined();
+    expect(actor(st, "sonnet-2")).toBeDefined();
+    expect(actor(st, "lead")).toBeDefined();
+  });
+
+  it("a snapshot tool call ends with the next finished event", () => {
+    const st = createStage();
+    st.setLink("live");
+    st.apply({ type: "snapshot", ts: T0, paused: false, projects: [info], sessions: [{ session: S, project: P, state: "active", agents: [agent("sonnet-1", "read")] }] });
+    st.apply(finished("sonnet-1", "c-unknown"));
+    run(st, 3);
+    expect(actor(st, "sonnet-1")?.pose).not.toBe("work");
+  });
+});
+
+describe("project filter", () => {
+  it("shows one project: the first event decides, other projects are ignored", () => {
+    const st = createStage();
+    st.setLink("live");
+    st.apply({ type: "session.started", ts: T0, project: "other", session: "s9" });
+    st.apply(spawned("sonnet-1"));
+    st.apply({ type: "commit.pushed", ts: T0, project: P, count: 4 });
+    expect(st.view().actors.map((a) => a.id)).toEqual(["s9/lead"]);
+    expect(st.view().hud.counters[2]?.value).toBe(0);
+    st.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    expect(st.view().hud.status).toBe("paused");
+  });
+});
+
+describe("rule 18 and 19: ticker and counters", () => {
+  it("is newest first, at most 3 lines, with UTC time, and rate-limits file lines to one per 3 s", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", "src/a.ts"));
+    st.apply(started("sonnet-2", "read", "src/b.ts"));
+    st.apply(started("sonnet-3", "read", "src/c.ts"));
+    const texts = () => st.view().hud.ticker.map((l) => l.text);
+    expect(texts().filter((t) => t.includes("works on"))).toEqual(["sonnet-1 works on src/a.ts"]);
+    run(st, 3.1);
+    st.apply(started("sonnet-4", "read", "src/d.ts"));
+    expect(texts()[0]).toBe("sonnet-4 works on src/d.ts");
+    expect(st.view().hud.ticker.length).toBe(3);
+    expect(st.view().hud.ticker[0]?.time).toBe("09:05");
+  });
+
+  it("tool calls without a file do not reach the ticker", () => {
+    const st = mk();
+    st.apply(started("lead", "run"));
+    expect(st.view().hud.ticker).toHaveLength(0);
+  });
+
+  it("counts deeds, agents, commits and merged PRs", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    st.apply(started("sonnet-1", "run", undefined, "a"));
+    st.apply(finished("sonnet-1", "a"));
+    st.apply(finished("sonnet-1", "b", false));
+    st.apply({ type: "commit.pushed", ...base(), count: 3 });
+    st.apply({ type: "commit.pushed", ...base(), count: 2 });
+    st.apply({ type: "pr.opened", ...base(), number: 1 });
+    st.apply({ type: "pr.merged", ...base(), number: 1 });
+    expect(st.view().hud.counters).toEqual([
+      { label: "Deeds", value: 2 },
+      { label: "Agents", value: 2 },
+      { label: "Commits", value: 5 },
+      { label: "PRs", value: 1 },
+    ]);
+  });
+});
+
+describe("view", () => {
+  it("returns copies, not internal state", () => {
+    const st = mk();
+    st.apply(spawned("sonnet-1"));
+    const v = st.view();
+    const a = v.actors[0]!;
+    a.x = -999;
+    a.look.variant = 99;
+    v.hud.counters[0]!.value = 42;
+    v.hud.ticker.length = 0;
+    const w = st.view();
+    expect(w.actors[0]?.x).not.toBe(-999);
+    expect(w.actors[0]?.look.variant).not.toBe(99);
+    expect(w.hud.counters[0]?.value).toBe(0);
+    expect(w.hud.ticker.length).toBe(1);
+  });
+
+  it("facing follows the walking direction and the phase loops", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "web", undefined, "k"));
+    run(st, 3);
+    const a = actor(st, "sonnet-1")!;
+    expect(a.pose).toBe("walk");
+    expect(a.facing).toBe(1);
+    run(st, 10);
+    const b = actor(st, "sonnet-1")!;
+    expect(b.pose).toBe("work");
+    expect(b.facing).toBe(1); // towards the prop centre
+    expect(b.phase).toBeGreaterThanOrEqual(0);
+    expect(b.phase).toBeLessThan(1);
+  });
+
+  it("the same seed and events give the same frames", () => {
+    const frames = () => {
+      const st = mk({ seed: 5 });
+      for (let i = 1; i <= 8; i++) st.apply(spawned(`sonnet-${i}`, "lead"));
+      run(st, 30);
+      return JSON.stringify(st.view());
+    };
+    expect(frames()).toBe(frames());
+  });
+});
