@@ -13,6 +13,7 @@ import path from "node:path";
 import { Herald } from "./chat/herald.ts";
 import { parseCommand } from "./chat/commands.ts";
 import { FeedbackStore } from "./chat/feedback.ts";
+import { createChattersPoller } from "./chat/chatters.ts";
 import { createListener } from "./chat/listener.ts";
 import type { SocketLike } from "./chat/listener.ts";
 import { Responder } from "./chat/responder.ts";
@@ -184,7 +185,8 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         now,
         warn,
       });
-      listener = createListener({
+      const runners: { start(): void; stop(): void }[] = [];
+      const listenerOnly = createListener({
         api: client.api,
         onMessage: (m) => {
           const user = { id: m.userId, login: m.login };
@@ -195,6 +197,22 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}),
         warn,
       });
+      runners.push(listenerOnly);
+      if (chat.commands.greet && chat.commands.greet_lurkers) {
+        runners.push(
+          createChattersPoller({
+            api: client.api,
+            onPresent: (ids, first) => responder.onPresent(ids, first),
+            ...(deps.setTimer ? { setTimer: deps.setTimer } : {}),
+            ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}),
+            warn,
+          }),
+        );
+      }
+      listener = {
+        start: () => runners.forEach((r) => r.start()),
+        stop: () => runners.forEach((r) => r.stop()),
+      };
     }
     return { herald, listener };
   }

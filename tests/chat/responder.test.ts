@@ -200,3 +200,39 @@ describe("greeting", () => {
     expect(REPLIES.about).toContain("Nothing private is shown.");
   });
 });
+
+describe("present chatters", () => {
+  it("only remembers the first list, then greets unknown ids once per 120 s", () => {
+    const s = setup({ greet: true });
+    s.r.onPresent(["a", "b"], true);
+    expect(s.said).toEqual([]);
+    s.r.onPresent(["a", "b", "c", "d"], false);
+    expect(s.said).toEqual([REPLIES.greet]);
+    s.t.now += 130_000;
+    s.r.onPresent(["a", "b", "c", "d"], false); // c and d count as greeted
+    expect(s.said).toHaveLength(1);
+  });
+  it("shares the list with written messages", () => {
+    const s = setup({ greet: true });
+    s.say("hi", "a");
+    s.t.now += 130_000;
+    s.r.onPresent(["a"], false);
+    expect(s.said).toEqual([REPLIES.greet]);
+  });
+  it("skips ignored ids, stays silent while paused and greets later", () => {
+    const s = setup({ greet: true, ignoreIds: ["boss"] });
+    s.r.onPresent(["boss"], false);
+    expect(s.said).toEqual([]);
+    s.setPaused(true);
+    s.r.onPresent(["x"], false);
+    expect(s.said).toEqual([]);
+    s.setPaused(false);
+    s.r.onPresent(["x"], false);
+    expect(s.said).toEqual([REPLIES.greet]);
+  });
+  it("does nothing when greeting is off", () => {
+    const s = setup();
+    s.r.onPresent(["x"], false);
+    expect(s.said).toEqual([]);
+  });
+});

@@ -88,3 +88,10 @@ Sekunden; weitere Neue in dieser Zeit gelten als begrüßt. Nicht begrüßt werd
 der Broadcaster und der Chat-Account; bei pausiertem Gate gibt es keine
 Begrüßung. Wer als Erstes `!help` oder `!about` schreibt, bekommt keine
 Extra-Zeile. Gemerkt wird nur die Nutzer-Id, im Speicher (höchstens 5000).
+
+Mit `greet_lurkers: true` (Standard, wirkt nur mit `greet`) fragt der Herold
+alle 60 Sekunden die Liste der Anwesenden ab (`Get Chatters`, Scope
+`moderator:read:chatters`, höchstens 5 Seiten) und begrüßt auch stille
+Zuschauer, mit derselben Merkliste und Drossel. Die erste Liste nach dem Start
+wird nur gemerkt, damit ein Neustart nicht alle begrüßt. Bei 403 wird einmal
+gewarnt und die Abfrage abgeschaltet.

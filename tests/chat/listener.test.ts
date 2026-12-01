@@ -48,6 +48,7 @@ function setup(subStatus = 202) {
       posts.push({ url, body });
       return { status: state.subStatus, body: null };
     },
+    getJson: async (): Promise<ApiResult> => ({ status: 200, body: null }),
   };
   const l = createListener({
     api,
