@@ -4,7 +4,7 @@
  * Every reply text is fixed here. A reply never echoes viewer text.
  */
 
-export const COMMAND_NAMES = ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"] as const;
+export const COMMAND_NAMES = ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback", "bet", "coins", "top"] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 export interface ChatUser {
@@ -14,7 +14,7 @@ export interface ChatUser {
 
 export interface ParsedCommand {
   name: CommandName;
-  /** Only `feedback` has an argument: sanitised, at most 300 characters, possibly empty. */
+  /** `feedback`: sanitised, at most 300 characters. `bet`: `green` or `red`. Possibly empty. */
   arg: string;
   user: ChatUser;
 }
@@ -25,15 +25,16 @@ export const FEEDBACK_MAX = 300;
 const INVISIBLE = /[\p{Cf}\u034f\u{E0000}-\u{E007F}]/gu;
 
 export const REPLIES = {
-  help: "📯 Commands: !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea>",
+  help: "📯 Commands: !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea> · !bet green|red · !coins · !top",
   about:
     "🏰 A live view of AI coding agents at work. The wizard is the lead (Claude), the helpers are its sub-agents. Tools become props: books = reading, hammer = writing code, sword = tests. Nothing private is shown.",
   greet:
-    "👋 Welcome to the guild hall! AI agents (Claude Code) build real software here, live. Each figure is one agent. Try !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea>",
+    "👋 Welcome to the guild hall! AI agents (Claude Code) build real software here, live. Each figure is one agent. Try !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea> · !bet · !coins · !top",
   quiet: "🛠 The hall is quiet right now.",
   noPr: "📜 No quest announced yet.",
   resting: "⏸ The guild is resting.",
   noted: "🙏 Noted, thank you.",
+  noTrial: "No trial running right now. Wait for the next push!",
 } as const;
 
 export function commitReply(joke: string): string {
@@ -62,5 +63,12 @@ export function parseCommand(text: string, user: ChatUser): ParsedCommand | null
   const word = (space === -1 ? t : t.slice(0, space)).slice(1).toLowerCase();
   const name = COMMAND_NAMES.find((n) => n === word);
   if (!name) return null;
-  return { name, arg: name === "feedback" ? cleanFeedback(space === -1 ? "" : t.slice(space)) : "", user };
+  const rest = space === -1 ? "" : t.slice(space);
+  let arg = "";
+  if (name === "feedback") arg = cleanFeedback(rest);
+  else if (name === "bet") {
+    const side = rest.trim().split(/\s+/)[0]?.toLowerCase();
+    if (side === "green" || side === "red") arg = side;
+  }
+  return { name, arg, user };
 }

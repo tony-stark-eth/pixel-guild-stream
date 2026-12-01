@@ -12,6 +12,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { Herald } from "./chat/herald.ts";
+import { Coins } from "./chat/coins.ts";
 import { parseCommand } from "./chat/commands.ts";
 import { FeedbackStore } from "./chat/feedback.ts";
 import { createChattersPoller } from "./chat/chatters.ts";
@@ -201,7 +202,19 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       fs: io,
       warn,
     });
+    const coins =
+      chat.commands.enabled && chat.coins.enabled
+        ? new Coins({
+            stateDir: options.stateDir ?? loaded.stateDir,
+            windowSeconds: chat.coins.window_seconds,
+            stake: chat.coins.stake,
+            blocklist: config.blocklist,
+            now,
+            warn,
+          })
+        : null;
     const herald = new Herald({
+      coins,
       projects: projects.map((p) => ({ id: p.id, label: p.label, repo: p.repo })),
       events: chat.events,
       minGapSeconds: chat.min_gap_seconds,
@@ -233,6 +246,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         greet: chat.commands.greet,
         ignoreIds: [creds.credentials.broadcasterId, creds.credentials.chatUserId],
         herald,
+        coins,
         isPaused: () => gate.paused,
         cheer: () => deliver({ type: "viewer.cheered", ts: now() }),
         attack: () => deliver({ type: "viewer.attacked", ts: now() }),

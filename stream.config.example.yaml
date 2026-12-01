@@ -65,7 +65,13 @@ chat:
     enabled: false
     greet: true              # greet each new chatter once per run
     greet_lurkers: true      # also silent viewers (scope moderator:read:chatters); needs greet
-    allow: [help, about, project, pr, commit, cheer, attack, feedback]
+    allow: [help, about, project, pr, commit, cheer, attack, feedback, bet, coins, top]
+  # Guild coins: viewers bet !bet green|red on the next CI run of a project with a repo.
+  # Needs commands.enabled. Balances: <state_dir>/coins.json (mode 0600).
+  coins:
+    enabled: true
+    window_seconds: 120      # 30..600 the bet window stays open
+    stake: 10                # 1..100 coins per bet
   # Stream title that follows the most active project (PATCH Helix channels; the
   # token needs the scope channel:manage:broadcast). Needs chat.enabled as well.
   title:
