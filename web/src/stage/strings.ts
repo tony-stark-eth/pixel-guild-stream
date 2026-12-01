@@ -23,6 +23,9 @@ export const strings = {
   /** Aufschrift am Karren / an der Truhe. */
   cartCommits: (count: number): string => `${count} ${count === 1 ? "commit" : "commits"}`,
   prLabel: (number: number): string => `PR #${number}`,
+  /** Result cards (rules 20, 21). The recap reuses `counters` for its labels. */
+  card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far" },
+  stat: { added: "added", removed: "removed", files: "files" },
 } as const;
 
 /** "HH:MM" in UTC from epoch milliseconds. Deterministic, no locale APIs. */

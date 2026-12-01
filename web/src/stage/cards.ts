@@ -1,0 +1,130 @@
+/**
+ * Result cards (rules 20 and 21): at most one at a time, a short queue for
+ * the rest. A card title is built only from a merged PR's number and title,
+ * or from the number of a PR whose CI failed. No other event text goes here.
+ */
+import type { CardView } from "../view.ts";
+import { strings } from "./strings.ts";
+
+const MERGED_SECONDS = 8;
+const FAILED_SECONDS = 6;
+const RECAP_SECONDS = 10;
+const RECAP_AFTER = 45;
+const RECAP_EVERY = 90;
+const RECAP_FADE = 0.6;
+const QUEUE_MAX = 3;
+const TITLE_MAX = 60;
+
+type Stat = CardView["stats"][number];
+
+interface Card {
+  kind: CardView["kind"];
+  seconds: number;
+  heading: string;
+  title?: string;
+  stats: Stat[];
+  age: number;
+}
+
+export interface MergedInfo {
+  number: number;
+  title?: string | undefined;
+  additions?: number | undefined;
+  deletions?: number | undefined;
+  files?: number | undefined;
+}
+
+export interface Cards {
+  merged(info: MergedInfo): void;
+  ciFailed(pr?: number): void;
+  /** `idleSecs` is how long the hall has been at rest (0 while it works). */
+  step(dt: number, idle: boolean, idleSecs: number, counters: readonly { label: string; value: number }[]): void;
+  clear(): void;
+  view(): CardView | null;
+}
+
+function cut(text: string): string {
+  const chars = [...text];
+  return chars.length > TITLE_MAX ? `${chars.slice(0, TITLE_MAX - 1).join("")}…` : text;
+}
+
+export function createCards(pace: number): Cards {
+  let card: Card | null = null;
+  let queue: Card[] = [];
+  let nextRecap = RECAP_AFTER / pace;
+
+  function push(c: Card): void {
+    if (!card) {
+      card = c;
+      return;
+    }
+    if (queue.length >= QUEUE_MAX) return;
+    queue.push(c);
+    // A result pre-empts a standing recap: it ends within its fade-out.
+    if (card.kind === "recap") card.seconds = Math.min(card.seconds, card.age + RECAP_FADE);
+  }
+
+  return {
+    merged(info) {
+      const stats: Stat[] = [];
+      if (info.additions !== undefined) stats.push({ label: strings.stat.added, value: `+${info.additions}` });
+      if (info.deletions !== undefined) stats.push({ label: strings.stat.removed, value: `-${info.deletions}` });
+      if (info.files !== undefined) stats.push({ label: strings.stat.files, value: String(info.files) });
+      const head = `#${info.number}`;
+      push({
+        kind: "merged",
+        seconds: MERGED_SECONDS,
+        heading: strings.card.merged,
+        title: cut(info.title ? `${head} ${info.title}` : head),
+        stats,
+        age: 0,
+      });
+    },
+    ciFailed(pr) {
+      push({
+        kind: "failed",
+        seconds: FAILED_SECONDS,
+        heading: strings.card.failed,
+        ...(pr !== undefined ? { title: cut(strings.prLabel(pr)) } : {}),
+        stats: [],
+        age: 0,
+      });
+    },
+    step(dt, idle, idleSecs, counters) {
+      if (card) {
+        card.age += dt;
+        if (card.age >= card.seconds) card = queue.shift() ?? null;
+      }
+      if (!idle) {
+        nextRecap = RECAP_AFTER / pace;
+        return;
+      }
+      if (!card && queue.length === 0 && idleSecs >= nextRecap && counters.some((c) => c.value > 0)) {
+        card = {
+          kind: "recap",
+          seconds: RECAP_SECONDS,
+          heading: strings.card.recap,
+          stats: counters.map((c) => ({ label: c.label, value: String(c.value) })),
+          age: 0,
+        };
+        nextRecap = idleSecs + RECAP_EVERY;
+      }
+    },
+    clear() {
+      card = null;
+      queue = [];
+      nextRecap = RECAP_AFTER / pace;
+    },
+    view() {
+      if (!card) return null;
+      return {
+        kind: card.kind,
+        age: Math.min(card.age, card.seconds),
+        seconds: card.seconds,
+        heading: card.heading,
+        ...(card.title !== undefined ? { title: card.title } : {}),
+        stats: card.stats.map((s) => ({ ...s })),
+      };
+    },
+  };
+}
