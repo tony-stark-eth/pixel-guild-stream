@@ -29,6 +29,7 @@ import { expandHome } from "./config/load.ts";
 import { SessionRegistry } from "./config/sessions.ts";
 import { TranscriptTailer } from "./adapter/tail.ts";
 import type { LoadedConfig } from "./config/load.ts";
+import { consumeWarmAliases, consumeWarmSnapshot, writeWarmAliases, writeWarmSnapshot } from "./gate/warm-snapshot.ts";
 import type { PauseReason, Snapshot, StreamEvent } from "./events.ts";
 import type { TrackedFiles } from "./ports.ts";
 
@@ -152,7 +153,15 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
   });
 
   const delay = Math.min(600, Math.max(0, Math.trunc(options.delaySeconds ?? config.delay_seconds)));
-  const snapshot = (): Snapshot => ({ ...redactor.snapshot(now(), gate.paused), delay });
+  const gateDir = options.stateDir ?? loaded.stateDir;
+  /** Warm restart: the guild as it was at stop, until the redactor has seen the sessions again. */
+  let seed: Snapshot | null = null;
+  let handover: NodeJS.Timeout | null = null;
+  const snapshot = (): Snapshot => {
+    if (seed && gate.paused) seed = null;
+    if (seed) return { ...seed, ts: now(), paused: false, delay };
+    return { ...redactor.snapshot(now(), gate.paused), delay };
+  };
   const deliver = (event: StreamEvent): void => {
     for (const s of sinks) {
       try {
@@ -293,6 +302,22 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     },
     async start() {
       await gate.start();
+      if (options.warm) {
+        // The gate is open right after start() only on a warm restart; any other start drops the file.
+        const info = loaded.projects.map((p) => ({ id: p.id, label: p.label, ...(p.short === undefined ? {} : { short: p.short }), theme: p.theme, goals: p.goals.map((g) => (g.due === undefined ? { text: g.text } : { text: g.text, due: g.due })) }));
+        const aliases = consumeWarmAliases(gateDir, !gate.paused, new Set(info.map((i) => i.id)));
+        if (aliases) redactor.restoreAliases(aliases); // before the tailer starts
+        seed = consumeWarmSnapshot(gateDir, !gate.paused, info);
+        if (seed) {
+          // After the gate delay the real sessions have been released: hand over with a fresh snapshot.
+          handover = setTimeout(() => {
+            handover = null;
+            seed = null;
+            if (!gate.paused) deliver(snapshot());
+          }, delay * 1000 + 2000);
+          handover.unref();
+        }
+      }
       if (options.resumeOnStart) gate.resume();
       // Tracked files first, so file labels work from the first fact on.
       if (poller) await poller.start(fromPoller);
@@ -305,6 +330,19 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     async stop() {
       if (ticker) clearInterval(ticker);
       ticker = null;
+      if (handover) clearTimeout(handover);
+      handover = null;
+      if (options.warm && !gate.paused) {
+        try {
+          const snap = redactor.snapshot(now(), false);
+          if (snap.sessions.length > 0) {
+            writeWarmSnapshot(gateDir, { ...snap, delay });
+            writeWarmAliases(gateDir, redactor.exportAliases());
+          }
+        } catch {
+          // no seed next time
+        }
+      }
       chatParts?.listener?.stop();
       herald?.stop();
       title?.stop();

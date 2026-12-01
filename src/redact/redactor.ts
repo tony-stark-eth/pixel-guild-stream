@@ -47,6 +47,8 @@ interface SessionEntry {
   agents: Map<string | null, AgentEntry>;
   familyCounts: Map<string, number>;
   agentCount: number;
+  /** Agent refs restored from a warm restart, by real agent id. */
+  restoredAgents?: Record<string, string>;
   lastSeen: number;
   active: boolean;
   orderPending: boolean;
@@ -70,17 +72,52 @@ function isOwnRef(value: string): boolean {
   return SessionRef.safeParse(value).success || AgentRef.safeParse(value).success || CallRef.safeParse(value).success;
 }
 
+/**
+ * Alias tables kept across a warm restart so the same session and agent get the
+ * same refs again. Holds real session and agent ids: local state only, never sent.
+ */
+export interface AliasTables {
+  sessionCounter: number;
+  sessions: {
+    id: string;
+    alias: string;
+    project: string;
+    familyCounts: Record<string, number>;
+    agents: Record<string, string>;
+  }[];
+}
+
 export class Redactor implements FactRedactor {
   readonly #opts: RedactorOptions;
   readonly #projectsByPath = new Map<string, ResolvedProject>();
   readonly #sessions = new Map<string, SessionEntry>();
   readonly #calls = new Map<string, CallEntry>();
   #sessionCounter = 0;
+  /** Restored aliases by real session id, used once when that session shows up again. */
+  readonly #hints = new Map<string, AliasTables["sessions"][number]>();
   #callCounter = 0;
 
   constructor(opts: RedactorOptions) {
     this.#opts = opts;
     for (const p of opts.projects) this.#projectsByPath.set(trimSlash(p.path), p);
+  }
+
+  /** Alias tables of the open sessions, for `warm-aliases.json`. */
+  exportAliases(): AliasTables {
+    const sessions: AliasTables["sessions"] = [];
+    for (const [id, s] of this.#sessions) {
+      if (s.ended) continue;
+      const agents: Record<string, string> = {};
+      for (const [aid, a] of s.agents) if (aid !== null) agents[aid] = a.ref;
+      sessions.push({ id, alias: s.alias, project: s.project.id, familyCounts: Object.fromEntries(s.familyCounts), agents });
+    }
+    return { sessionCounter: this.#sessionCounter, sessions };
+  }
+
+  /** Call before the first fact. Later sessions with a known id reuse their alias and agent refs. */
+  restoreAliases(t: AliasTables): void {
+    this.#sessionCounter = Math.max(this.#sessionCounter, t.sessionCounter);
+    for (const s of t.sessions) this.#hints.set(s.id, s);
   }
 
   push(fact: RawFact): StreamEvent[] {
@@ -298,11 +335,15 @@ export class Redactor implements FactRedactor {
       out.push({ type: "session.started", ts, project: project.id, session: s.alias });
     }
     if (s === undefined) {
+      const hint = this.#hints.get(realId);
+      this.#hints.delete(realId);
+      const usable = hint !== undefined && hint.project === project.id;
       s = {
-        alias: `s${++this.#sessionCounter}`,
+        alias: usable ? hint.alias : `s${++this.#sessionCounter}`,
         project,
         agents: new Map(),
-        familyCounts: new Map(),
+        familyCounts: new Map(usable ? Object.entries(hint.familyCounts) : []),
+        ...(usable ? { restoredAgents: hint.agents } : {}),
         agentCount: 0,
         lastSeen: ts,
         active: true,
@@ -346,10 +387,15 @@ export class Redactor implements FactRedactor {
     if (a === undefined) {
       const family = modelFamily(model);
       const label = family === "other" ? "agent" : family;
-      const n = (s.familyCounts.get(label) ?? 0) + 1;
-      s.familyCounts.set(label, n);
+      const restored = id === null ? undefined : s.restoredAgents?.[id];
+      let ref = restored;
+      if (ref === undefined) {
+        const n = (s.familyCounts.get(label) ?? 0) + 1;
+        s.familyCounts.set(label, n);
+        ref = `${label}-${n}`;
+      }
       s.agentCount += 1;
-      a = { ref: `${label}-${n}`, model: family, kind: "custom", depth: 1, parent: "lead", tool: undefined, currentCall: undefined, finished: false, lastSeen: ts };
+      a = { ref, model: family, kind: "custom", depth: 1, parent: "lead", tool: undefined, currentCall: undefined, finished: false, lastSeen: ts };
       s.agents.set(id, a);
       if (announce && id !== null) out.push(this.#spawned(s, a, ts));
     }
