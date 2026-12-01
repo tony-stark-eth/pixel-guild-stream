@@ -31,7 +31,6 @@ export interface Cue {
 export interface Ambience {
   fire: number;
   bubbling: number;
-  music: number;
 }
 
 export interface Derived {
@@ -260,10 +259,10 @@ export function createCues(seed = 1): CueDeriver {
 
     const kitchen = view.hall.stations.kitchen.active;
     const ambience: Ambience = quiet
-      ? { fire: 0.12, bubbling: 0, music: 0 }
+      ? { fire: 0.12, bubbling: 0 }
       : view.hall.idle
-        ? { fire: 0.7, bubbling: 0.08, music: 0.75 }
-        : { fire: 1, bubbling: kitchen > 0 ? Math.min(1, 0.35 + 0.22 * kitchen) : 0.12, music: 1 };
+        ? { fire: 0.7, bubbling: 0.08 }
+        : { fire: 1, bubbling: kitchen > 0 ? Math.min(1, 0.35 + 0.22 * kitchen) : 0.12 };
     return { cues, ambience };
   };
 

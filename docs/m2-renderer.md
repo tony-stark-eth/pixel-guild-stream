@@ -622,3 +622,52 @@ x≈130–260, y≈200–290 (Canvas-Pixel); die rechte Hälfte blieb leer.
 - **Kevins Wahl: der Imp** ist Standard (Stage, Seite ohne `?boss`, Vorschauen);
   `bug` und `golem` bleiben über `?boss=` wählbar. Die Rune auf der Brust ist
   jetzt eine Raute mit Punkt in Teamfarbe (kein Buchstabe).
+
+## Regel 36: Tavernenmusik
+
+Ein leises, erzeugtes Musikbett unter den Geräuschen (Regel 27 bis 29, 32, 33).
+Alles wird mit WebAudio gebaut, keine Datei, keine bekannte Melodie.
+
+- **Stimmen:** Laute (Karplus-Strong-Saite, als Puffer je Tonhöhe), Bass (tiefe
+  Saite), weiche Blockflöte (Obertöne, Vibrato nach dem Ansatz, Atemrauschen),
+  Rahmentrommel (Schlag und Rand) und Tamburin (zwei kurze Rauschstöße).
+  Dateien: `web/src/audio/tune.ts` (Noten, rein), `conductor.ts` (Zustand und
+  Ducking, rein), `music.ts` (Klang und Planung), Einbau in `index.ts`.
+- **Noten:** Phrasen zu 8 Takten im 4/4, D-dorisch oder G-mixolydisch, 80 bis
+  100 BPM. Jede Phrase wird aus dem Seed frisch gewürfelt (Akkordfolge, zwei
+  Arpeggien der Laute, zwei Flötenrhythmen, Trommelmuster, Tamburin ja/nein);
+  keine gleich der vorigen, in 10 Minuten (rund 30 Phrasen) wiederholt sich keine.
+  Geplant wird taktweise rund 1,6 s voraus; ein Wechsel der Spielart greift
+  deshalb am nächsten Taktstrich.
+- **Spielarten** (`conductor.ts`, nur aus `FrameView`):
+  - `normal`: im Leerlauf (`hall.idle`) Pegel 0,75.
+  - `break` (`hall.pause === "break"`, auch der Gang nach draußen vor "closing"
+    und jede andere Pause): halbe Dichte (Laute nur auf den Schlägen, Flöte nur
+    auf 1 und 3, ein Trommelschlag je Takt, kein Tamburin), gleiche Melodie.
+  - `closing` (`hall.pause === "closing"`, also nach dem Hinausgehen, Regel 32):
+    die Musik blendet in 8 s aus, danach Stille.
+  - `away` (`hall.pause === "away"` oder `hud.status === "offline"`): Stille
+    (0,6 s Abblendung).
+  - Boss (`bosses` mit `state` ungleich `die`, Regel 33): eigener Strom in
+    D-phrygisch (düster), 104 bis 116 BPM, Trommel auf Achteln mit Tamburin.
+    Danach spielt der normale Strom dort weiter, wo er stehen blieb. Beim
+    ersten Bild mit `state: "die"` erklingt einmal ein kurzer Siegesakkord
+    (D-Dur, Laute, Flöte, Trommel), am Ducking vorbei.
+  - Eine Pause schlägt den Boss. Beginn und jeder Wiedereinsatz nach Stille:
+    4 s Einblenden.
+- **Ducking:** Ereignisklänge (alles außer den Arbeitsklängen) drücken die
+  Musik über einen eigenen Verstärker auf 0,5 (−6 dB) in 15 ms, halten 1 s und
+  geben in etwa 0,5 s frei. Arbeitsklänge drücken nur auf 0,8 (−2 dB) und nie
+  einen laufenden Ereignis-Duck kürzer (`duckOps`, `DUCK`). Ein zweiter Klang
+  im Halten verlängert es.
+- **Siegesakkord:** Im Bild, in dem der Dämon zu sterben beginnt, wird die
+  Fanfare des grünen CI (derselbe Schritt der Stage) unterdrückt; der Akkord
+  ersetzt sie. Mit `music=0` bleibt die Fanfare.
+- **Pegel:** `MIX.music` 0,0193. Musikbett allein (60 s, mit dem Einblenden)
+  −34,0 LUFS (ab 10 s −33,9), Spitze −17 dBFS; `break` −37,2, Boss −32,5.
+  Gesamtmischung Demo 60 s (Seed 1 ab 140 s) −22,4 LUFS, ohne Musik −22,6;
+  Seed 3 ab 330 s −22,2.
+- **Parameter:** `music=0` aus, `music=0.5` skaliert, Standard 1.
+- **Vorschau:** `sound.html` hat Abspielen/Stopp, `break`, `boss` und
+  "victory sting"; `?render=music&variant=normal|break|boss`.
+- Tests: `tests/web/music.test.ts`.

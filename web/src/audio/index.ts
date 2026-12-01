@@ -6,17 +6,19 @@
  *   beds (fire, room, cauldron) ─┐
  *   work sounds ─────────────────┼─ sfx ──┐
  *   event sounds ────────────────┘        ├─ master ─ compressor ─ soft clip ─ out
- *   music ───────────────────── music ────┘
+ *   music (music.ts) ─────────── music ────┘
  *   work, events and music also feed a small hall reverb.
  *
  * Everything is synthesised; no audio file is loaded.
  */
 import { bubbleBuffer, crackleBuffer, hallImpulse, rumbleBuffer } from "./beds.ts";
-import { createComposer } from "./compose.ts";
-import type { Composer } from "./compose.ts";
+import { DUCK, createConductor } from "./conductor.ts";
+import type { MusicDirective } from "./conductor.ts";
+import { createMusicBed } from "./music.ts";
+import type { Variant } from "./tune.ts";
 import { WORK_SOUNDS, createCues } from "./cues.ts";
 import type { Ambience, Cue } from "./cues.ts";
-import { createKit, pluckNote, playCue } from "./voices.ts";
+import { createKit, playCue } from "./voices.ts";
 import type { FrameView } from "../view.ts";
 
 export interface AudioOptions {
@@ -51,8 +53,12 @@ export interface SceneAudio {
   readonly output: AudioNode;
   /** Plays one sound now, for the sound sheet. */
   play(cue: Cue, when?: number): void;
-  /** Sets the levels of the beds and the music directly, for the sound sheet. */
+  /** Sets the levels of the beds directly, for the sound sheet. */
   ambience(levels: Ambience, when?: number): void;
+  /** Sets the music directly, for the sound sheet: a variant, or null for silence. Keep calling it, the bars are scheduled ahead. */
+  music(variant: Variant | null, when?: number): void;
+  /** Plays the victory sting now, for the sound sheet. */
+  sting(when?: number): void;
 }
 
 const WORK = new Set<string>(WORK_SOUNDS);
@@ -65,7 +71,7 @@ export const MIX = {
   bubbling: 0.035,
   work: 0.42,
   events: 0.45,
-  music: 0.07,
+  music: 0.0193,
   reverb: 0.55,
   sendWork: 0.18,
   sendEvents: 0.25,
@@ -91,7 +97,7 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
   const live = options.context === undefined;
   const kit = createKit(ctx, seed);
   const cues = createCues(seed);
-  const composer: Composer = createComposer(seed);
+  const conductor = createConductor();
 
   const gain = (value: number): GainNode => {
     const g = ctx.createGain();
@@ -133,11 +139,10 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
   eventBus.connect(gain(MIX.sendEvents)).connect(sfxWet);
   sfxWet.gain.value = options.sfx ?? 1;
 
-  /** Follows the scene: 1 while the hall is open, 0 while the stream is paused. */
-  const musicScene = gain(0);
   const musicBus = gain(MIX.music);
-  musicBus.connect(musicScene).connect(musicVolume);
+  musicBus.connect(musicVolume);
   musicVolume.connect(gain(MIX.sendMusic)).connect(reverb);
+  const bed = createMusicBed(ctx, musicBus, seed);
 
   // Beds.
   const fireLevel = gain(0);
@@ -198,24 +203,22 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
   const setAmbience = (a: Ambience, now: number): void => {
     fireLevel.gain.setTargetAtTime(a.fire, now, 0.6);
     bubbleLevel.gain.setTargetAtTime(a.bubbling, now, 0.8);
-    musicScene.gain.setTargetAtTime(a.music, now, a.music === 0 ? 0.4 : 1.2);
   };
 
-  /** The music is scheduled one phrase ahead. */
-  let musicUntil = -1;
-  const scheduleMusic = (now: number, playing: boolean): void => {
-    if (musicUntil < 0) musicUntil = now + 3;
-    if (!playing) {
-      // After a pause the music comes back gently, not mid-phrase.
-      musicUntil = Math.max(musicUntil, now + 4);
-      return;
-    }
-    if (musicUntil < now) musicUntil = now + 1;
-    while (musicUntil < now + 2) {
-      const phrase = composer.next();
-      for (const n of phrase.notes) pluckNote(kit, musicBus, musicUntil + n.t, n.midi, n.dur, n.vel, n.voice);
-      musicUntil += phrase.length + phrase.rest;
-    }
+  /**
+   * A cue sounds: the music gives way, deeply for an event, a little for a work
+   * sound. A work sound never cuts an event's duck short.
+   */
+  let deepUntil = -1;
+  const duck = (t: number, sound: string): void => {
+    if (!WORK.has(sound)) {
+      deepUntil = t + DUCK.hold;
+      bed.duck(t, DUCK.depth);
+    } else if (t >= deepUntil) bed.duck(t, DUCK.workDepth);
+  };
+  const conduct = (d: MusicDirective, now: number): void => {
+    bed.tick(now, d);
+    if (d.sting) bed.sting(now + 0.05);
   };
 
   const running = (): boolean => !live || ctx.state === "running";
@@ -228,8 +231,13 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
     const now = when ?? ctx.currentTime;
     if (!started) startBeds(now);
     setAmbience(derived.ambience, now);
-    for (const cue of derived.cues) playCue(kit, WORK.has(cue.sound) ? workBus : eventBus, cue, now + 0.03);
-    if ((options.music ?? 1) > 0) scheduleMusic(now, derived.ambience.music > 0);
+    const directive = (options.music ?? 1) > 0 ? conductor.step(view) : null;
+    // The victory sting takes the place of the fanfare of the green CI that slew the demon.
+    const heard = directive?.sting ? derived.cues.filter((c) => c.sound !== "fanfare") : derived.cues;
+    for (const cue of heard) playCue(kit, WORK.has(cue.sound) ? workBus : eventBus, cue, now + 0.03);
+    // Events first: the deep duck wins over a work sound in the same frame.
+    for (const cue of [...heard].sort((a, b) => Number(WORK.has(a.sound)) - Number(WORK.has(b.sound)))) duck(now + 0.03, cue.sound);
+    if (directive) conduct(directive, now);
   };
 
   return {
@@ -252,12 +260,17 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
     play: (cue, when) => {
       const now = when ?? ctx.currentTime + 0.03;
       playCue(kit, WORK.has(cue.sound) ? workBus : eventBus, cue, now);
+      duck(now, cue.sound);
     },
     ambience: (levels, when) => {
       const now = when ?? ctx.currentTime;
       if (!started) startBeds(now);
       setAmbience(levels, now);
-      if (levels.music > 0) scheduleMusic(now, true);
     },
+    music: (variant, when) => {
+      const now = when ?? ctx.currentTime;
+      conduct({ variant, level: variant === null ? 0 : 1, fade: variant === null ? 0.6 : 4, sting: false }, now);
+    },
+    sting: (when) => bed.sting(when ?? ctx.currentTime + 0.05),
   };
 }

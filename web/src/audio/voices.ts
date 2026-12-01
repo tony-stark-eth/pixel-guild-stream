@@ -1,12 +1,10 @@
 /**
- * The one-shot sounds and the plucked string of the music, built from
- * oscillators and noise. Every voice starts from silence and ends in silence
+ * The one-shot sounds, built from oscillators and noise. Every voice starts from silence and ends in silence
  * (no clicks), and cleans up after itself.
  */
 import { createRng } from "../stage/rng.ts";
 import type { Rng } from "../stage/rng.ts";
 import { noiseBuffer } from "./beds.ts";
-import type { Voice } from "./compose.ts";
 import type { Cue, SoundId } from "./cues.ts";
 
 type Ctx = BaseAudioContext;
@@ -366,40 +364,4 @@ const SOUNDS: Record<SoundId, { play: OneShot; travel: number; trim: number }> =
 export function playCue(kit: Kit, out: AudioNode, cue: Cue, t: number): void {
   const s = SOUNDS[cue.sound];
   s.play(kit, place(kit, out, cue, t, s.travel, s.trim), t, cue);
-}
-
-// ── music ───────────────────────────────────────────────────────────────────
-
-const VOICES: Record<Voice, { gain: number; ring: number; pan: number; bright: number }> = {
-  bass: { gain: 0.5, ring: 2.2, pan: -0.1, bright: 5 },
-  harp: { gain: 0.3, ring: 1.5, pan: 0.25, bright: 7 },
-  lead: { gain: 0.36, ring: 1.9, pan: -0.2, bright: 8 },
-};
-
-/** One plucked note of the tavern music. */
-export function pluckNote(kit: Kit, out: AudioNode, t: number, midi: number, dur: number, vel: number, voice: Voice): void {
-  const ctx = kit.ctx;
-  const v = VOICES[voice];
-  const hz = 440 * Math.pow(2, (midi - 69) / 12);
-  const osc = ctx.createOscillator();
-  osc.setPeriodicWave(kit.pluck);
-  osc.frequency.value = hz;
-  // The string is bright when plucked and mellows as it rings.
-  const f = ctx.createBiquadFilter();
-  f.type = "lowpass";
-  f.Q.value = 0.6;
-  f.frequency.setValueAtTime(Math.min(9000, hz * v.bright * (0.7 + vel * 0.6)), t);
-  f.frequency.exponentialRampToValueAtTime(Math.max(300, hz * 2), t + 0.35);
-  const g = ctx.createGain();
-  const peak = v.gain * vel;
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(peak, t + 0.004);
-  g.gain.setTargetAtTime(0, t + 0.004, v.ring / 3);
-  // Damp the string when the note is over.
-  g.gain.setTargetAtTime(0, t + dur, 0.12);
-  const p = ctx.createStereoPanner();
-  p.pan.value = voice === "harp" ? (midi % 2 ? v.pan : -v.pan) : v.pan;
-  osc.connect(f).connect(g).connect(p).connect(out);
-  osc.start(t);
-  osc.stop(t + dur + 0.9);
 }
