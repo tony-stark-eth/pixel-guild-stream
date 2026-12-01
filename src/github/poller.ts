@@ -9,6 +9,8 @@ export interface PollerOptions {
   fetch?: typeof fetch;
   now?: () => number;
   raise: RaiseAnomaly;
+  /** One line per message; numbers and fixed words only. */
+  warn?: (line: string) => void;
 }
 
 type Json = Record<string, unknown>;
@@ -46,7 +48,9 @@ export class GithubPoller implements TrackedFiles {
   readonly #pollMs: number;
   readonly #projects = new Map<string, Tracked>();
   readonly #etags = new Map<string, string>();
+  readonly #warn: (line: string) => void;
   #backoffUntil = 0;
+  #limitWarned = false;
   #emit: ((e: StreamEvent) => void) | null = null;
   #timer: NodeJS.Timeout | null = null;
   #running: Promise<void> | null = null;
@@ -55,6 +59,7 @@ export class GithubPoller implements TrackedFiles {
     this.#fetch = opts.fetch ?? fetch;
     this.#now = opts.now ?? Date.now;
     this.#token = opts.token;
+    this.#warn = opts.warn ?? (() => {});
     this.#pollMs = opts.pollSeconds * 1000;
     for (const p of opts.projects) {
       if (p.repo === null) continue;
@@ -83,6 +88,10 @@ export class GithubPoller implements TrackedFiles {
 
   async start(emit: (e: StreamEvent) => void): Promise<void> {
     this.#emit = emit;
+    const repos = [...this.#projects.values()].filter((p) => !p.disabled).length;
+    if (!this.#token && repos > 0) {
+      this.#warn(`github: no GITHUB_TOKEN, 60 requests/h are not enough for ${repos} repos`);
+    }
     await this.pollOnce();
     this.#timer = setInterval(() => void this.pollOnce(), this.#pollMs);
     this.#timer.unref();
@@ -135,10 +144,19 @@ export class GithubPoller implements TrackedFiles {
     }
     const remaining = Number(res.headers.get("x-ratelimit-remaining"));
     const reset = Number(res.headers.get("x-ratelimit-reset"));
-    if (res.headers.get("x-ratelimit-remaining") !== null && remaining < 10 && Number.isFinite(reset)) {
+    const exhausted =
+      (res.headers.get("x-ratelimit-remaining") !== null && remaining < 10 && Number.isFinite(reset)) ||
+      ((res.status === 403 || res.status === 429) && Number.isFinite(reset) && reset > 0);
+    if (exhausted) {
       this.#backoffUntil = Math.max(this.#backoffUntil, reset * 1000);
-    } else if ((res.status === 403 || res.status === 429) && Number.isFinite(reset) && reset > 0) {
-      this.#backoffUntil = Math.max(this.#backoffUntil, reset * 1000);
+      if (!this.#limitWarned) {
+        this.#limitWarned = true;
+        const at = new Date(reset * 1000);
+        const hhmm = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+        this.#warn(`github: rate limit reached, PR lines pause until ${hhmm} (set GITHUB_TOKEN for 5000/h)`);
+      }
+    } else if (res.ok || res.status === 304) {
+      this.#limitWarned = false;
     }
     if (res.status === 304) return "unchanged";
     let body: unknown = null;

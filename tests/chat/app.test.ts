@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createApp } from "../../src/app.ts";
+import { createApp, policyHash } from "../../src/app.ts";
 import type { App } from "../../src/app.ts";
 import { loadConfig } from "../../src/config/load.ts";
 import { StreamConfig } from "../../src/config/schema.ts";
@@ -78,10 +78,57 @@ describe("chat config", () => {
       events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],
       min_gap_seconds: 30,
       commands: { enabled: false, greet: true, greet_lurkers: true, allow: ["help", "about", "project", "pr", "commit", "cheer", "feedback"] },
+      title: {
+        enabled: false,
+        template: "AI agents build software, live as a pixel guild | Now: {project} | Claude Code",
+        min_minutes: 15,
+      },
     });
+    expect(StreamConfig.parse({ ...base, chat: { title: { enabled: true } } }).chat.title.min_minutes).toBe(15);
+    expect(StreamConfig.safeParse({ ...base, chat: { title: { min_minutes: 4 } } }).success).toBe(false);
+    expect(StreamConfig.safeParse({ ...base, chat: { title: { min_minutes: 241 } } }).success).toBe(false);
     expect(StreamConfig.safeParse({ ...base, chat: { min_gap_seconds: 5 } }).success).toBe(false);
     expect(StreamConfig.safeParse({ ...base, chat: { events: ["commit.pushed"] } }).success).toBe(false);
     expect(StreamConfig.safeParse({ ...base, chat: { token: "x" } }).success).toBe(false);
+  });
+});
+
+describe("policyHash", () => {
+  const cfg = (over: Record<string, unknown> = {}) =>
+    StreamConfig.parse({
+      projects: [
+        { id: "b", path: "/b", label: "B", theme: "forge", sessions: "all" },
+        { id: "a", path: "/a", label: "A", theme: "forge", repo: "o/r" },
+      ],
+      never: ["/x", "/y"],
+      ...over,
+    });
+  it("is stable for the same policy and changes with privacy fields only", () => {
+    const base = policyHash(cfg());
+    expect(policyHash(cfg({ never: ["/y", "/x"], projects: [...cfg().projects].reverse() }))).toBe(base);
+    expect(policyHash(cfg({ blocklist: ["abc"] }))).not.toBe(base);
+    expect(policyHash(cfg({ never: ["/x"] }))).not.toBe(base);
+    expect(policyHash(cfg({ delay_seconds: 5 }))).toBe(base);
+  });
+});
+
+describe("title in the app", () => {
+  it("PATCHes the channel once the gate released enough activity, only for the configured label", async () => {
+    const b = build({ chat: { enabled: true, title: { enabled: true } } });
+    await b.app.start();
+    b.app.gate.resume();
+    b.app.gate.push({ type: "pr.merged", ts: Date.now(), project: "demo", number: 1, title: "secret words" });
+    await wait(400);
+    const patch = b.calls.find((c) => c.url.startsWith("https://api.twitch.tv/helix/channels"));
+    expect(patch?.url).toBe("https://api.twitch.tv/helix/channels?broadcaster_id=42");
+    expect(JSON.parse(patch!.body)).toEqual({ title: "AI agents build software, live as a pixel guild | Now: Demo | Claude Code" });
+  });
+  it("does nothing while the gate is paused", async () => {
+    const b = build({ chat: { enabled: true, title: { enabled: true } } });
+    await b.app.start();
+    b.app.gate.push({ type: "pr.merged", ts: Date.now(), project: "demo", number: 1 });
+    await wait(300);
+    expect(b.calls.some((c) => c.url.includes("/helix/channels"))).toBe(false);
   });
 });
 

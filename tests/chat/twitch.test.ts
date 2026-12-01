@@ -196,4 +196,26 @@ describe("client", () => {
     expect((calls[2]!.init.headers as Record<string, string>)["Authorization"]).toBe("Bearer acc-new");
     expect(m.files.get("/d/.env.chat")).toContain("ref-new");
   });
+  it("patchJson sends a PATCH with a JSON body, refreshes once on 401, accepts 204 without a body", async () => {
+    const m = memFs();
+    const { f, calls } = fakeFetch([
+      () => res(401),
+      () => res(200, { access_token: "acc-new", refresh_token: "ref-new" }),
+      () => new Response(null, { status: 204 }),
+    ]);
+    const c = createTwitchClient({ credentials: creds(), envFile: "/d/.env.chat", fetch: f, fs: m.io });
+    const r = await c.api.patchJson("https://api.twitch.tv/helix/channels?broadcaster_id=555", { title: "T" });
+    expect(r).toEqual({ status: 204, body: null });
+    expect(calls[0]!.init.method).toBe("PATCH");
+    expect(calls[0]!.init.body).toBe('{"title":"T"}');
+    expect((calls[0]!.init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+    expect((calls[2]!.init.headers as Record<string, string>)["Authorization"]).toBe("Bearer acc-new");
+  });
+  it("passes Ratelimit-Reset on as epoch ms and keeps tokens out of the result", async () => {
+    const m = memFs();
+    const { f } = fakeFetch([() => new Response(null, { status: 429, headers: { "Ratelimit-Reset": "1700000000" } }), () => "throw" as never]);
+    const c = createTwitchClient({ credentials: creds(), envFile: "/d/.env.chat", fetch: f, fs: m.io });
+    expect(await c.send("x")).toEqual({ ok: false, status: 429, resetAt: 1_700_000_000_000 });
+    expect(JSON.stringify(await c.api.patchJson("https://api.twitch.tv/helix/channels", {}))).not.toContain("acc-old");
+  });
 });

@@ -5,6 +5,7 @@
  *
  * Fields relied on: data[].user_id, pagination.cursor.
  */
+import { Backoff, isTransient } from "./backoff.ts";
 import type { TwitchApi } from "./twitch.ts";
 
 export const CHATTERS_URL = "https://api.twitch.tv/helix/chat/chatters";
@@ -19,6 +20,7 @@ export interface ChattersOptions {
   clearTimer?: (handle: unknown) => void;
   warn?: (line: string) => void;
   intervalMs?: number;
+  now?: () => number;
 }
 
 export interface ChattersPoller {
@@ -41,6 +43,8 @@ export function createChattersPoller(opts: ChattersOptions): ChattersPoller {
   let running = false;
   let timer: unknown = null;
   let first = true;
+  const backoff = new Backoff("chatters", opts.now ?? Date.now, opts.warn ?? (() => {}));
+  let waitMs = 0;
 
   /** The ids of all pages, or "forbidden", or null for any other failure. */
   async function fetchAll(): Promise<string[] | "forbidden" | null> {
@@ -52,6 +56,10 @@ export function createChattersPoller(opts: ChattersOptions): ChattersPoller {
       if (cursor) q.set("after", cursor);
       const r = await opts.api.getJson(`${CHATTERS_URL}?${q.toString()}`);
       if (r.status === 403) return "forbidden";
+      if (isTransient(r.status)) {
+        waitMs = backoff.failure(r.status, r.resetAt);
+        return null;
+      }
       if (r.status < 200 || r.status >= 300 || !isObj(r.body)) return null;
       const data = r.body["data"];
       if (Array.isArray(data)) {
@@ -68,6 +76,7 @@ export function createChattersPoller(opts: ChattersOptions): ChattersPoller {
   async function tick(): Promise<void> {
     timer = null;
     if (!running) return;
+    waitMs = 0;
     const ids = await fetchAll();
     if (!running) return;
     if (ids === "forbidden") {
@@ -76,6 +85,7 @@ export function createChattersPoller(opts: ChattersOptions): ChattersPoller {
       return;
     }
     if (ids !== null) {
+      backoff.success();
       const wasFirst = first;
       first = false;
       try {
@@ -84,7 +94,7 @@ export function createChattersPoller(opts: ChattersOptions): ChattersPoller {
         // a broken handler must not stop the polling
       }
     }
-    if (running) timer = setT(() => void tick(), interval);
+    if (running) timer = setT(() => void tick(), Math.max(interval, waitMs));
   }
 
   return {

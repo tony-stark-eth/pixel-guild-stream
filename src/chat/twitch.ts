@@ -122,6 +122,8 @@ export interface SendResult {
   ok: boolean;
   /** HTTP status of the last request; 0 for a network or file error. */
   status: number;
+  /** Epoch ms from `Ratelimit-Reset`, when known. */
+  resetAt?: number;
 }
 
 export interface ApiResult {
@@ -129,6 +131,8 @@ export interface ApiResult {
   status: number;
   /** Parsed JSON answer when there was one, else null. */
   body: unknown;
+  /** Epoch ms from the `Ratelimit-Reset` header (epoch seconds), when the answer had one. */
+  resetAt?: number;
 }
 
 /** Shared token state: one 401 refresh for every caller, tokens written back once. */
@@ -138,6 +142,8 @@ export interface TwitchApi {
   postJson(url: string, body: unknown): Promise<ApiResult>;
   /** GET a Helix URL with the same 401 handling as `postJson`. */
   getJson(url: string): Promise<ApiResult>;
+  /** PATCH JSON to a Helix URL with the same 401 handling as `postJson`. Success is often 204 with no body. */
+  patchJson(url: string, body: unknown): Promise<ApiResult>;
 }
 
 export interface TwitchClient {
@@ -213,16 +219,17 @@ export function createTwitchClient(opts: TwitchClientOptions): TwitchClient {
     return refreshing;
   };
 
-  const attempt = async (method: "GET" | "POST", url: string, body?: unknown): Promise<ApiResult> => {
+  type Method = "GET" | "POST" | "PATCH";
+  const attempt = async (method: Method, url: string, body?: unknown): Promise<ApiResult> => {
     try {
       const res = await opts.fetch(url, {
         method,
         headers: {
           Authorization: `Bearer ${creds.accessToken}`,
           "Client-Id": creds.clientId,
-          ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
+          ...(method !== "GET" ? { "Content-Type": "application/json" } : {}),
         },
-        ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
+        ...(method !== "GET" ? { body: JSON.stringify(body) } : {}),
       });
       let parsed: unknown = null;
       try {
@@ -230,13 +237,18 @@ export function createTwitchClient(opts: TwitchClientOptions): TwitchClient {
       } catch {
         // no body
       }
-      return { status: res.status, body: parsed };
+      const reset = Number(res.headers?.get("ratelimit-reset"));
+      return {
+        status: res.status,
+        body: parsed,
+        ...(res.headers?.get("ratelimit-reset") && Number.isFinite(reset) && reset > 0 ? { resetAt: reset * 1000 } : {}),
+      };
     } catch {
       return { status: 0, body: null };
     }
   };
 
-  const withRefresh = async (method: "GET" | "POST", url: string, body?: unknown): Promise<ApiResult> => {
+  const withRefresh = async (method: Method, url: string, body?: unknown): Promise<ApiResult> => {
     const used = creds.accessToken;
     let r = await attempt(method, url, body);
     if (r.status === 401) {
@@ -250,6 +262,7 @@ export function createTwitchClient(opts: TwitchClientOptions): TwitchClient {
     credentials: creds,
     postJson: (url, body) => withRefresh("POST", url, body),
     getJson: (url) => withRefresh("GET", url),
+    patchJson: (url, body) => withRefresh("PATCH", url, body),
   };
 
   return {
@@ -260,7 +273,11 @@ export function createTwitchClient(opts: TwitchClientOptions): TwitchClient {
         sender_id: creds.chatUserId,
         message,
       });
-      return { ok: r.status >= 200 && r.status < 300, status: r.status };
+      return {
+        ok: r.status >= 200 && r.status < 300,
+        status: r.status,
+        ...(r.resetAt !== undefined ? { resetAt: r.resetAt } : {}),
+      };
     },
   };
 }

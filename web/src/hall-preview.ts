@@ -2,7 +2,7 @@
  * Preview of hall, effects and HUD with fixed FrameViews.
  *
  *   hall.html?case=busy|idle|paused|offline|fanfare|alarm|chest|cart|order|courier|crowd|empty
- *                 |night|residents|critters|card-merged|card-failed|card-recap
+ *                 |night|residents|critters|card-merged|card-merged-team|card-failed|card-recap
  *            &night=<0..1>     how deep the night is (case=night defaults to 1)
  *            &card=merged|failed|recap   put a card on any case
  *            &critters=off     hide the house residents
@@ -264,6 +264,13 @@ function build(name: string, age: number): FrameView {
     case "card-merged": {
       const view = withEffect({ kind: "chest", age, label: "PR #128" });
       view.card = cardOf("merged", age);
+      view.critters = [CAT_NAP];
+      return view;
+    }
+    case "card-merged-team": {
+      const view = withEffect({ kind: "chest", age, label: "PR #128" });
+      const card = cardOf("merged", age);
+      if (card) view.card = { ...card, heading: "Quest complete · kern", team: 1 };
       view.critters = [CAT_NAP];
       return view;
     }

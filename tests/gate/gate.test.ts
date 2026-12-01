@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -123,5 +123,91 @@ describe("Gate", () => {
     expect(existsSync(join(dir, "gate.json"))).toBe(true);
     expect(JSON.parse(readFileSync(join(dir, "gate.json"), "utf8")).paused).toBe(false);
     expect(readdirSync(dir)).toEqual(["gate.json"]);
+  });
+});
+
+describe("Gate warm restart", () => {
+  const warmGate = (policy = "h1") => {
+    const gate = new Gate({ stateDir: dir, delaySeconds: 0, warm: { policy, log: (l) => logs.push(l) } });
+    const out: StreamEvent[] = [];
+    gate.onRelease((e) => out.push(e));
+    return { gate, out };
+  };
+  let logs: string[];
+  beforeEach(() => {
+    logs = [];
+  });
+  const cycle = async (policy = "h1") => {
+    const a = warmGate(policy);
+    await a.gate.start();
+    a.gate.resume();
+    await a.gate.stop();
+    logs.length = 0;
+  };
+  const file = () => join(dir, "warm.json");
+
+  it("stays open after a fresh clean stop with the same policy, and consumes the file", async () => {
+    await cycle();
+    expect(existsSync(file())).toBe(true);
+    expect(JSON.parse(readFileSync(file(), "utf8"))).toEqual({ stoppedAt: 1_000_000, policy: "h1" });
+    vi.setSystemTime(1_060_000);
+    const b = warmGate();
+    await b.gate.start();
+    expect(b.gate.paused).toBe(false);
+    expect(b.out.map((e) => e.type)).toEqual(["gate.resumed"]);
+    expect(readGateState(dir)).toMatchObject({ paused: false });
+    expect(logs).toEqual(["gate: warm restart, stays open"]);
+    expect(existsSync(file())).toBe(false);
+    await b.gate.stop();
+  });
+  it("starts paused when the file is older than 120 s, and still consumes it", async () => {
+    await cycle();
+    vi.setSystemTime(1_121_000);
+    const b = warmGate();
+    await b.gate.start();
+    expect(b.gate.paused).toBe(true);
+    expect(logs).toEqual(["gate: starts paused (too old)"]);
+    expect(existsSync(file())).toBe(false);
+    await b.gate.stop();
+  });
+  it("starts paused when the policy changed", async () => {
+    await cycle("h1");
+    const b = warmGate("h2");
+    await b.gate.start();
+    expect(b.gate.paused).toBe(true);
+    expect(logs).toEqual(["gate: starts paused (policy changed)"]);
+    expect(existsSync(file())).toBe(false);
+    await b.gate.stop();
+  });
+  it("writes no file when the gate was paused at stop", async () => {
+    const a = warmGate();
+    await a.gate.start();
+    await a.gate.stop();
+    expect(existsSync(file())).toBe(false);
+    logs.length = 0;
+    const c = warmGate();
+    await c.gate.start();
+    c.gate.resume();
+    c.gate.pause("manual");
+    await c.gate.stop();
+    expect(existsSync(file())).toBe(false);
+    const d = warmGate();
+    await d.gate.start();
+    expect(d.gate.paused).toBe(true);
+    expect(logs.at(-1)).toBe("gate: starts paused (no warm file)");
+    await d.gate.stop();
+  });
+  it("treats an invalid file as no warm file", async () => {
+    writeFileSync(file(), "not json");
+    const b = warmGate();
+    await b.gate.start();
+    expect(b.gate.paused).toBe(true);
+    expect(logs).toEqual(["gate: starts paused (no warm file)"]);
+    expect(existsSync(file())).toBe(false);
+    await b.gate.stop();
+  });
+  it("writes the file with mode 0600", async () => {
+    await cycle();
+    expect(statSync(file()).mode & 0o777).toBe(0o600);
   });
 });

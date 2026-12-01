@@ -42,6 +42,23 @@ export type ChatEventName = z.infer<typeof ChatEventName>;
 export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "feedback"]);
 const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "feedback"] as const;
 
+export const DEFAULT_TITLE_TEMPLATE = "AI agents build software, live as a pixel guild | Now: {project} | Claude Code";
+
+/** Stream title that follows the most active project. Needs the token scope `channel:manage:broadcast`. */
+export const TitleConfig = z.strictObject({
+  enabled: z.boolean().default(false),
+  /** `{project}` becomes the project label. At most 140 characters after that. */
+  template: z.string().min(1).max(200).default(DEFAULT_TITLE_TEMPLATE),
+  /** Minutes between two title changes. */
+  min_minutes: z.number().int().min(5).max(240).default(15),
+});
+export type TitleConfig = z.infer<typeof TitleConfig>;
+const TITLE_DEFAULT: TitleConfig = {
+  enabled: false,
+  template: DEFAULT_TITLE_TEMPLATE,
+  min_minutes: 15,
+};
+
 /** Twitch chat herald. Secrets live in `env_file`, never in this file. */
 export const ChatConfig = z.strictObject({
   enabled: z.boolean().default(false),
@@ -61,6 +78,8 @@ export const ChatConfig = z.strictObject({
       allow: z.array(ChatCommandName).min(1).default([...ALL_COMMANDS]),
     })
     .default({ enabled: false, greet: true, greet_lurkers: true, allow: [...ALL_COMMANDS] }),
+  /** Stream title by most active project. Needs `enabled` here as well (same credentials). */
+  title: TitleConfig.default(TITLE_DEFAULT),
 });
 export type ChatConfig = z.infer<typeof ChatConfig>;
 
@@ -103,6 +122,7 @@ export const StreamConfig = z.strictObject({
     events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],
     min_gap_seconds: 30,
     commands: { enabled: false, greet: true, greet_lurkers: true, allow: [...ALL_COMMANDS] },
+    title: TITLE_DEFAULT,
   }),
 });
 export type StreamConfig = z.infer<typeof StreamConfig>;

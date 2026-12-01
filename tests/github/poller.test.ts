@@ -19,6 +19,7 @@ function setup(routes: Record<string, Handler>, opts: { token?: string; time?: {
     });
   }) as unknown as typeof fetch;
   const anomalies: string[] = [];
+  const warns: string[] = [];
   const poller = new GithubPoller({
     projects: [{ id: "demo", repo: "o/r" }, { id: "none", repo: null }],
     pollSeconds: 60,
@@ -26,9 +27,10 @@ function setup(routes: Record<string, Handler>, opts: { token?: string; time?: {
     fetch: fakeFetch,
     now: () => time.t,
     raise: (r) => anomalies.push(r),
+    warn: (l) => warns.push(l),
   });
   const events: StreamEvent[] = [];
-  return { poller, events, calls, time, emit: (e: StreamEvent) => events.push(e), anomalies };
+  return { poller, events, calls, time, emit: (e: StreamEvent) => events.push(e), anomalies, warns };
 }
 
 
@@ -211,5 +213,50 @@ describe("GithubPoller", () => {
     await s.poller.pollOnce();
     s.poller.stop();
     expect(s.calls.length - n).toBe(3);
+  });
+
+  const hhmm = (sec: number) => {
+    const d = new Date(sec * 1000);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+
+  it("warns once when the limit is used up, again only after a good answer", async () => {
+    const { routes } = world();
+    const time = { t: 1_000_000 };
+    const reset = time.t / 1000 + 600;
+    let limited = true;
+    const lim = { status: 403, body: { message: "rate limit" }, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) } };
+    for (const k of Object.keys(routes)) {
+      const orig = routes[k]!;
+      routes[k] = (u, i) => (limited ? lim : orig(u, i));
+    }
+    const s = setup(routes, { time, token: "tok_SECRET" });
+    await s.poller.start(s.emit);
+    const msg = `github: rate limit reached, PR lines pause until ${hhmm(reset)} (set GITHUB_TOKEN for 5000/h)`;
+    expect(s.warns).toEqual([msg]);
+    time.t += 700_000;
+    await s.poller.pollOnce();
+    expect(s.warns).toEqual([msg]);
+    limited = false;
+    time.t += 700_000;
+    await s.poller.pollOnce();
+    limited = true;
+    time.t += 700_000;
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.warns).toHaveLength(2);
+    expect(JSON.stringify(s.warns)).not.toContain("tok_SECRET");
+  });
+
+  it("warns at the start when there is no token", async () => {
+    const { routes } = world();
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    s.poller.stop();
+    expect(s.warns).toEqual(["github: no GITHUB_TOKEN, 60 requests/h are not enough for 1 repos"]);
+    const t = setup(world().routes, { token: "x" });
+    await t.poller.start(t.emit);
+    t.poller.stop();
+    expect(t.warns).toEqual([]);
   });
 });

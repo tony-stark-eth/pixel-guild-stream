@@ -11,6 +11,7 @@ function setup(answers: (ApiResult | (() => ApiResult))[]) {
   const api: TwitchApi = {
     credentials: { clientId: "c", chatUserId: "42", broadcasterId: "43", accessToken: "a", refreshToken: "r" },
     postJson: async () => ({ status: 500, body: null }),
+    patchJson: async () => ({ status: 204, body: null }),
     getJson: async (url) => {
       urls.push(url);
       const a = answers.shift();
@@ -69,7 +70,7 @@ describe("chatters poller", () => {
     s.timers.at(-1)!.fn();
     await s.flush();
     expect(s.got).toEqual([{ ids: ["1"], first: true }]);
-    expect(s.warns).toEqual([]);
+    expect(s.warns).toEqual(["chat: chatters backing off for 30 s (status 500)", "chat: chatters recovered"]);
   });
   it("fails the whole list when a later page fails", async () => {
     const s = setup([page(["1"], "c1"), { status: 500, body: null }]);
@@ -96,5 +97,26 @@ describe("chatters poller", () => {
     s.p.start();
     await s.flush();
     expect(JSON.stringify(s.got)).not.toContain("login-");
+  });
+  it("waits 30 s, then 60 s after errors, warns in and out once, and a 429 waits for the reset", async () => {
+    const s = setup([
+      { status: 500, body: null },
+      { status: 0, body: null },
+      { status: 429, body: null, resetAt: Date.now() + 600_000 },
+      page(["1"]),
+    ]);
+    s.p.start();
+    await s.flush();
+    expect(s.timers.at(-1)!.ms).toBe(60_000);
+    s.timers.at(-1)!.fn();
+    await s.flush();
+    expect(s.timers.at(-1)!.ms).toBe(60_000);
+    s.timers.at(-1)!.fn();
+    await s.flush();
+    expect(s.timers.at(-1)!.ms).toBeGreaterThanOrEqual(590_000);
+    s.timers.at(-1)!.fn();
+    await s.flush();
+    expect(s.got).toHaveLength(1);
+    expect(s.warns).toEqual(["chat: chatters backing off for 30 s (status 500)", "chat: chatters recovered"]);
   });
 });

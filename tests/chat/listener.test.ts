@@ -49,6 +49,7 @@ function setup(subStatus = 202) {
       return { status: state.subStatus, body: null };
     },
     getJson: async (): Promise<ApiResult> => ({ status: 200, body: null }),
+    patchJson: async (): Promise<ApiResult> => ({ status: 204, body: null }),
   };
   const l = createListener({
     api,
@@ -172,9 +173,22 @@ describe("listener", () => {
     s.l.start();
     s.sockets[0]!.recv(welcome());
     await s.flush();
-    expect(s.warns).toEqual(["chat: chat subscription failed (status 500), retrying"]);
+    expect(s.warns).toEqual(["chat: listener backing off for 30 s (status 500)"]);
     s.timers.at(-1)!.fn();
     expect(s.sockets).toHaveLength(2);
+  });
+  it("waits 30 s and warns once when the subscription hits a 503, then recovers", async () => {
+    const s = setup(503);
+    s.l.start();
+    s.sockets[0]!.recv(welcome());
+    await s.flush();
+    expect(s.warns).toEqual(["chat: listener backing off for 30 s (status 503)"]);
+    expect(s.timers.at(-1)!.ms).toBe(30_000);
+    s.state.subStatus = 202;
+    s.timers.at(-1)!.fn();
+    s.sockets[1]!.recv(welcome("s2"));
+    await s.flush();
+    expect(s.warns).toEqual(["chat: listener backing off for 30 s (status 503)", "chat: listener recovered"]);
   });
   it("stops on revocation with one warning", () => {
     const s = setup();

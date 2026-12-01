@@ -13,6 +13,7 @@
  *   revocation:        payload.subscription.status
  * Subscription request: POST /helix/eventsub/subscriptions, answer 202.
  */
+import { Backoff, isTransient } from "./backoff.ts";
 import type { TwitchApi } from "./twitch.ts";
 
 export const EVENTSUB_URL = "wss://eventsub.wss.twitch.tv/ws";
@@ -45,6 +46,7 @@ export interface ListenerOptions {
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
   warn?: (line: string) => void;
+  now?: () => number;
   url?: string;
 }
 
@@ -68,6 +70,7 @@ export function createListener(opts: ListenerOptions): Listener {
     });
   const clearT = opts.clearTimer ?? ((h: unknown) => clearTimeout(h as NodeJS.Timeout));
   const baseUrl = opts.url ?? EVENTSUB_URL;
+  const apiBackoff = new Backoff("listener", opts.now ?? Date.now, warn);
 
   let running = false;
   let current: SocketLike | null = null;
@@ -108,7 +111,7 @@ export function createListener(opts: ListenerOptions): Listener {
     retry = null;
   };
 
-  function dropAndReconnect(): void {
+  function dropAndReconnect(waitMs?: number): void {
     retire(current);
     retire(pending);
     current = null;
@@ -116,8 +119,8 @@ export function createListener(opts: ListenerOptions): Listener {
     if (watchdog !== null) clearT(watchdog);
     watchdog = null;
     if (!running || retry !== null) return;
-    const wait = backoff;
-    backoff = Math.min(BACKOFF_MAX_MS, backoff * 2);
+    const wait = waitMs ?? backoff;
+    if (waitMs === undefined) backoff = Math.min(BACKOFF_MAX_MS, backoff * 2);
     retry = setT(() => {
       retry = null;
       connect(baseUrl, false);
@@ -142,7 +145,14 @@ export function createListener(opts: ListenerOptions): Listener {
       transport: { method: "websocket", session_id: sessionId },
     });
     if (!running || gen !== generation) return;
-    if (r.status >= 200 && r.status < 300) return;
+    if (r.status >= 200 && r.status < 300) {
+      apiBackoff.success();
+      return;
+    }
+    if (isTransient(r.status)) {
+      dropAndReconnect(apiBackoff.failure(r.status, r.resetAt));
+      return;
+    }
     if (r.status === 401 || r.status === 403) {
       warn(`chat: cannot read chat (status ${r.status}, scope user:read:chat?); commands off, sending continues`);
       stopForGood();
