@@ -4,19 +4,21 @@ import type { CommandName } from "../../src/chat/commands.ts";
 import { FeedbackStore } from "../../src/chat/feedback.ts";
 import { Responder } from "../../src/chat/responder.ts";
 
-function setup(over: { allow?: CommandName[]; project?: { label: string; repo: string | null } | null; pr?: string | null } = {}) {
+function setup(over: { allow?: CommandName[]; project?: { label: string; repo: string | null } | null; pr?: string | null; greet?: boolean; ignoreIds?: string[] } = {}) {
   const t = { now: 1_000_000 };
   const said: string[] = [];
   const fb: { ts: number; user: string; text: string }[] = [];
   let cheers = 0;
   let paused = false;
   const r = new Responder({
-    allow: over.allow ?? ["help", "project", "pr", "cheer", "feedback"],
+    allow: over.allow ?? ["help", "about", "project", "pr", "cheer", "feedback"],
     herald: {
       say: (m) => void said.push(m),
       currentProject: over.project === undefined ? { label: "Demo", repo: "o/r" } : over.project,
       lastPrLine: over.pr === undefined ? "PRLINE" : over.pr,
     },
+    greet: over.greet ?? false,
+    ...(over.ignoreIds ? { ignoreIds: over.ignoreIds } : {}),
     isPaused: () => paused,
     cheer: () => void cheers++,
     feedback: new FeedbackStore("/s", {
@@ -27,8 +29,8 @@ function setup(over: { allow?: CommandName[]; project?: { label: string; repo: s
   });
   let n = 0;
   const say = (text: string, user = `u${++n}`) => {
-    const c = parseCommand(text, { id: user, login: `login-${user}` });
-    if (c) r.handle(c);
+    const u = { id: user, login: `login-${user}` };
+    r.onMessage(u, parseCommand(text, u));
   };
   return { r, t, said, fb, say, setPaused: (p: boolean) => void (paused = p), cheers: () => cheers };
 }
@@ -124,5 +126,77 @@ describe("Responder", () => {
     expect(s.fb).toEqual([]);
     s.say("!help");
     expect(s.said).toEqual([REPLIES.help]);
+  });
+});
+
+describe("greeting", () => {
+  it("greets a new chatter once, with the fixed text and no name", () => {
+    const s = setup({ greet: true });
+    s.say("hello there", "a");
+    s.say("hello again", "a");
+    expect(s.said).toEqual([REPLIES.greet]);
+    expect(s.said.join()).not.toContain("login-");
+    expect(REPLIES.greet.startsWith("👋 Welcome to the guild hall!")).toBe(true);
+  });
+  it("greets on a command too, after the command's own answer", () => {
+    const s = setup({ greet: true });
+    s.say("!project", "a");
+    expect(s.said).toEqual(["🛠 Now in the hall: Demo · https://github.com/o/r", REPLIES.greet]);
+  });
+  it("counts a first !help or !about as greeted without an extra line", () => {
+    const s = setup({ greet: true });
+    s.say("!help", "a");
+    s.say("!about", "b");
+    s.t.now += 200_000;
+    s.say("hi", "a");
+    s.say("hi", "b");
+    expect(s.said).toEqual([REPLIES.help, REPLIES.about]);
+  });
+  it("greets at most once per 120 s; others in that time count as greeted", () => {
+    const s = setup({ greet: true });
+    s.say("hi", "a");
+    s.t.now += 119_000;
+    s.say("hi", "b");
+    s.t.now += 5_000;
+    s.say("hi", "b");
+    s.say("hi", "c");
+    expect(s.said).toEqual([REPLIES.greet, REPLIES.greet]);
+  });
+  it("does not greet while paused and keeps the person unwelcomed", () => {
+    const s = setup({ greet: true });
+    s.setPaused(true);
+    s.say("hi", "a");
+    expect(s.said).toEqual([]);
+    s.setPaused(false);
+    s.say("hi", "a");
+    expect(s.said).toEqual([REPLIES.greet]);
+  });
+  it("never greets ignored ids and is off by default", () => {
+    const s = setup({ greet: true, ignoreIds: ["boss", "bot"] });
+    s.say("hi", "boss");
+    s.say("hi", "bot");
+    expect(s.said).toEqual([]);
+    const off = setup();
+    off.say("hi", "x");
+    expect(off.said).toEqual([]);
+  });
+  it("remembers at most 5000 ids, oldest first", () => {
+    const s = setup({ greet: true });
+    for (let i = 0; i < 5001; i++) {
+      s.say("hi", `id${i}`);
+      s.t.now += 121_000;
+    }
+    expect(s.said).toHaveLength(5001);
+    s.say("hi", "id0"); // dropped from the list: greeted again
+    expect(s.said).toHaveLength(5002);
+    s.t.now += 121_000;
+    s.say("hi", "id5000"); // still remembered
+    expect(s.said).toHaveLength(5002);
+  });
+  it("answers !about with the fixed text", () => {
+    const s = setup();
+    s.say("!about");
+    expect(s.said).toEqual([REPLIES.about]);
+    expect(REPLIES.about).toContain("Nothing private is shown.");
   });
 });

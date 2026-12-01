@@ -8,7 +8,7 @@ const U = { id: "9", login: "viewer" };
 
 describe("parseCommand", () => {
   it("parses the five commands, case-insensitive, exact word", () => {
-    for (const n of ["help", "project", "pr", "cheer"]) {
+    for (const n of ["help", "about", "project", "pr", "cheer"]) {
       expect(parseCommand(`!${n.toUpperCase()}`, U)).toEqual({ name: n, arg: "", user: U });
     }
     expect(parseCommand("  !Help me please", U)?.name).toBe("help");

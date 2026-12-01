@@ -73,7 +73,7 @@ describe("chat config", () => {
       enabled: false,
       events: ["pr.opened", "pr.merged", "ci.finished"],
       min_gap_seconds: 30,
-      commands: { enabled: false, allow: ["help", "project", "pr", "cheer", "feedback"] },
+      commands: { enabled: false, greet: true, allow: ["help", "about", "project", "pr", "cheer", "feedback"] },
     });
     expect(StreamConfig.safeParse({ ...base, chat: { min_gap_seconds: 5 } }).success).toBe(false);
     expect(StreamConfig.safeParse({ ...base, chat: { events: ["commit.pushed"] } }).success).toBe(false);
@@ -167,7 +167,7 @@ const say = (b: ReturnType<typeof build>, text: string, user = "u1") =>
   });
 
 describe("chat commands in the app", () => {
-  const cmds = { enabled: true, commands: { enabled: true } };
+  const cmds = { enabled: true, commands: { enabled: true, greet: false } };
   const sent = (b: ReturnType<typeof build>) =>
     b.calls.filter((c) => c.url.endsWith("/chat/messages")).map((c) => JSON.parse(c.body).message as string);
 
@@ -190,7 +190,7 @@ describe("chat commands in the app", () => {
     say(b, "!feedback please add a SECRETIDEA", "e");
     await wait(100);
     expect(events.filter((t) => t === "viewer.cheered")).toHaveLength(1);
-    expect(sent(b)[0]).toBe("📯 Commands: !project · !pr · !cheer · !feedback <your idea>");
+    expect(sent(b)[0]).toBe("📯 Commands: !about · !project · !pr · !cheer · !feedback <your idea>");
     const file = path.join(b.d, "state", "feedback.ndjson");
     const line = JSON.parse(fs.readFileSync(file, "utf8").trim());
     expect(line.text).toBe("please add a SECRETIDEA");
@@ -198,6 +198,20 @@ describe("chat commands in the app", () => {
     expect(JSON.stringify(b.calls)).not.toContain("SECRETIDEA");
     expect(JSON.stringify(b.warns)).not.toContain("SECRETIDEA");
     expect(JSON.stringify(events)).not.toContain("SECRETIDEA");
+  });
+  it("greets a new chatter once through the real path, never the broadcaster", async () => {
+    const b = build({ chat: { enabled: true, commands: { enabled: true } } });
+    await b.app.start();
+    b.sockets[0]!.onmessage!({ data: JSON.stringify({ metadata: meta("session_welcome"), payload: { session: { id: "s1" } } }) });
+    b.app.gate.resume();
+    say(b, "hello", "42"); // the chat user (and broadcaster in the fixture)
+    say(b, "hello", "viewer1");
+    say(b, "hello again", "viewer1");
+    await wait(100);
+    const out = sent(b);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatch(/^👋 Welcome to the guild hall!/);
+    expect(out[0]).not.toContain("viewer1");
   });
   it("does not open a socket when commands are off or the app is not `run`", async () => {
     for (const o of [{ chat: { enabled: true } }, { chat: cmds, withChatFlag: false }]) {
