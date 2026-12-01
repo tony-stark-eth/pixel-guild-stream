@@ -172,8 +172,9 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Chat-Befehle: `!help`, `!project`, `!pr`, `!cheer`, `!feedback <Text>`.
   Feedback liegt in `state/feedback.ndjson` (lokal, 0600) und wird nie gezeigt.
 - Offen: Die Halle zeigt ein Projekt (fest per URL). Nächster Schritt ist eine
-  Regie, die zum aktivsten Projekt wechselt. Im Bild ist ein kleiner Mauszeiger
-  zu sehen (Chromium im Xvfb); beim nächsten Box-Neustart beheben.
+  Regie, die zum aktivsten Projekt wechselt. Der Mauszeiger in meinen
+  Belegbildern stammt nur vom Screenshot-Befehl; der Stream-Encoder läuft mit
+  `-draw_mouse 0`. Belegbilder künftig auch mit `-draw_mouse 0` aufnehmen.
 
 ## Kevins Wünsche vom 2026-12-01, 22:05 (er: "Du bist lead ich Steuer nur Ideen bei")
 
