@@ -25,7 +25,7 @@ const RANK: Record<string, number> = { run: 0, container: 1, git: 2, build: 3, t
  * "search". Higher wins among them.
  */
 const UTILITY_RANK: Record<string, number> = { read: 1, search: 2, write: 3, web: 4 };
-const NOISE = new Set(["echo", "printf", "true", "false", "sleep", "test", "[", "pwd", "date", "which", "wait", "type", "exit", "return", "source", "."]);
+const NOISE = new Set(["echo", "printf", "true", "false", "sleep", "test", "[", "pwd", "date", "which", "wait", "type", "exit", "return", "source", ".", "read", "local", "unset", "trap", "shift"]);
 const READ_BINS = new Set(["cat", "head", "tail", "less", "more", "wc", "ls", "tree", "stat", "file", "du", "df", "nl", "bat", "column", "sort", "uniq", "cut", "tr", "realpath", "basename", "dirname", "xxd", "od"]);
 const SEARCH_BINS = new Set(["grep", "egrep", "fgrep", "rg", "ag", "find", "fd", "jq", "yq", "awk", "diff", "comm", "locate"]);
 const WRITE_BINS = new Set(["mkdir", "cp", "mv", "touch", "tee", "chmod", "chown", "ln", "rm", "rmdir", "gio", "tar", "unzip", "zip", "gzip", "gunzip", "patch", "install", "truncate"]);
@@ -41,16 +41,54 @@ function baseName(token: string): string {
   return i >= 0 ? token.slice(i + 1) : token;
 }
 
+/** Shell keywords that only structure control flow; the body decides. */
+const KEYWORD_SKIP = new Set(["do", "then", "else", "elif", "{", "}", "(", ")", "!", "time", "if", "while", "until"]);
+/** Keywords whose whole segment is a header (`for x in a b`, `case $x in`). */
+const KEYWORD_HEADER = new Set(["for", "select", "case", "esac", "done", "fi", "function", "in"]);
+/** Verbs that, with a redirect into a real file, are just writing that file. */
+const REDIRECT_WRITERS = new Set([...NOISE, ...READ_BINS, ...SEARCH_BINS]);
+const FILE_REDIRECT = /(^|[^>&0-9<])[0-9]?>>?\s*[^\s&>|]/;
+
+/** Drops heredoc bodies, quoted strings and fd redirects so splitting stays honest. */
+function normalize(command: string): string {
+  const lines = command.split("\n");
+  const out: string[] = [];
+  let delim: string | null = null;
+  for (const line of lines) {
+    if (delim !== null) {
+      if (line.trim() === delim) delim = null;
+      continue;
+    }
+    out.push(line);
+    const m = /<<-?\s*(?:'([^']+)'|"([^"]+)"|\\?([A-Za-z_][A-Za-z0-9_]*))/.exec(line);
+    if (m !== null) delim = m[1] ?? m[2] ?? m[3] ?? null;
+  }
+  return out
+    .join("\n")
+    .replace(/'[^']*'|"[^"]*"/g, "Q")
+    .replace(/\$\(|`|\)/g, ";")
+    .replace(/[0-9]*>&[0-9-]*|&>>?\s*\S+|[0-9]*>>?\s*\/dev\/null/g, " ");
+}
+
 function segmentKind(segment: string): ToolKind | null {
   let tokens = segment.trim().split(/\s+/).filter((t) => t.length > 0);
+  while (tokens[0] !== undefined && KEYWORD_SKIP.has(tokens[0])) tokens = tokens.slice(1);
+  if (tokens[0] !== undefined && KEYWORD_HEADER.has(tokens[0])) return null;
+  if (tokens[0]?.startsWith("(") === true || tokens[0]?.startsWith("{") === true) {
+    tokens = [tokens[0].replace(/^[({]+/, ""), ...tokens.slice(1)].filter((t) => t.length > 0);
+  }
+  const redirectsToFile = FILE_REDIRECT.test(segment);
   // Strip env assignments, wrappers and their flags until the real verb.
   for (;;) {
     const t = tokens[0];
     if (t === undefined) return null;
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) {
       tokens = tokens.slice(1);
+    } else if (baseName(t) === "command" && (tokens[1] === "-v" || tokens[1] === "-V")) {
+      return null;
     } else if (WRAPPERS.has(baseName(t))) {
       tokens = tokens.slice(1);
+      if (baseName(t) === "rtk" && tokens[0] === "proxy") tokens = tokens.slice(1);
       while (tokens[0] !== undefined && (tokens[0].startsWith("-") || /^[0-9.]+[smhd]?$/.test(tokens[0]))) {
         tokens = tokens.slice(1);
       }
@@ -59,6 +97,7 @@ function segmentKind(segment: string): ToolKind | null {
   const verb = baseName(tokens[0] ?? "");
   if (verb === "") return null;
   if (verb === "cd" || verb === "pushd" || verb === "popd" || verb === "export" || verb === "set") return null;
+  if (redirectsToFile && REDIRECT_WRITERS.has(verb)) return "write";
   if (NOISE.has(verb)) return null;
   const sub = tokens[1] ?? "";
   const sub2 = tokens[2] ?? "";
@@ -123,7 +162,7 @@ function segmentKind(segment: string): ToolKind | null {
   }
   if (WEB_BINS.has(verb)) return "web";
   if (WRITE_BINS.has(verb)) return "write";
-  if (verb === "sed") return tokens.some((t) => /^-[a-zA-Z]*i/.test(t)) ? "write" : "search";
+  if (verb === "sed") return tokens.some((t) => /^-[a-zA-Z]*i/.test(t)) ? "write" : "read";
   if (SEARCH_BINS.has(verb)) return "search";
   if (READ_BINS.has(verb)) return "read";
   return "run";
@@ -131,7 +170,7 @@ function segmentKind(segment: string): ToolKind | null {
 
 export function classifyBash(command: string | undefined): ToolKind {
   if (command === undefined) return "run";
-  const segments = command.split(/&&|\|\||[;|\n&]/);
+  const segments = normalize(command).split(/&&|\|\||[;|\n&]/);
   let best: ToolKind = "run";
   let utility: ToolKind | null = null;
   let ranProgram = false;
