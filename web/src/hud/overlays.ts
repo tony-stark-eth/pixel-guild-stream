@@ -3,12 +3,14 @@
  * name tags and speech bubbles. Pure in its arguments.
  */
 import { C } from "../art/palette.ts";
-import { STATIONS, W } from "../layout.ts";
+import { STATIONS, TOP_BAND, W } from "../layout.ts";
 import type { ActorView, Ctx, DrawOverlays, StationId } from "../view.ts";
 import { X } from "../hall/colors.ts";
 import { FONT_PIXEL } from "./fonts.ts";
 import { teamHex, teamHexDark } from "../team.ts";
 import { box, fitText } from "./hud.ts";
+import { layoutTags } from "./tags.ts";
+import type { TagPlacement } from "./tags.ts";
 
 interface Rect {
   x: number;
@@ -150,20 +152,20 @@ function drawTag(ctx: Ctx, s: number, a: ActorView, r: Rect): void {
     let y = r.y;
     let w = r.w;
     let h = r.h;
-    if (team !== undefined) {
-      // team-coloured frame around the gold plate, so the project label stays readable
-      box(ctx, s, x, y, w, h, teamHexDark(team));
-      box(ctx, s, x + 0.5, y + 0.5, w - 1, h - 1, teamHex(team));
-      x += 1;
-      y += 1;
-      w -= 2;
-      h -= 2;
-    }
     box(ctx, s, x, y, w, h, C.goldDark);
-    box(ctx, s, x + 0.5, y + 0.5, w - 1, h - 1, C.gold);
-    box(ctx, s, x + 0.5, y + 0.5, w - 1, 1, C.glow);
-    box(ctx, s, x + 1.5, y + h / 2 - 1, 1.5, 2, C.goldDark);
-    box(ctx, s, x + w - 3, y + h / 2 - 1, 1.5, 2, C.goldDark);
+    if (team !== undefined) {
+      // the plate itself is in the team colour; the dark text stays readable on all six
+      box(ctx, s, x + 0.5, y + 0.5, w - 1, h - 1, teamHex(team));
+      box(ctx, s, x + 0.5, y + 0.5, w - 1, 1, "rgba(255,255,255,0.32)");
+      box(ctx, s, x + 0.5, y + h - 1.5, w - 1, 1, teamHexDark(team));
+      box(ctx, s, x + 1.5, y + h / 2 - 1, 1.5, 2, teamHexDark(team));
+      box(ctx, s, x + w - 3, y + h / 2 - 1, 1.5, 2, teamHexDark(team));
+    } else {
+      box(ctx, s, x + 0.5, y + 0.5, w - 1, h - 1, C.gold);
+      box(ctx, s, x + 0.5, y + 0.5, w - 1, 1, C.glow);
+      box(ctx, s, x + 1.5, y + h / 2 - 1, 1.5, 2, C.goldDark);
+      box(ctx, s, x + w - 3, y + h / 2 - 1, 1.5, 2, C.goldDark);
+    }
     ctx.fillStyle = C.text;
     textX = x + w / 2;
   } else {
@@ -183,22 +185,33 @@ function drawTag(ctx: Ctx, s: number, a: ActorView, r: Rect): void {
   ctx.fillText(a.label, textX * s, (r.y + r.h / 2) * s + 1);
 }
 
+function drawLeader(ctx: Ctx, s: number, a: ActorView, p: TagPlacement): void {
+  const cx = Math.min(p.box.x + p.box.w - 2, Math.max(p.box.x + 2, a.x));
+  const from = p.box.y + p.box.h;
+  const to = p.home.y + p.home.h;
+  ctx.globalAlpha = a.alpha * 0.7;
+  box(ctx, s, cx, from, 0.5, Math.max(0, to - from), a.team !== undefined ? teamHex(a.team) : "rgba(240,230,200,0.8)");
+  ctx.globalAlpha = a.alpha;
+}
+
 export const drawOverlays: DrawOverlays = (ctx, actors, hall, scale) => {
   const s = scale;
   ctx.save();
   for (const id of Object.keys(STATIONS) as StationId[]) drawSign(ctx, s, id, hall.stations[id]?.overflow ?? 0);
 
-  // back to front, left to right; a tag that would cover another moves up
+  // back to front, left to right; leads first; a tag that would cover another moves up
   const order = [...actors].filter((a) => a.alpha > 0.05).sort((a, b) => a.y - b.y || a.x - b.x);
-  const placed: Rect[] = [];
+  const placements = layoutTags(
+    order.map((a) => ({ id: a.id, lead: a.lead, box: tagRect(ctx, s, a), keep: a.lead || a.bubble !== null })),
+    TOP_BAND + 2,
+  );
+  const placed: Rect[] = [...placements.values()].map((p) => p.box);
   const tags = new Map<string, Rect>();
+  for (const [id, p] of placements) tags.set(id, p.box);
+  // thin lines from raised tags down to their figures
   for (const a of order) {
-    const r = tagRect(ctx, s, a);
-    for (let tries = 0; tries < 2 && placed.some((p) => hits(p, r)); tries++) r.y -= r.h + 1;
-    // in a dense crowd a tag that still finds no room is left out
-    if (!a.lead && !a.bubble && placed.some((p) => hits(p, r))) continue;
-    placed.push(r);
-    tags.set(a.id, r);
+    const p = placements.get(a.id);
+    if (p && p.level > 0) drawLeader(ctx, s, a, p);
   }
   for (const a of order) {
     const r = tags.get(a.id);
