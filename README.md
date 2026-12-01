@@ -37,3 +37,26 @@ oder `npm run ccstream -- <befehl>`.
   pausiert sofort und verwirft den Puffer.
 - `compose`: eine `docker-compose.yml` für den Container ausgeben (nur lesende
   Mounts der erlaubten Projekte).
+
+## Twitch-Chat-Herold
+
+`ccstream run` kann pro PR-Eröffnung, PR-Merge und CI-Ergebnis eine kurze
+Chatnachricht mit GitHub-Link senden (nur Projekte mit `repo`). Der Herold
+hängt hinter dem Gate: Verzögerung und Pause gelten auch für ihn, bei einer
+Pause wird die Warteschlange verworfen. Einschalten in `stream.config.yaml`:
+
+```yaml
+chat:
+  enabled: true
+  events: [pr.opened, pr.merged, ci.finished]
+  min_gap_seconds: 30
+  # env_file: .env.chat   # neben der Konfiguration, Rechte 0600, nie im Repository
+```
+
+Die Zugangsdaten stehen als `KEY=VALUE` in `env_file`: `TWITCH_CLIENT_ID`,
+`TWITCH_CHAT_USER_ID`, `TWITCH_CHAT_ACCESS_TOKEN`, `TWITCH_CHAT_REFRESH_TOKEN`,
+optional `TWITCH_BROADCASTER_ID` (Standard: der eigene Kanal). Fehlt etwas,
+läuft der Stream ohne Chat weiter. Bei HTTP 401 wird einmal erneuert und die
+neuen Token werden atomar in die Datei zurückgeschrieben. Mindestabstand
+`min_gap_seconds`, höchstens 5 wartende Nachrichten, gleiche Nachricht
+innerhalb von 10 Minuten nur einmal, ein Scanner-Treffer sendet nichts.

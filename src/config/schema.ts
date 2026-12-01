@@ -36,6 +36,20 @@ export const ProjectConfig = z.strictObject({
 });
 export type ProjectConfig = z.infer<typeof ProjectConfig>;
 
+export const ChatEventName = z.enum(["pr.opened", "pr.merged", "ci.finished"]);
+export type ChatEventName = z.infer<typeof ChatEventName>;
+
+/** Twitch chat herald. Secrets live in `env_file`, never in this file. */
+export const ChatConfig = z.strictObject({
+  enabled: z.boolean().default(false),
+  events: z.array(ChatEventName).min(1).default(["pr.opened", "pr.merged", "ci.finished"]),
+  /** Minimum seconds between two chat messages. */
+  min_gap_seconds: z.number().int().min(10).max(600).default(30),
+  /** KEY=VALUE file with the Twitch credentials. Relative paths are relative to the config file. */
+  env_file: z.string().min(1).optional(),
+});
+export type ChatConfig = z.infer<typeof ChatConfig>;
+
 export const StreamConfig = z.strictObject({
   projects: z.array(ProjectConfig).min(1).max(20),
   /** Path prefixes (after realpath) that are never streamed. Beats `projects`. */
@@ -70,5 +84,10 @@ export const StreamConfig = z.strictObject({
       poll_seconds: z.number().int().min(30).max(3600).default(60),
     })
     .default({ poll_seconds: 60 }),
+  chat: ChatConfig.default({
+    enabled: false,
+    events: ["pr.opened", "pr.merged", "ci.finished"],
+    min_gap_seconds: 30,
+  }),
 });
 export type StreamConfig = z.infer<typeof StreamConfig>;
