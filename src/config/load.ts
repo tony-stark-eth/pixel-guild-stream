@@ -94,6 +94,7 @@ export function loadConfig(file: string): LoadedConfig {
       slug: slugForPath(real),
       repo: p.repo ?? null,
       label: p.label,
+      ...(p.short === undefined ? {} : { short: p.short }),
       theme: p.theme,
       detail: p.detail,
       sessions: p.sessions,

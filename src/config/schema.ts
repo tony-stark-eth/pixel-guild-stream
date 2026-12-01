@@ -41,8 +41,8 @@ export type ProjectConfig = z.infer<typeof ProjectConfig>;
 export const ChatEventName = z.enum(["pr.opened", "pr.merged", "ci.finished", "session.exhausted"]);
 export type ChatEventName = z.infer<typeof ChatEventName>;
 
-export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "feedback"]);
-const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "feedback"] as const;
+export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"]);
+const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"] as const;
 
 export const DEFAULT_TITLE_TEMPLATE = "AI agents build software, live as a pixel guild | Now: {project} | Claude Code";
 

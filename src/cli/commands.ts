@@ -92,6 +92,7 @@ export function statusText(stateDir: string): string {
 
 export const pause = (stateDir: string): GateFile => writeGate(stateDir, true, "manual");
 export const resume = (stateDir: string): GateFile => writeGate(stateDir, false, "manual");
+export const closing = (stateDir: string): GateFile => writeGate(stateDir, true, "closing");
 export const panic = (stateDir: string): GateFile => writeGate(stateDir, true, "panic");
 
 export function composeText(loaded: LoadedConfig, configFile: string): string {

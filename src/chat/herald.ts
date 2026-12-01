@@ -7,13 +7,16 @@
  */
 import { scan } from "../redact/scanner.ts";
 import type { ChatEventName } from "../config/schema.ts";
-import type { StreamEvent } from "../events.ts";
+import type { PauseReason, StreamEvent } from "../events.ts";
 import { Backoff, isTransient } from "./backoff.ts";
 import type { SendResult } from "./twitch.ts";
 
 export const MAX_MESSAGE = 300;
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const MAX_QUEUE = 5;
 export const DEDUPE_MS = 10 * 60 * 1000;
+/** Gate pause reasons that end the day on stream and trigger the chronicle line (rule 32). */
+export const CHRONICLE_REASONS: readonly PauseReason[] = ["closing"];
 
 export interface HeraldProject {
   id: string;
@@ -44,7 +47,12 @@ function fit(prefix: string, title: string | undefined, suffix: string): string 
 }
 
 /** The chat line for an event, or null when this event type or project gets none. */
-export function buildMessage(event: StreamEvent, project: HeraldProject): string | null {
+export function buildMessage(event: StreamEvent, project: HeraldProject, bossAlive = false): string | null {
+  if (event.type === "ci.finished") {
+    // Rule 33: red CI brings the demon, the next green slays it. Fixed text and the config label only.
+    if (!event.ok) return `👹 A bug demon broke into the hall (${project.label}'s CI is red). Type !attack to help!`;
+    if (bossAlive) return `⚔️ The bug demon is slain! ${project.label}'s CI is green again.`;
+  }
   // Rule 28 needs no repository: it only names the project label.
   if (event.type === "session.exhausted") {
     return `🔮 ${project.label} ran out of mana. The guild rests until it recharges.`;
@@ -95,6 +103,14 @@ export class Herald {
   #dropped = 0;
   #stopped = false;
   #current: HeraldProject | null = null;
+  /** Projects whose last released CI was red (the scene shows a boss). */
+  readonly #boss = new Set<string>();
+  /** Counters since local midnight, from released events. */
+  #day = "";
+  #prs = 0;
+  #commits = 0;
+  #deeds = new Map<string, number>();
+  #chronicleDay = "";
   #lastPr: string | null = null;
   /** Messages the scanner refused. */
   blocked = 0;
@@ -137,8 +153,10 @@ export class Herald {
   /** Register with `app.onEvent`. */
   handle = (event: StreamEvent): void => {
     if (this.#stopped) return;
+    this.#count(event);
     if (event.type === "gate.paused") {
       this.#drop();
+      this.#chronicle(event.reason);
       return;
     }
     const rec = event as { project?: unknown; session?: unknown };
@@ -146,7 +164,12 @@ export class Herald {
     // Session and tool events carry a session; GitHub events do not.
     if (project && typeof rec.session === "string") this.#current = project;
     if (!this.#events.has(event.type) || !project) return;
-    const message = buildMessage(event, project);
+    const bossAlive = event.type === "ci.finished" && this.#boss.has(project.id);
+    if (event.type === "ci.finished") {
+      if (event.ok) this.#boss.delete(project.id);
+      else this.#boss.add(project.id);
+    }
+    const message = buildMessage(event, project, bossAlive);
     if (message === null) return;
     if (scan(message, this.#blocklist)) {
       this.blocked++;
@@ -155,6 +178,46 @@ export class Herald {
     if (event.type === "pr.opened" || event.type === "pr.merged") this.#lastPr = message;
     this.#enqueue(message, true);
   };
+
+  #dayKey(): string {
+    const d = new Date(this.#now());
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+
+  #count(event: StreamEvent): void {
+    const key = this.#dayKey();
+    if (key !== this.#day) {
+      this.#day = key;
+      this.#prs = 0;
+      this.#commits = 0;
+      this.#deeds = new Map();
+    }
+    if (event.type === "pr.merged") this.#prs++;
+    else if (event.type === "commit.pushed") this.#commits += event.count;
+    else if (event.type === "tool.started") this.#deeds.set(event.project, (this.#deeds.get(event.project) ?? 0) + 1);
+  }
+
+  /** Rule 32: once per local day, when the guild goes away. Fixed text, numbers and config labels. */
+  #chronicle(reason: PauseReason): void {
+    if (!CHRONICLE_REASONS.includes(reason)) return;
+    const key = this.#dayKey();
+    if (this.#chronicleDay === key || this.#day !== key) return;
+    let deeds = 0;
+    let busiest: string | null = null;
+    let best = 0;
+    for (const [id, n] of this.#deeds) {
+      deeds += n;
+      const label = this.#projects.get(id)?.label;
+      if (label !== undefined && n > best) {
+        best = n;
+        busiest = label;
+      }
+    }
+    if (deeds === 0 && this.#prs === 0 && this.#commits === 0) return;
+    this.#chronicleDay = key;
+    const tail = busiest === null ? "" : ` Busiest: ${busiest}.`;
+    this.say(`📜 Chronicle of the day: ${plural(this.#prs, "PR")} merged, ${plural(this.#commits, "commit")}, ${plural(deeds, "deed")}.${tail}`);
+  }
 
   /** A fixed reply to a chat command: same scan, queue and gap, no 10-minute dedupe. */
   say(message: string): void {

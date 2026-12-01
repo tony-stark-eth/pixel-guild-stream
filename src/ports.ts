@@ -20,6 +20,7 @@ export interface ResolvedProject {
   slug: string;
   repo: string | null;
   label: string;
+  short?: string;
   theme: string;
   detail: DetailLevel;
   sessions: SessionPolicy;

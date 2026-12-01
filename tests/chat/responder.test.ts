@@ -11,9 +11,10 @@ function setup(over: { allow?: CommandName[]; project?: { label: string; repo: s
   const said: string[] = [];
   const fb: { ts: number; user: string; text: string }[] = [];
   let cheers = 0;
+  let attacks = 0;
   let paused = false;
   const r = new Responder({
-    allow: over.allow ?? ["help", "about", "project", "pr", "commit", "cheer", "feedback"],
+    allow: over.allow ?? ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"],
     herald: {
       say: (m) => void said.push(m),
       currentProject: over.project === undefined ? { label: "Demo", repo: "o/r" } : over.project,
@@ -25,6 +26,7 @@ function setup(over: { allow?: CommandName[]; project?: { label: string; repo: s
     ...(over.ignoreIds ? { ignoreIds: over.ignoreIds } : {}),
     isPaused: () => paused,
     cheer: () => void cheers++,
+    attack: () => void attacks++,
     feedback: new FeedbackStore("/s", {
       countLines: () => 0,
       append: (_f, line) => void fb.push(JSON.parse(line)),
@@ -36,8 +38,37 @@ function setup(over: { allow?: CommandName[]; project?: { label: string; repo: s
     const u = { id: user, login: `login-${user}` };
     r.onMessage(u, parseCommand(text, u));
   };
-  return { r, t, said, fb, say, setPaused: (p: boolean) => void (paused = p), cheers: () => cheers };
+  return { r, t, said, fb, say, setPaused: (p: boolean) => void (paused = p), cheers: () => cheers, attacks: () => attacks };
 }
+
+describe("Responder !attack", () => {
+  it("emits silently, 10 s per user, at most one per second overall", () => {
+    const s = setup();
+    s.say("!attack", "a");
+    s.say("!attack", "b"); // same instant: global limit
+    expect(s.attacks()).toBe(1);
+    s.t.now += 1000;
+    s.say("!attack", "b");
+    expect(s.attacks()).toBe(2);
+    s.t.now += 1000;
+    s.say("!attack", "a"); // 2 s since a's last: per-user limit
+    expect(s.attacks()).toBe(2);
+    s.t.now += 8000;
+    s.say("!attack", "a");
+    expect(s.attacks()).toBe(3);
+    expect(s.said).toEqual([]);
+  });
+  it("is silent while paused and when not allowed", () => {
+    const s = setup();
+    s.setPaused(true);
+    s.say("!attack");
+    expect(s.attacks()).toBe(0);
+    const t = setup({ allow: ["help"] });
+    t.say("!attack");
+    expect(t.attacks()).toBe(0);
+    expect(t.said).toEqual([]);
+  });
+});
 
 describe("Responder", () => {
   it("answers the fixed texts", () => {

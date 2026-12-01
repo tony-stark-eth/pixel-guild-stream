@@ -71,6 +71,8 @@ export const TitleLabel = z.string().min(1).max(140);
 export const PauseReason = z.enum([
   "startup",
   "manual",
+  /** End of the day (`ccstream closing`, rule 32): doors close, chronicle card and chat line. */
+  "closing",
   "panic",
   "unknown-entry-type",
   "unknown-version",

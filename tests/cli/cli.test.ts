@@ -52,6 +52,13 @@ describe("gate commands", () => {
     expect(c.statusText(l.stateDir)).toMatch(/paused \(reason: panic/);
   });
 
+  it("closing writes a pause with reason closing", () => {
+    const { l } = setup();
+    c.closing(l.stateDir);
+    expect(JSON.parse(fs.readFileSync(path.join(l.stateDir, "gate.json"), "utf8"))).toMatchObject({ paused: true, reason: "closing" });
+    expect(c.statusText(l.stateDir)).toMatch(/paused \(reason: closing/);
+  });
+
   it("reads the file the running gate writes when it opens itself (reason null)", () => {
     const { l } = setup();
     fs.mkdirSync(l.stateDir, { recursive: true });

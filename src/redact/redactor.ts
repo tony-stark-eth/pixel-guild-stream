@@ -274,6 +274,7 @@ export class Redactor implements FactRedactor {
     const projects = this.#opts.projects.map((p) => ({
       id: p.id,
       label: p.label,
+      ...(p.short === undefined ? {} : { short: p.short }),
       theme: p.theme,
       goals: p.goals.map((g) => (g.due === undefined ? { text: g.text } : { text: g.text, due: g.due })),
     }));

@@ -273,3 +273,16 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   - Nur Encoder-Änderungen brauchen einen Box-Neustart: offline und nach Rückfrage.
 - Nächster Schritt: Plan für Unterhaltung und Optik als Artifact, dann auf
   Kevins Entscheidung warten.
+
+## Entscheidungen Kevin 2026-12-01, 23:35 (Plan-Artifact https://claude.ai/artifact/XXg5fHCUNh2TXS5YV4scbk)
+
+- Stream-Titel ist an (`chat.title.enabled: true` lokal), geprüft auf Twitch.
+- Jetzt bauen: Etappe 1 (Regeln 30–32: Menge ordnen, Ticker nie leer, Tore auf/zu
+  plus Tageschronik, Kurznamen) und Etappe 2 (Regeln 33–35: Bosskampf, Kamera, Ränge).
+- Bosskampf: bei **jedem** roten CI auslösen; `!attack` als sichtbare
+  Zuschauer-Aktion animieren (Geschoss in der Halle, ohne Namen).
+- Besucher (U2): nur Farbe und „Reisender“, keine Twitch-Namen im Bild.
+- Wetten (U3): Gildenmünzen und Twitch-Vorhersagen. Twitch-Vorhersagen gehen erst
+  mit Affiliate-Status (broadcaster_type ist leer); bis dahin nur Münzen.
+- Musik (O6): ja, direkt einbauen (−23 LUFS, leiser bei Effekten).
+- poe.head/poe.tail unter /tmp gelöscht.

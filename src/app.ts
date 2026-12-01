@@ -226,6 +226,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         herald,
         isPaused: () => gate.paused,
         cheer: () => deliver({ type: "viewer.cheered", ts: now() }),
+        attack: () => deliver({ type: "viewer.attacked", ts: now() }),
         feedback: new FeedbackStore(options.stateDir ?? loaded.stateDir),
         now,
         warn,

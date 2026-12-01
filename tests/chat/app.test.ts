@@ -77,7 +77,7 @@ describe("chat config", () => {
       enabled: false,
       events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],
       min_gap_seconds: 30,
-      commands: { enabled: false, greet: true, greet_lurkers: true, allow: ["help", "about", "project", "pr", "commit", "cheer", "feedback"] },
+      commands: { enabled: false, greet: true, greet_lurkers: true, allow: ["help", "about", "project", "pr", "commit", "cheer", "attack", "feedback"] },
       title: {
         enabled: false,
         template: "AI agents build software, live as a pixel guild | Now: {project} | Claude Code",
@@ -241,7 +241,7 @@ describe("chat commands in the app", () => {
     say(b, "!feedback please add a SECRETIDEA", "e");
     await wait(100);
     expect(events.filter((t) => t === "viewer.cheered")).toHaveLength(1);
-    expect(sent(b)[0]).toBe("📯 Commands: !about · !project · !pr · !commit · !cheer · !feedback <your idea>");
+    expect(sent(b)[0]).toBe("📯 Commands: !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea>");
     const file = path.join(b.d, "state", "feedback.ndjson");
     const line = JSON.parse(fs.readFileSync(file, "utf8").trim());
     expect(line.text).toBe("please add a SECRETIDEA");
