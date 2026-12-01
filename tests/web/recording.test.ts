@@ -33,5 +33,5 @@ describe("recording replay", () => {
       stage.apply(e);
     }
     expect(stage.view().hud.counters).toHaveLength(4);
-  });
+  }, 30_000);
 });

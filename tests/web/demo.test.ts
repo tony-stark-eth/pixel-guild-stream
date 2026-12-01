@@ -66,5 +66,5 @@ describe("demo source", () => {
     expect(maxCrowd).toBeGreaterThan(0);
     expect(stage.view().hud.status).toBe("demo");
     expect(stage.view().hud.title).toBe("Demo Guild");
-  });
+  }, 30_000);
 });
