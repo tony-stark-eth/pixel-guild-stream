@@ -44,21 +44,36 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Schwächen laut Grafik-Agents: offenes Buch wirkt aus der Ferne wie ein
   Kästchen, Jubel-Mund kaum sichtbar, Gildenmeister ohne echte Gehanimation,
   Truhen- und Boten-Effekt klein, nur das Thema `forge`.
-- Status-Tafel zeigt "LIVE · delayed" ohne Sekunden (der Snapshot kennt die
-  Verzögerung nicht).
 - Die Aufzeichnung `poe2-probe.ndjson` ist älter als die Meldung des
   Lead-Modells; dort heißt der Gildenmeister "Lead". Neu aufnehmen.
 
+## Ton (M3, vorgezogen)
+
+- Stand: WebAudio nur aus `FrameView`, keine Audiodateien; `web/src/audio/`,
+  Klangbogen `web/sound.html`, Beschreibung und Messbefehle in `docs/ton.md`.
+  Parameter `sound=off`, `music=<0..1>`, `sfx=<0..1>`.
+- Gemessen: rund -21 LUFS, Spitze -4 dBTP (Ziel war -16). In OBS die
+  Browserquelle um 4 bis 5 dB anheben oder `MIX.master` erhöhen.
+- Ungeprüft: ob es gefällt (Kevin muss hören), Synchronität von Bild und
+  Ton, Autoplay in OBS, Musik über 30 Minuten.
+- Verdacht auf Störendes: Fehlschlag-Klopfen häufig, Hammer und Schwert im
+  festen Takt von 0,9 s, Knister-Spitzen, Sägezahn-Fanfare.
+- Aufnahmen über Playwright legen Downloads bis zum Schließen in `/tmp` ab;
+  Browser nach jeder Reihe schließen. Temporäres nach
+  `~/.cache/claude-tmp/cc-session-visualize-stream/` oder `/dev/shm`.
+
 ## Offen aus M1
 
-- `agent.finished` fehlt für die meisten Agents (14 von 201 im Probelauf),
-  vermutlich Hintergrund-Agents. Der Renderer fängt es ab; im Event-Kern
-  nachziehen.
+- `agent.finished`: Der Parser erkennt beide bekannten Enden (60 von 198
+  Agents im Probelauf). Die übrigen sind fast alle Team-Agents (129); sie
+  melden nur "idle", nie ein Ende. Lösung seit M3: Zeitgrenze
+  `agent_quiet_seconds` (Standard 600, mit offenem Werkzeugaufruf das
+  Dreifache), neue Aktivität holt den Agent zurück. 9 Agents ohne Ende sind
+  keine Team-Agents und ungeklärt.
 - Container-Image nie gebaut (vor dem ersten echten Stream nötig).
 - `record` lieferte einmal eine leere Datei, Ursache unklar.
 - GitHub-Ereignisse nur gegen eine nachgebaute API getestet.
 - Ältere Transkripte (2.1.92) ohne Marker für menschliche Eingaben.
-- `session.ended` nach 30 Minuten ist fest verdrahtet.
 
 ## M3: Plan (Live-Betrieb)
 
@@ -70,13 +85,17 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 3. Ergebniskarten groß: PR gemergt mit Titel und Zahlen, CI rot.
 4. Live-Probe: `ccstream run` einen Abend lang mit freigegebener Session,
    lokal aufzeichnen (OBS oder `MediaRecorder`), Lecksuche im Bild.
-5. Event-Kern: `agent.finished` für Hintergrund-Agents, Verzögerung im
-   Snapshot, `endedSeconds` in die Konfiguration.
+5. Erledigt (Branch `m3-live`): Verzögerung im Snapshot und im HUD
+   ("LIVE · 30s delay"), `ended_seconds` und `agent_quiet_seconds` in der
+   Konfiguration.
+6. Ton (vorgezogen aus M4, Kevin fragte am 2026-12-01 danach): siehe
+   `docs/ton.md`.
 
 ## Offene Entscheidungen (Kevin)
 
 - Detailstufe je Projekt (Vorschlag `labels`).
-- Gefällt die Richtung des Looks nach dem Clip, oder verspielter/edler?
+- Look: am 2026-12-01 "passt für den Anfang". Klingt der Ton angenehm?
+  (Ich kann nur messen, nicht hören.)
 
 ## Verweise
 

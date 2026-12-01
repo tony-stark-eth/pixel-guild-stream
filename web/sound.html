@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sound sheet</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px 32px;
+        background: #1b1410;
+        color: #ead9a8;
+        font: 16px/1.4 ui-monospace, monospace;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: #c9b47c;
+      }
+      h2 {
+        font-size: 14px;
+        margin: 20px 0 8px;
+        color: #f0c040;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      button {
+        font: inherit;
+        padding: 8px 14px;
+        background: #4a2f1b;
+        color: #ead9a8;
+        border: 2px solid #7a4e2c;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #6b4226;
+      }
+      button.on {
+        background: #b8892f;
+        color: #1b1410;
+      }
+      label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-right: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Guild hall: sound sheet</h1>
+    <p>Everything is synthesised in the browser. Click a sound; switch the beds and the music on and off.</p>
+    <div id="sheet"></div>
+    <script type="module" src="/src/sound-preview.ts"></script>
+  </body>
+</html>
