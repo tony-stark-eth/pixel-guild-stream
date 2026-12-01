@@ -24,7 +24,7 @@ export const LANES = [240, 262, 284] as const;
 /** Figure frame: 32×48, anchor between the feet at (16, 46). Body about 12×30, hats above. */
 export const FIGURE = { w: 32, h: 48, ax: 16, ay: 46 } as const;
 
-export const WALK_SPEED = 70; // logical px per second
+export const WALK_SPEED = 100; // logical px per second
 
 export interface Point {
   x: number;
@@ -150,6 +150,17 @@ export const STATIONS: Record<StationId, StationLayout> = {
     ],
   },
 };
+
+/**
+ * Where resting guild members stand when the table is full: around the cat
+ * and the fire, on the middle lane.
+ */
+export const REST: readonly Point[] = [
+  { x: 306, y: 266 },
+  { x: 348, y: 268 },
+  { x: 282, y: 268 },
+  { x: 258, y: 270 },
+];
 
 /** Fixed prop anchors that both the hall painter and the effects need. */
 export const PROPS = {

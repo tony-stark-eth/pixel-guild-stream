@@ -74,8 +74,9 @@ Station und Gegenstand je Werkzeugart: `STATION_FOR_TOOL`, `ITEM_FOR_TOOL`.
    ersten drei den Umweg.
 3. **Arbeit.** `tool.started` setzt das Ziel: freier Platz der Station. Unterwegs
    gewinnt das jüngste Ziel. Angekommen: Pose `work` mit Gegenstand, mindestens
-   1,5 s, auch wenn `tool.finished` schon da ist. Während der Mindestzeit wird
-   höchstens ein nächstes Ziel vorgemerkt (das jüngste).
+   3 s, auch wenn `tool.finished` schon da ist. Ein weiterer Aufruf an derselben
+   Station verlängert nur. Während der Mindestzeit wird höchstens ein nächstes
+   Ziel vorgemerkt (das jüngste).
 4. **Dateiname.** Trägt `tool.started` ein `file`, zeigt die Figur am Platz
    2,5 s eine `file`-Blase.
 5. **Fehlschlag.** `tool.finished` mit `ok: false`: `fail`-Blase für 1 s.
@@ -83,17 +84,21 @@ Station und Gegenstand je Werkzeugart: `STATION_FOR_TOOL`, `ITEM_FOR_TOOL`.
 6. **Denken.** `thinking`: Blase `think`, Pose `think` wenn die Figur nicht
    arbeitet; Dauer 1,5 s bis 4 s.
 7. **Leerlauf.** Ohne offenen Aufruf: 2 s stehen, dann geht der Lead ans Pult
-   (`desk.slots[0]`), andere setzen sich an den Tisch (`sit`), solange Plätze
-   frei sind; sonst bleiben sie stehen.
+   (`desk.slots[0]`). Andere ruhen: am Tisch sitzen (`sit`), sonst an einem
+   `REST`-Platz stehen. Ein neuer Aufruf holt sie zurück an die Arbeit.
 8. **Volle Station.** Sind alle Plätze belegt, wird der Agent nicht gezeichnet
    und zählt als `overflow` der Station (Schild zeigt `+N`).
 9. **Menge.** Höchstens 16 Figuren im Bild. Vorrang: Leads, Agents mit offenem
-   Aufruf, dann die zuletzt aktiven. Der Rest steht in `hud.crowd`.
-10. **Abgang.** `agent.finished`: zum Pult, `ok`- oder `fail`-Blase, dann zur
-    Tür und ausblenden. Ohne Ereignis seit 90 s (geteilt durch `pace`) und
-    ohne offenen Aufruf: stiller Abgang zur Tür. Mit offenem Aufruf nach
-    15 Minuten (geteilt durch `pace`). Grund: `agent.finished` fehlt in echten
-    Daten oft (14 von 201).
+   Aufruf, dann die zuletzt aktiven, Bewohner zuletzt. Der Rest steht in `hud.crowd`.
+10. **Bewohner statt Abgang.** Die Halle soll bewohnt wirken (Messung am
+    Probelauf: sonst sind 70 % der Bilder fast leer). `agent.finished`: zum
+    Pult, `ok`- oder `fail`-Blase, danach ruht die Figur als Bewohner (Regel 7).
+    Ebenso, wer 90 s (geteilt durch `pace`) ohne Ereignis und ohne offenen
+    Aufruf ist, oder 15 Minuten (geteilt durch `pace`) mit offenem Aufruf.
+    Bewohner gehen erst zur Tür, wenn es mehr als 8 sind (der älteste zuerst)
+    oder nach 10 Minuten Ruhe (geteilt durch `pace`). Ein Ereignis für einen
+    Bewohner macht ihn wieder zum Arbeiter. Grund für die Fristen:
+    `agent.finished` fehlt in echten Daten oft (14 von 201).
 11. **Nachricht.** `message.sent`: Effekt `courier` vom Absender zum Empfänger;
     ohne Empfänger zur Tür. Ist der Absender nicht im Bild: kein Effekt.
 12. **Auftrag.** `order.received`: Effekt `order`, `hall.notes` plus eins
