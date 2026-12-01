@@ -572,6 +572,16 @@ describe("rule 15: calm", () => {
   });
 });
 
+describe("snapshot delay", () => {
+  it("reaches the HUD only when the snapshot carries it", () => {
+    const st = mk();
+    st.apply({ type: "snapshot", ts: T0, paused: false, projects: [], sessions: [] });
+    expect(st.view().hud.delaySeconds).toBeUndefined();
+    st.apply({ type: "snapshot", ts: T0, paused: false, projects: [], sessions: [], delay: 30 });
+    expect(st.view().hud.delaySeconds).toBe(30);
+  });
+});
+
 describe("rule 16: pause", () => {
   it("clears the hall at once on offline, pause and snapshot with paused", () => {
     const st = mk();

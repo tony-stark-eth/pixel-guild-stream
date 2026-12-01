@@ -37,6 +37,11 @@ never_exact:
 # transcripts_dir: ~/.claude/projects
 # state_dir: ./state            # relative to this file
 delay_seconds: 30
+# Seconds without activity until a session.ended event (60..86400).
+# ended_seconds: 1800
+# Seconds without activity until an agent counts as finished (60..86400).
+# Team agents never report an end; this is how they leave the hall.
+# agent_quiet_seconds: 600
 listen:
   host: 127.0.0.1
   port: 4780

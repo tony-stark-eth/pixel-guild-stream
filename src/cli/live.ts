@@ -166,13 +166,15 @@ export async function runReplay(loaded: LoadedConfig, opts: LiveOptions): Promis
   if (!opts.file) throw new Error("replay needs a file");
   if (!(opts.speed > 0)) throw new Error("--speed must be a positive number");
   const events = readRecording(opts.file).filter((e) => e.type !== "snapshot" && !e.type.startsWith("gate."));
-  const gate = new Gate({ stateDir: loaded.stateDir, delaySeconds: opts.delay ?? loaded.config.delay_seconds });
+  const delay = Math.min(600, Math.max(0, Math.trunc(opts.delay ?? loaded.config.delay_seconds)));
+  const gate = new Gate({ stateDir: loaded.stateDir, delaySeconds: delay });
   const snapshot = (): Snapshot => ({
     type: "snapshot",
     ts: Date.now(),
     paused: gate.paused,
     projects: loaded.projects.map((p) => ({ id: p.id, label: p.label, theme: p.theme, goals: p.goals.map((g) => (g.due === undefined ? { text: g.text } : { text: g.text, due: g.due })) })),
     sessions: [],
+    delay,
   });
   const server = new StreamServer({ host: loaded.config.listen.host, port: loaded.config.listen.port, snapshot });
   gate.onRelease((e) => server.send(e));

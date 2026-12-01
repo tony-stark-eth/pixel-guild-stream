@@ -50,6 +50,10 @@ export const StreamConfig = z.strictObject({
   delay_seconds: z.number().int().min(0).max(600).default(30),
   /** Seconds without activity until a session counts as idle. */
   idle_seconds: z.number().int().min(10).max(3600).default(120),
+  /** Seconds without activity until a session counts as ended. */
+  ended_seconds: z.number().int().min(60).max(86400).default(1800),
+  /** Seconds without activity until an agent counts as finished. */
+  agent_quiet_seconds: z.number().int().min(60).max(86400).default(600),
   /** WebSocket endpoint for the renderer. Loopback only. */
   listen: z
     .strictObject({

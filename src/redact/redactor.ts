@@ -13,6 +13,12 @@ export interface RedactorOptions {
   idleSeconds: number;
   /** Seconds without facts before a session ends. Default 1800. */
   endedSeconds?: number;
+  /**
+   * Seconds without activity before an agent counts as finished. Team agents
+   * never report an end, so this is their only one. Default 600. An agent with
+   * a tool call still open gets three times as long. Activity revives it.
+   */
+  agentQuietSeconds?: number;
   raise: RaiseAnomaly;
 }
 
@@ -30,6 +36,8 @@ interface AgentEntry {
   tool: ToolKind | undefined;
   currentCall: string | undefined;
   finished: boolean;
+  /** Timestamp of the agent's last fact. */
+  lastSeen: number;
 }
 
 interface SessionEntry {
@@ -186,6 +194,7 @@ export class Redactor implements FactRedactor {
   tick(now: number): StreamEvent[] {
     const out: unknown[] = [];
     const endedMs = (this.#opts.endedSeconds ?? 1800) * 1000;
+    const quietMs = (this.#opts.agentQuietSeconds ?? 600) * 1000;
     for (const s of this.#sessions.values()) {
       if (s.ended) continue;
       const base = { project: s.project.id, session: s.alias };
@@ -195,6 +204,14 @@ export class Redactor implements FactRedactor {
         s.orderPending = false;
         out.push({ type: "session.ended", ts: Math.max(0, now), ...base });
         continue;
+      }
+      for (const [id, a] of s.agents) {
+        if (id === null || a.finished) continue;
+        if (now - a.lastSeen < (a.currentCall === undefined ? quietMs : quietMs * 3)) continue;
+        a.finished = true;
+        a.tool = undefined;
+        a.currentCall = undefined;
+        out.push({ type: "agent.finished", ts: Math.max(0, now), ...base, agent: a.ref, ok: null });
       }
       if (s.active && now - s.lastSeen >= this.#opts.idleSeconds * 1000) {
         s.active = false;
@@ -277,7 +294,7 @@ export class Redactor implements FactRedactor {
   }
 
   #lead(): AgentEntry {
-    return { ref: "lead", model: "other", kind: "lead", depth: 0, parent: undefined, tool: undefined, currentCall: undefined, finished: false };
+    return { ref: "lead", model: "other", kind: "lead", depth: 0, parent: undefined, tool: undefined, currentCall: undefined, finished: false, lastSeen: 0 };
   }
 
   #spawned(s: SessionEntry, a: AgentEntry, ts: number): unknown {
@@ -307,10 +324,11 @@ export class Redactor implements FactRedactor {
       const n = (s.familyCounts.get(label) ?? 0) + 1;
       s.familyCounts.set(label, n);
       s.agentCount += 1;
-      a = { ref: `${label}-${n}`, model: family, kind: "custom", depth: 1, parent: "lead", tool: undefined, currentCall: undefined, finished: false };
+      a = { ref: `${label}-${n}`, model: family, kind: "custom", depth: 1, parent: "lead", tool: undefined, currentCall: undefined, finished: false, lastSeen: ts };
       s.agents.set(id, a);
       if (announce && id !== null) out.push(this.#spawned(s, a, ts));
     }
+    a.lastSeen = Math.max(a.lastSeen, ts);
     return a;
   }
 

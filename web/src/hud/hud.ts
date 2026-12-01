@@ -10,12 +10,13 @@ import { FLOOR_BOTTOM, H, TOP_BAND, W } from "../layout.ts";
 import type { Ctx, DrawHud, HudView, LinkStatus } from "../view.ts";
 import { X } from "../hall/colors.ts";
 import { FONT_PIXEL, FONT_SERIF } from "./fonts.ts";
+import { STATUS_TEXT, statusText } from "./status-text.ts";
 
 /** Fixed words of the HUD. Everything else on screen comes from HudView. */
 export const HUD_TEXT = {
   goal: "Goal",
   due: "due",
-  status: { live: "LIVE · delayed", demo: "DEMO", paused: "PAUSED", offline: "OFFLINE" } satisfies Record<LinkStatus, string>,
+  status: STATUS_TEXT,
   crowd: (n: number): string => `+${n} in the courtyard`,
   restingTitle: "The guild is resting",
   restingPaused: "The stream is paused. Back soon.",
@@ -140,8 +141,8 @@ function drawTitle(ctx: Ctx, hud: HudView, t: number, s: number): void {
 
 // ── status seal ─────────────────────────────────────────────────────────────
 
-function drawStatus(ctx: Ctx, status: LinkStatus, t: number, s: number): void {
-  const text = HUD_TEXT.status[status];
+function drawStatus(ctx: Ctx, status: LinkStatus, delaySeconds: number | undefined, t: number, s: number): void {
+  const text = statusText(status, delaySeconds);
   ctx.font = `700 ${fpx(14, s)}px ${FONT_PIXEL}`;
   const tw = Math.ceil(ctx.measureText(text).width / s);
   const sealX = W - 20;
@@ -368,7 +369,7 @@ export const drawHud: DrawHud = (ctx, hud, t, scale) => {
   if (resting) drawCurtain(ctx, hud.status, t, scale);
   else drawCrowd(ctx, hud.crowd, scale);
   drawTitle(ctx, hud, t, scale);
-  drawStatus(ctx, hud.status, t, scale);
+  drawStatus(ctx, hud.status, hud.delaySeconds, t, scale);
   drawTicker(ctx, hud, scale);
   drawCounters(ctx, hud, scale);
   ctx.restore();

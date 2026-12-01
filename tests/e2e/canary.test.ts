@@ -220,6 +220,9 @@ describe("canary pipeline", () => {
     expect(app.gate.paused).toBe(false);
   });
 
+  it("reports the effective gate delay in the snapshot", () => {
+    expect(app.snapshot().delay).toBe(0);
+  });
   it("shows exactly one session alias", () => {
     const aliases = new Set(events.flatMap((e) => ("session" in e ? [e.session] : [])));
     expect([...aliases]).toEqual(["s1"]);

@@ -76,3 +76,25 @@ describe("loadConfig", () => {
     expect(() => loadConfig(writeConfig(d, { projects: [] }))).toThrow(/invalid config/);
   });
 });
+
+describe("ended_seconds", () => {
+  const cfg = (extra: Record<string, unknown>) => {
+    const a = mk("a");
+    return loadConfig(writeConfig(d, { projects: [proj("a", a)], transcripts_dir: d, ...extra }));
+  };
+  it("defaults to 30 minutes", () => {
+    expect(cfg({}).config.ended_seconds).toBe(1800);
+  });
+  it("has an agent timeout of 10 minutes by default, 60..86400", () => {
+    expect(cfg({}).config.agent_quiet_seconds).toBe(600);
+    expect(cfg({ agent_quiet_seconds: 60 }).config.agent_quiet_seconds).toBe(60);
+    expect(() => cfg({ agent_quiet_seconds: 59 })).toThrow();
+  });
+  it("accepts 60..86400 and rejects the rest", () => {
+    expect(cfg({ ended_seconds: 60 }).config.ended_seconds).toBe(60);
+    expect(cfg({ ended_seconds: 86400 }).config.ended_seconds).toBe(86400);
+    expect(() => cfg({ ended_seconds: 59 })).toThrow();
+    expect(() => cfg({ ended_seconds: 86401 })).toThrow();
+    expect(() => cfg({ ended_seconds: 90.5 })).toThrow();
+  });
+});

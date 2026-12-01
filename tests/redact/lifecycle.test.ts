@@ -49,4 +49,24 @@ describe("Redactor lifecycle", () => {
     expect(back[0]).toEqual({ type: "session.started", ts: 400_000, project: "proj", session: "s1" });
     expect(r.snapshot(400_001, false).sessions[0]!.agents.map((a) => a.agent)).toEqual(["lead"]);
   });
+  it("finishes a quiet agent, never the lead, and revives it on activity", () => {
+    const r = new Redactor({ projects: [project], tracked: { get: () => null }, blocklist: [], idleSeconds: 60, agentQuietSeconds: 100, raise: () => {} });
+    r.push({ ...o(1000, null), kind: "seen", cwd: ROOT, version: null });
+    const ref = (r.push(meta(1000, "a1"))[0] as { agent: string }).agent;
+    expect(types(r.tick(1000 + 99_000))).not.toContain("agent.finished");
+    const done = r.tick(1000 + 100_000).filter((e) => e.type === "agent.finished");
+    expect(done).toEqual([{ type: "agent.finished", ts: 101_000, project: "proj", session: "s1", agent: ref, ok: null }]);
+    expect(r.tick(1000 + 500_000).filter((e) => e.type === "agent.finished")).toEqual([]);
+    expect(r.snapshot(600_000, false).sessions[0]!.agents.map((a) => a.agent)).toEqual(["lead"]);
+    const again = r.push({ ...o(700_000, "a1"), kind: "assistant", model: "haiku", thinkingMs: null });
+    expect(again).toContainEqual(expect.objectContaining({ type: "agent.spawned", agent: ref }));
+  });
+  it("gives an agent with an open tool call three times as long", () => {
+    const r = new Redactor({ projects: [project], tracked: { get: () => null }, blocklist: [], idleSeconds: 60, agentQuietSeconds: 100, raise: () => {} });
+    r.push({ ...o(1000, null), kind: "seen", cwd: ROOT, version: null });
+    r.push(meta(1000, "a1"));
+    r.push({ ...o(1000, "a1"), kind: "tool-use", toolUseId: "t", name: "Bash", command: "npm test" });
+    expect(types(r.tick(1000 + 299_000))).not.toContain("agent.finished");
+    expect(types(r.tick(1000 + 300_000))).toContain("agent.finished");
+  });
 });

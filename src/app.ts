@@ -31,7 +31,7 @@ export interface AppOptions {
   resumeOnStart?: boolean;
   /** Transcript poll interval in ms. */
   pollMs?: number;
-  /** Redactor `endedSeconds` override. */
+  /** Overrides `ended_seconds`. */
   endedSeconds?: number;
 }
 
@@ -82,7 +82,8 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     tracked,
     blocklist: config.blocklist,
     idleSeconds: config.idle_seconds,
-    ...(options.endedSeconds !== undefined ? { endedSeconds: options.endedSeconds } : {}),
+    endedSeconds: options.endedSeconds ?? config.ended_seconds,
+    agentQuietSeconds: config.agent_quiet_seconds,
     raise,
   });
 
@@ -95,7 +96,8 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
   });
 
-  const snapshot = (): Snapshot => redactor.snapshot(now(), gate.paused);
+  const delay = Math.min(600, Math.max(0, Math.trunc(options.delaySeconds ?? config.delay_seconds)));
+  const snapshot = (): Snapshot => ({ ...redactor.snapshot(now(), gate.paused), delay });
   const deliver = (event: StreamEvent): void => {
     for (const s of sinks) {
       try {
