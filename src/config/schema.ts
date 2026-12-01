@@ -39,8 +39,8 @@ export type ProjectConfig = z.infer<typeof ProjectConfig>;
 export const ChatEventName = z.enum(["pr.opened", "pr.merged", "ci.finished"]);
 export type ChatEventName = z.infer<typeof ChatEventName>;
 
-export const ChatCommandName = z.enum(["help", "about", "project", "pr", "cheer", "feedback"]);
-const ALL_COMMANDS = ["help", "about", "project", "pr", "cheer", "feedback"] as const;
+export const ChatCommandName = z.enum(["help", "about", "project", "pr", "commit", "cheer", "feedback"]);
+const ALL_COMMANDS = ["help", "about", "project", "pr", "commit", "cheer", "feedback"] as const;
 
 /** Twitch chat herald. Secrets live in `env_file`, never in this file. */
 export const ChatConfig = z.strictObject({

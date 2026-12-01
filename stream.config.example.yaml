@@ -63,4 +63,4 @@ chat:
   commands:
     enabled: false
     greet: true              # greet each new chatter once per run
-    allow: [help, about, project, pr, cheer, feedback]
+    allow: [help, about, project, pr, commit, cheer, feedback]

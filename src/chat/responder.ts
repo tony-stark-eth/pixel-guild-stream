@@ -2,7 +2,8 @@
  * Decides what a parsed chat command does: cooldowns, the paused state, the
  * fixed replies. Replies go out through the herald's throttled send path.
  */
-import { REPLIES, projectReply } from "./commands.ts";
+import { COMMIT_JOKES } from "../fun/commit-jokes.ts";
+import { REPLIES, commitReply, projectReply } from "./commands.ts";
 import type { ChatUser, CommandName, ParsedCommand } from "./commands.ts";
 import type { FeedbackStore } from "./feedback.ts";
 
@@ -12,6 +13,7 @@ export const CHEER_COOLDOWN_MS = 10_000;
 export const NOTED_COOLDOWN_MS = 60_000;
 export const GREET_COOLDOWN_MS = 120_000;
 export const MAX_SEEN = 5000;
+export const RECENT_JOKES = 10;
 
 /** What the responder needs from the herald. */
 export interface ReplyPort {
@@ -33,6 +35,10 @@ export interface ResponderOptions {
   greet?: boolean;
   /** Chatters that are never greeted (the broadcaster, the bot account). */
   ignoreIds?: readonly string[];
+  /** Source of randomness in [0, 1), for tests. */
+  random?: () => number;
+  /** The `!commit` pool, for tests. */
+  jokes?: readonly string[];
   now?: () => number;
   /** Status-only warnings, never viewer text. */
   warn?: (line: string) => void;
@@ -50,6 +56,7 @@ export class Responder {
   /** Chatter ids already greeted (or counted as greeted), oldest first. */
   readonly #seen = new Set<string>();
   #lastGreet = -Infinity;
+  #recentJokes: string[] = [];
 
   constructor(o: ResponderOptions) {
     this.#o = o;
@@ -73,6 +80,19 @@ export class Responder {
       this.#o.herald.say(REPLIES.greet);
     }
     this.#markSeen(user.id);
+  }
+
+  /** A random joke that is not among the last 10 (unless the pool is that small). */
+  #pickJoke(): string {
+    const pool = this.#o.jokes ?? COMMIT_JOKES;
+    let fresh = pool.filter((j) => !this.#recentJokes.includes(j));
+    if (fresh.length === 0) fresh = pool.filter((j) => j !== this.#recentJokes.at(-1));
+    if (fresh.length === 0) fresh = [...pool];
+    const r = (this.#o.random ?? Math.random)();
+    const joke = fresh[Math.min(fresh.length - 1, Math.max(0, Math.floor(r * fresh.length)))]!;
+    this.#recentJokes.push(joke);
+    if (this.#recentJokes.length > RECENT_JOKES) this.#recentJokes.shift();
+    return joke;
   }
 
   #markSeen(id: string): void {
@@ -123,6 +143,8 @@ export class Responder {
       this.#o.herald.say(REPLIES[cmd.name]);
     } else if (paused) {
       this.#o.herald.say(REPLIES.resting);
+    } else if (cmd.name === "commit") {
+      this.#o.herald.say(commitReply(this.#pickJoke()));
     } else if (cmd.name === "project") {
       const p = this.#o.herald.currentProject;
       this.#o.herald.say(p && p.repo ? projectReply(p.label, p.repo) : REPLIES.quiet);

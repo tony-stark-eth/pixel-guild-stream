@@ -65,7 +65,7 @@ innerhalb von 10 Minuten nur einmal, ein Scanner-Treffer sendet nichts.
 
 Mit `chat.commands.enabled: true` liest `ccstream run` den Chat (EventSub über
 WebSocket, Token-Scope `user:read:chat`) und beantwortet feste Befehle:
-`!help`, `!about`, `!project`, `!pr`, `!cheer` (löst `viewer.cheered` aus, keine
+`!help`, `!about`, `!project`, `!pr`, `!commit`, `!cheer` (löst `viewer.cheered` aus, keine
 Antwort) und `!feedback <Text>` (eine JSON-Zeile in `<state_dir>/feedback.ndjson`,
 Rechte 0600, höchstens 2000 Zeilen; der Text wird nie zurückgesendet, geloggt
 oder in ein Ereignis übernommen). Alles andere im Chat wird verworfen. Jede
@@ -79,7 +79,7 @@ chat:
   commands:
     enabled: true
     greet: true
-    allow: [help, about, project, pr, cheer, feedback]
+    allow: [help, about, project, pr, commit, cheer, feedback]
 ```
 
 Mit `greet: true` (Standard) begrüßt der Herold jede Person bei ihrer ersten
@@ -88,3 +88,8 @@ Sekunden; weitere Neue in dieser Zeit gelten als begrüßt. Nicht begrüßt werd
 der Broadcaster und der Chat-Account; bei pausiertem Gate gibt es keine
 Begrüßung. Wer als Erstes `!help` oder `!about` schreibt, bekommt keine
 Extra-Zeile. Gemerkt wird nur die Nutzer-Id, im Speicher (höchstens 5000).
+
+`!commit` antwortet mit `🎲 ` und einem zufälligen Spruch aus
+`src/fun/commit-jokes.ts` (kuratiert, nicht zweimal derselbe unter den letzten
+zehn). Bei Pause antwortet der Befehl wie `!project` mit `⏸ The guild is resting.`.
+Quelle: Commit messages: ngerakines/commitment (MIT), Lizenztext in der Datei.
