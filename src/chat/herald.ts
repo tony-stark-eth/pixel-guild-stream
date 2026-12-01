@@ -86,6 +86,8 @@ export class Herald {
   #timer: unknown = null;
   #inflight = false;
   #stopped = false;
+  #current: HeraldProject | null = null;
+  #lastPr: string | null = null;
   /** Messages the scanner refused. */
   blocked = 0;
   sent = 0;
@@ -113,6 +115,16 @@ export class Herald {
     return this.#queue.length;
   }
 
+  /** The project of the most recent released session or tool event. */
+  get currentProject(): HeraldProject | null {
+    return this.#current;
+  }
+
+  /** The last PR line that was announced (same text as in chat). */
+  get lastPrLine(): string | null {
+    return this.#lastPr;
+  }
+
   /** Register with `app.onEvent`. */
   handle = (event: StreamEvent): void => {
     if (this.#stopped) return;
@@ -120,23 +132,41 @@ export class Herald {
       this.#drop();
       return;
     }
-    if (!this.#events.has(event.type)) return;
-    const project = this.#projects.get((event as { project: string }).project);
-    if (!project) return;
+    const rec = event as { project?: unknown; session?: unknown };
+    const project = typeof rec.project === "string" ? this.#projects.get(rec.project) : undefined;
+    // Session and tool events carry a session; GitHub events do not.
+    if (project && typeof rec.session === "string") this.#current = project;
+    if (!this.#events.has(event.type) || !project) return;
     const message = buildMessage(event, project);
     if (message === null) return;
     if (scan(message, this.#blocklist)) {
       this.blocked++;
       return;
     }
-    const at = this.#now();
-    const last = this.#sent.get(message);
-    if (last !== undefined && at - last < DEDUPE_MS) return;
+    if (event.type === "pr.opened" || event.type === "pr.merged") this.#lastPr = message;
+    this.#enqueue(message, true);
+  };
+
+  /** A fixed reply to a chat command: same scan, queue and gap, no 10-minute dedupe. */
+  say(message: string): void {
+    if (this.#stopped) return;
+    if (scan(message, this.#blocklist)) {
+      this.blocked++;
+      return;
+    }
+    this.#enqueue(message, false);
+  }
+
+  #enqueue(message: string, dedupe: boolean): void {
+    if (dedupe) {
+      const last = this.#sent.get(message);
+      if (last !== undefined && this.#now() - last < DEDUPE_MS) return;
+    }
     if (this.#queue.includes(message)) return;
     this.#queue.push(message);
     while (this.#queue.length > MAX_QUEUE) this.#queue.shift();
     this.#pump();
-  };
+  }
 
   stop(): void {
     this.#stopped = true;

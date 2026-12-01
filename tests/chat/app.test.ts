@@ -35,6 +35,7 @@ function build(opts: { env?: string | null; chat?: Record<string, unknown> | nul
   const calls: { url: string; body: string }[] = [];
   const timers: { fn: () => void; id: number }[] = [];
   const warns: string[] = [];
+  const sockets: { onmessage: ((e: { data: unknown }) => void) | null; onclose: unknown; onopen: unknown; onerror: unknown; close(): void }[] = [];
   let id = 0;
   app = createApp(loaded, {
     github: false,
@@ -54,9 +55,14 @@ function build(opts: { env?: string | null; chat?: Record<string, unknown> | nul
         if (i >= 0) timers.splice(i, 1);
       },
       warn: (l) => warns.push(l),
+      createSocket: () => {
+        const sock = { onmessage: null, onclose: null, onopen: null, onerror: null, close() {} };
+        sockets.push(sock);
+        return sock;
+      },
     },
   });
-  return { app, calls, timers, warns, d };
+  return { app, calls, timers, warns, d, sockets };
 }
 const pr = (n: number) => ({ type: "pr.opened" as const, ts: Date.now(), project: "demo", number: n, title: `T${n}` });
 
@@ -67,6 +73,7 @@ describe("chat config", () => {
       enabled: false,
       events: ["pr.opened", "pr.merged", "ci.finished"],
       min_gap_seconds: 30,
+      commands: { enabled: false, allow: ["help", "project", "pr", "cheer", "feedback"] },
     });
     expect(StreamConfig.safeParse({ ...base, chat: { min_gap_seconds: 5 } }).success).toBe(false);
     expect(StreamConfig.safeParse({ ...base, chat: { events: ["commit.pushed"] } }).success).toBe(false);
@@ -147,5 +154,62 @@ describe("herald in the app", () => {
     expect(b.warns).toHaveLength(0);
     const missing = build({ env: null, chat: { enabled: true, env_file: "sub/chat.env" } });
     expect(missing.warns).toHaveLength(1);
+  });
+});
+
+const meta = (type: string) => ({ message_id: `m${Math.random()}`, message_type: type, subscription_type: "channel.chat.message" });
+const say = (b: ReturnType<typeof build>, text: string, user = "u1") =>
+  b.sockets[0]!.onmessage!({
+    data: JSON.stringify({
+      metadata: meta("notification"),
+      payload: { event: { chatter_user_id: user, chatter_user_login: user, message: { text } } },
+    }),
+  });
+
+describe("chat commands in the app", () => {
+  const cmds = { enabled: true, commands: { enabled: true } };
+  const sent = (b: ReturnType<typeof build>) =>
+    b.calls.filter((c) => c.url.endsWith("/chat/messages")).map((c) => JSON.parse(c.body).message as string);
+
+  it("answers !help, emits viewer.cheered only when running, stores feedback privately", async () => {
+    const b = build({ chat: cmds });
+    const events: string[] = [];
+    b.app.onEvent((e) => events.push(e.type));
+    await b.app.start();
+    expect(b.sockets).toHaveLength(1);
+    b.sockets[0]!.onmessage!({ data: JSON.stringify({ metadata: meta("session_welcome"), payload: { session: { id: "s1", keepalive_timeout_seconds: 10 } } }) });
+    await wait(50);
+    expect(b.calls[0]!.url).toBe("https://api.twitch.tv/helix/eventsub/subscriptions");
+
+    say(b, "!cheer", "a"); // paused: nothing
+    expect(events).not.toContain("viewer.cheered");
+    b.app.gate.resume();
+    say(b, "just talking", "b");
+    say(b, "!cheer", "c");
+    say(b, "!help", "d");
+    say(b, "!feedback please add a SECRETIDEA", "e");
+    await wait(100);
+    expect(events.filter((t) => t === "viewer.cheered")).toHaveLength(1);
+    expect(sent(b)[0]).toBe("📯 Commands: !project · !pr · !cheer · !feedback <your idea>");
+    const file = path.join(b.d, "state", "feedback.ndjson");
+    const line = JSON.parse(fs.readFileSync(file, "utf8").trim());
+    expect(line.text).toBe("please add a SECRETIDEA");
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(JSON.stringify(b.calls)).not.toContain("SECRETIDEA");
+    expect(JSON.stringify(b.warns)).not.toContain("SECRETIDEA");
+    expect(JSON.stringify(events)).not.toContain("SECRETIDEA");
+  });
+  it("does not open a socket when commands are off or the app is not `run`", async () => {
+    for (const o of [{ chat: { enabled: true } }, { chat: cmds, withChatFlag: false }]) {
+      const b = build(o);
+      await b.app.start();
+      expect(b.sockets).toHaveLength(0);
+      await b.app.stop();
+    }
+  });
+  it("does not open a socket when the credentials are missing", async () => {
+    const b = build({ env: null, chat: cmds });
+    await b.app.start();
+    expect(b.sockets).toHaveLength(0);
   });
 });

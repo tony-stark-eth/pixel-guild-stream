@@ -60,3 +60,23 @@ läuft der Stream ohne Chat weiter. Bei HTTP 401 wird einmal erneuert und die
 neuen Token werden atomar in die Datei zurückgeschrieben. Mindestabstand
 `min_gap_seconds`, höchstens 5 wartende Nachrichten, gleiche Nachricht
 innerhalb von 10 Minuten nur einmal, ein Scanner-Treffer sendet nichts.
+
+### Chat-Befehle
+
+Mit `chat.commands.enabled: true` liest `ccstream run` den Chat (EventSub über
+WebSocket, Token-Scope `user:read:chat`) und beantwortet feste Befehle:
+`!help`, `!project`, `!pr`, `!cheer` (löst `viewer.cheered` aus, keine
+Antwort) und `!feedback <Text>` (eine JSON-Zeile in `<state_dir>/feedback.ndjson`,
+Rechte 0600, höchstens 2000 Zeilen; der Text wird nie zurückgesendet, geloggt
+oder in ein Ereignis übernommen). Alles andere im Chat wird verworfen. Jede
+Befehlsart antwortet höchstens alle 30 Sekunden, ein Nutzer wird höchstens alle
+20 Sekunden bedient. Bei Pause antworten `!project` und `!pr` mit
+`⏸ The guild is resting.`.
+
+```yaml
+chat:
+  enabled: true
+  commands:
+    enabled: true
+    allow: [help, project, pr, cheer, feedback]
+```

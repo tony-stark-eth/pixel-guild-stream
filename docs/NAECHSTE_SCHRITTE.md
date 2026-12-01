@@ -153,3 +153,24 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   `mcp__home-kompakt__request_compact` aufrufen.
 - Sehenswertes an Kevin: `SendUserFile` plus Push-Nachricht.
 - Screenshots klein halten.
+
+## Live-Betrieb seit 2026-12-01, 21:54
+
+- Kevin hat fünf Sessions freigegeben: poe2, tcg, news, game (dopamine-game),
+  stream (dieses Repo). `game` und `stream` haben keine `repo`-Zeile (private
+  Repos): keine Dateinamen, keine GitHub-Ereignisse, `!project` nennt sie nicht.
+  Label von `game` ist bewusst neutral ("Indie Game"); der echte Name erst nach
+  Kevins Wort.
+- Pipeline: tmux-Session `ccstream-run` (`node src/cli/main.ts run`), Log unter
+  `~/.cache/claude-tmp/cc-session-visualize-stream/run.log`. Nach einem
+  Neustart ist das Gate pausiert: `ccstream resume`.
+- Box: Host-Netz, Szene `?ws=ws://127.0.0.1:4780&scale=2&project=tcg`.
+  Projektwechsel ohne Abbruch: `stream/goto.sh '<url mit project=...>' ccstream-box`.
+- Lecksuche vor dem Öffnen: `ccstream record <datei> --from-start` über alle
+  freigegebenen Sessions (63.000 Ereignisse). Freie Zeichenketten gab es nur in
+  `tool.started.file`, alle aus den drei öffentlichen Repos.
+- Chat-Befehle: `!help`, `!project`, `!pr`, `!cheer`, `!feedback <Text>`.
+  Feedback liegt in `state/feedback.ndjson` (lokal, 0600) und wird nie gezeigt.
+- Offen: Die Halle zeigt ein Projekt (fest per URL). Nächster Schritt ist eine
+  Regie, die zum aktivsten Projekt wechselt. Im Bild ist ein kleiner Mauszeiger
+  zu sehen (Chromium im Xvfb); beim nächsten Box-Neustart beheben.

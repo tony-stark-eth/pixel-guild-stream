@@ -124,8 +124,23 @@ export interface SendResult {
   status: number;
 }
 
+export interface ApiResult {
+  /** HTTP status of the last request; 0 for a network error. */
+  status: number;
+  /** Parsed JSON answer when there was one, else null. */
+  body: unknown;
+}
+
+/** Shared token state: one 401 refresh for every caller, tokens written back once. */
+export interface TwitchApi {
+  readonly credentials: Readonly<TwitchCredentials>;
+  /** POST JSON to a Helix URL. On 401: refresh once (or reuse a refresh that just happened), retry once. */
+  postJson(url: string, body: unknown): Promise<ApiResult>;
+}
+
 export interface TwitchClient {
   send(message: string): Promise<SendResult>;
+  readonly api: TwitchApi;
 }
 
 export interface TwitchClientOptions {
@@ -141,9 +156,10 @@ export function createTwitchClient(opts: TwitchClientOptions): TwitchClient {
   const io = opts.fs ?? nodeChatFs;
   const warn = opts.warn ?? (() => {});
   const creds = { ...opts.credentials };
+  let refreshing: Promise<boolean> | null = null;
 
   /** True when new tokens are stored on disk and in memory. */
-  const refresh = async (): Promise<boolean> => {
+  const doRefresh = async (): Promise<boolean> => {
     let res: Response;
     try {
       res = await opts.fetch(TOKEN_URL, {
@@ -188,31 +204,58 @@ export function createTwitchClient(opts: TwitchClientOptions): TwitchClient {
     return true;
   };
 
+  const refresh = (): Promise<boolean> => {
+    refreshing ??= doRefresh().finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  };
+
+  const attempt = async (url: string, body: unknown): Promise<ApiResult> => {
+    try {
+      const res = await opts.fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${creds.accessToken}`,
+          "Client-Id": creds.clientId,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+      let parsed: unknown = null;
+      try {
+        parsed = await res.json();
+      } catch {
+        // no body
+      }
+      return { status: res.status, body: parsed };
+    } catch {
+      return { status: 0, body: null };
+    }
+  };
+
+  const api: TwitchApi = {
+    credentials: creds,
+    async postJson(url, body) {
+      const used = creds.accessToken;
+      let r = await attempt(url, body);
+      if (r.status === 401) {
+        // Another caller may have refreshed meanwhile: then just retry.
+        if (creds.accessToken !== used || (await refresh())) r = await attempt(url, body);
+      }
+      return r;
+    },
+  };
+
   return {
+    api,
     async send(message) {
-      const doPost = async (): Promise<number> => {
-        try {
-          const res = await opts.fetch(HELIX_URL, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${creds.accessToken}`,
-              "Client-Id": creds.clientId,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              broadcaster_id: creds.broadcasterId,
-              sender_id: creds.chatUserId,
-              message,
-            }),
-          });
-          return res.status;
-        } catch {
-          return 0;
-        }
-      };
-      let status = await doPost();
-      if (status === 401 && (await refresh())) status = await doPost();
-      return { ok: status >= 200 && status < 300, status };
+      const r = await api.postJson(HELIX_URL, {
+        broadcaster_id: creds.broadcasterId,
+        sender_id: creds.chatUserId,
+        message,
+      });
+      return { ok: r.status >= 200 && r.status < 300, status: r.status };
     },
   };
 }

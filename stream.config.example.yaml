@@ -59,3 +59,7 @@ chat:
   events: [pr.opened, pr.merged, ci.finished]
   min_gap_seconds: 30        # 10..600
   # env_file: .env.chat      # relative to this file
+  # Read chat and answer fixed commands. The token needs the scope user:read:chat.
+  commands:
+    enabled: false
+    allow: [help, project, pr, cheer, feedback]

@@ -45,9 +45,12 @@ export function createParseContext(
 /** Entry types that carry nothing the adapter needs. Seen in real transcripts. */
 export const KNOWN_IGNORED_TYPES: ReadonlySet<string> = new Set([
   "agent-name",
+  "ai-title",
   "api-request",
   "api-request-blob",
   "api-request-shape",
+  "artifact-autoreact-ledger",
+  "artifact-comment-monitor",
   "atis-latch",
   "attachment",
   "bridge-session",
@@ -58,6 +61,8 @@ export const KNOWN_IGNORED_TYPES: ReadonlySet<string> = new Set([
   "derived-from",
   "file-history-delta",
   "file-history-snapshot",
+  "fork-context-ref",
+  "frame-link",
   "last-prompt",
   "launched",
   "mode",
