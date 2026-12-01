@@ -10,3 +10,5 @@ stream.config.yaml
 *.jsonl
 !tests/fixtures/**/*.jsonl
 recordings/
+.vitest/
+state/

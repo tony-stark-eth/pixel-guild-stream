@@ -1,0 +1,45 @@
+# Copy to stream.config.yaml and adjust. Default is deny: only what is listed is opened.
+projects:
+  - id: poe2
+    path: ~/Projects/poe2-ai-build-planner
+    repo: tony-stark-eth/poe2-ai-build-planner   # must be public
+    label: PoE2 Build Planner
+    theme: forge
+    detail: labels      # abstract | labels
+    sessions: tagged    # tagged | all | [session-uuid, ...]
+    goals:
+      - text: PoE2 1.0 launch
+        due: 2026-12-11
+  - id: tcg
+    path: ~/Projects/tcg-scanner
+    repo: tony-stark-eth/tcg-scanner
+    label: TCG Scanner
+    theme: cardshop
+    detail: labels
+    sessions: tagged
+  - id: news
+    path: ~/Projects/news-aggregator
+    repo: tony-stark-eth/news-aggregator
+    label: News Aggregator
+    theme: newsroom
+    detail: labels
+    sessions: tagged
+
+# Prefix match on the resolved path; beats the whitelist.
+never:
+  - ~/Projects/private-project-a
+  - ~/Projects/private-project-b
+# Exactly this directory, not its children.
+never_exact:
+  - ~/Projects
+  - "~"
+
+# transcripts_dir: ~/.claude/projects
+# state_dir: ./state            # relative to this file
+delay_seconds: 30
+listen:
+  host: 127.0.0.1
+  port: 4780
+# Claude Code versions (major.minor) whose transcript format is accepted.
+known_versions: ["2.1"]
+blocklist: []
