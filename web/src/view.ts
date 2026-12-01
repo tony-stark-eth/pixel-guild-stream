@@ -141,6 +141,8 @@ export interface HallView {
    * while the hall is idle and falls back within seconds when work resumes.
    */
   night: number;
+  /** Rule 29: the guild is on a break ("break" = gate paused, "away" = offline). Absent while live. */
+  pause?: "break" | "away";
 }
 
 /**

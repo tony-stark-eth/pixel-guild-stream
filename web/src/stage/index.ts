@@ -12,6 +12,7 @@ import type {
   Bubble,
   EffectView,
   FrameView,
+  HallView,
   ItemId,
   LinkStatus,
   Pose,
@@ -379,6 +380,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   function clearHall(): void {
+    ticker.length = 0; // rule 29: nothing from before the break stays readable
     actors.clear();
     claims.clear();
     sessionIdle.clear();
@@ -1047,7 +1049,11 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   /** Rules 21 to 23: cards, residents, night. Frozen while paused. */
   function stepLife(dt: number): void {
-    if (blocked()) return;
+    if (blocked()) {
+      // Rule 29: only the residents move; cards, counters and the night stay frozen.
+      critters.step(dt, true, 0, false, true);
+      return;
+    }
     const idle = hallIdle();
     idleSecs = idle ? idleSecs + dt : 0;
     if (idle) {
@@ -1205,7 +1211,6 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (e.type === "gate.paused") {
       gate = true;
       clearHall();
-      pushTicker(e.ts, strings.paused, "bad");
       return;
     }
     if (e.type === "gate.resumed") return; // wait for the snapshot
@@ -1422,14 +1427,14 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     return [...projects.values()].map((pr) => ({
       team: pr.team,
       label: pr.label || pr.id,
-      level: activityLevel(pr.activity),
+      level: blocked() ? 0 : activityLevel(pr.activity),
       agents: present.get(pr.id) ?? 0,
     }));
   }
 
   function view(): FrameView {
     recomputeDrawn();
-    if (!blocked()) critters.ensure();
+    critters.ensure();
     const stations = {} as Record<StationId, StationView>;
     for (const id of Object.keys(STATIONS) as StationId[]) stations[id] = { active: 0, overflow: 0 };
     const out: ActorView[] = [];
@@ -1460,12 +1465,21 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         alpha: a.alpha,
       });
     }
+    const pause: HallView["pause"] = !blocked() ? undefined : status() === "offline" ? "away" : "break";
     return {
       t,
       // The board shows the goals from the config plus the orders that came in.
-      hall: { theme, stations, trophies, notes: Math.min(NOTES_MAX, goals.length + notes), idle: hallIdle(), night },
+      hall: {
+        theme,
+        stations,
+        trophies,
+        notes: Math.min(NOTES_MAX, goals.length + notes),
+        idle: hallIdle(),
+        night,
+        ...(pause ? { pause } : {}),
+      },
       actors: out,
-      critters: blocked() ? [] : critters.view(night),
+      critters: critters.view(night, blocked()),
       card: cards.view(),
       effects: effects.map((f) => ({ ...f.v, age: t - f.start }) as EffectView),
       hud: {
@@ -1473,7 +1487,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         goals: goals.map((g) => ({ ...g })),
         status: status(),
         ...(delaySeconds !== undefined ? { delaySeconds } : {}),
-        ticker: ticker.map((l) => ({ ...l })),
+        ticker: pause ? [{ time: clock(lastTs), text: strings.paused, tone: "plain" }] : ticker.map((l) => ({ ...l })),
         counters: counters(),
         crowd,
         ...(shared ? { roster: roster() } : {}),

@@ -428,8 +428,8 @@ function drawCurtain(ctx: Ctx, status: LinkStatus, t: number, s: number): void {
 export const drawHud: DrawHud = (ctx, hud, t, scale) => {
   ctx.save();
   const resting = hud.status === "paused" || hud.status === "offline";
-  if (resting) drawCurtain(ctx, hud.status, t, scale);
-  else drawCrowd(ctx, hud.crowd, scale);
+  // Rule 29: no curtain; the hall shows the break scene instead.
+  if (!resting) drawCrowd(ctx, hud.crowd, scale);
   const shared = hud.roster !== undefined && hud.roster.length > 0;
   const titleRight = drawTitle(ctx, hud, t, scale, shared ? 250 : 330);
   const statusLeft = drawStatus(ctx, hud.status, hud.delaySeconds, t, scale);

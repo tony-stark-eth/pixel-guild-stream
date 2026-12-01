@@ -226,3 +226,6 @@ export const CRITTERS = {
   wispLanes: readonly { y: number; x0: number; x1: number }[];
   owl: Point;
 };
+
+/** Rule 29: the break sign hanging at the quest board (logical pixels). */
+export const PAUSE_SIGN = { x: 99, y: 122, w: 72, h: 24 } as const;

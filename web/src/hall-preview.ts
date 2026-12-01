@@ -214,6 +214,17 @@ function cardOf(kind: string, age: number): CardView | null {
   }
 }
 
+function pauseScene(pause: "break" | "away", status: "paused" | "offline"): FrameView {
+  const b = busy();
+  return {
+    ...b,
+    actors: [],
+    critters: [critter("cat", 224, 292, "sit", 1), critter("wisp", 470, 278, "sweep", -1), critter("owl", 90, 60, "look", -1)],
+    hall: { ...b.hall, stations: emptyHall().stations, idle: true, night: 0, pause },
+    hud: { ...HUD, status, ticker: [{ time: "12:00", text: "The guild is on a short break", tone: "plain" }] },
+  };
+}
+
 function build(name: string, age: number): FrameView {
   switch (name) {
     case "night": {
@@ -277,9 +288,10 @@ function build(name: string, age: number): FrameView {
     case "idle":
       return idle();
     case "paused":
-      return { ...busy(), actors: [], hud: { ...HUD, status: "paused" } };
+    case "pause":
+      return pauseScene("break", "paused");
     case "offline":
-      return { ...busy(), actors: [], hud: { ...HUD, status: "offline", ticker: [] } };
+      return pauseScene("away", "offline");
     case "fanfare":
       return withEffect({ kind: "fanfare", age });
     case "alarm":

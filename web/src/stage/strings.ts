@@ -100,7 +100,12 @@ export const strings = {
   prMerged: (number: number, title?: string): string => `PR #${number} merged${title ? `: ${title}` : ""}`,
   ciOk: "CI passed",
   ciFail: "CI failed",
-  paused: "The stream is paused",
+  paused: "The guild is on a short break",
+  /** Rule 29: the sign on the quest board while the hall is paused or offline. */
+  pauseSign: {
+    break: { title: "Short break", sub: "The guild returns soon" },
+    away: { title: "Be right back", sub: "The guild returns soon" },
+  },
   /** Aufschrift am Karren / an der Truhe. */
   cartCommits: (count: number): string => `${count} ${count === 1 ? "commit" : "commits"}`,
   prLabel: (number: number): string => `PR #${number}`,

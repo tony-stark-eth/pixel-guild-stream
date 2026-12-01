@@ -12,7 +12,7 @@
  * pure in (hall, t).
  */
 import { C } from "../art/palette.ts";
-import { CRITTERS, FLOOR_BOTTOM, FLOOR_TOP, H, PROPS, STATIONS, TOP_BAND, W } from "../layout.ts";
+import { CRITTERS, FLOOR_BOTTOM, FLOOR_TOP, H, PAUSE_SIGN, PROPS, STATIONS, TOP_BAND, W } from "../layout.ts";
 import type { Ctx, DrawHall } from "../view.ts";
 import { X } from "./colors.ts";
 
@@ -1390,6 +1390,23 @@ function paintNotes(ctx: Ctx, count: number): void {
   }
 }
 
+/** Rule 29: wooden plate at the board; the words are drawn on the text layer. */
+function paintPauseSign(ctx: Ctx): void {
+  const { x, y, w, h } = PAUSE_SIGN;
+  for (const cx of [x + 6, x + w - 7]) {
+    px(ctx, cx, y - 8, 1, 8, C.iron);
+    px(ctx, cx - 1, y - 9, 3, 1, C.iron);
+  }
+  px(ctx, x + 2, y + 2, w, h, "rgba(10,6,14,0.45)");
+  px(ctx, x, y, w, h, C.woodDark);
+  px(ctx, x, y, w, 1, C.woodLight);
+  px(ctx, x, y + h - 1, w, 1, C.woodDeep);
+  px(ctx, x, y, 1, h, C.wood);
+  px(ctx, x + w - 1, y, 1, h, C.woodDeep);
+  px(ctx, x + 3, y + 3, w - 6, 1, C.goldDark);
+  px(ctx, x + 3, y + h - 4, w - 6, 1, C.goldDark);
+}
+
 /** x of the n-th trophy; the row leaves room for the bell and the chimney. */
 export const TROPHY_X = [270, 286, 302, 352, 380, 422, 438, 454, 470, 486, 502, 516] as const;
 
@@ -1713,7 +1730,8 @@ function paintCandleFlames(ctx: Ctx, t: number): void {
 
 /** 0..1 from the contract; anything else counts as day. */
 function nightOf(hall: Parameters<DrawHall>[1]): number {
-  return Number.isFinite(hall.night) ? clamp01(hall.night) : 0;
+  const n = Number.isFinite(hall.night) ? clamp01(hall.night) : 0;
+  return hall.pause ? Math.max(0.3, n) : n; // rule 29: a little darker during the break
 }
 
 /** Glow on the floor that moves: the circle answers the crystal, the puddle bubbles. */
@@ -1785,6 +1803,7 @@ export const drawHallBack: DrawHall = (ctx, hall, t) => {
   const torch = lerp(hall.idle ? 0.55 : 1, 0, clamp01(night * 1.25));
 
   paintNotes(ctx, hall.notes);
+  if (hall.pause) paintPauseSign(ctx);
   paintWindowLife(ctx, t, s.tower.active > 0, night);
   paintMouse(ctx, t);
 
@@ -1802,7 +1821,7 @@ export const drawHallBack: DrawHall = (ctx, hall, t) => {
   });
 
   // hearth: at night it is the main light, so it burns higher
-  const fire = (s.forge.active > 0 ? 26 : hall.idle ? 22 : 18) + night * 6;
+  const fire = hall.pause ? 11 : (s.forge.active > 0 ? 26 : hall.idle ? 22 : 18) + night * 6;
   flames(ctx, 341, 211, 22, fire * 0.45, t, 77, 2);
   flames(ctx, 343, 211, 10, fire * 0.8, t, 78, 1);
   flames(ctx, 351, 211, 10, fire, t, 79, 1);
