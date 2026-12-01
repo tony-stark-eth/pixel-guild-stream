@@ -1,0 +1,70 @@
+/**
+ * Shape of `stream.config.yaml`. Default deny: only what is listed here is ever
+ * opened. See docs/konzept.md section 5.1.
+ */
+import { z } from "zod";
+import { ProjectId } from "../events.ts";
+
+export const DetailLevel = z.enum(["abstract", "labels"]);
+export type DetailLevel = z.infer<typeof DetailLevel>;
+
+/**
+ * - "tagged": a session appears only after `ccstream show <id>` (the default).
+ * - "all": every session of the project appears.
+ * - list: exactly these session ids.
+ */
+export const SessionPolicy = z.union([z.literal("tagged"), z.literal("all"), z.array(z.uuid()).max(100)]);
+export type SessionPolicy = z.infer<typeof SessionPolicy>;
+
+export const ProjectConfig = z.strictObject({
+  id: ProjectId,
+  /** Absolute or `~`-relative path of the project directory. */
+  path: z.string().min(1),
+  /** `owner/name` of the public GitHub repository. Omit to disable GitHub events and file labels. */
+  repo: z
+    .string()
+    .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)
+    .optional(),
+  label: z.string().min(1).max(40),
+  theme: z.string().regex(/^[a-z][a-z0-9-]{0,23}$/),
+  detail: DetailLevel.default("abstract"),
+  sessions: SessionPolicy.default("tagged"),
+  goals: z
+    .array(z.strictObject({ text: z.string().min(1).max(80), due: z.iso.date().optional() }))
+    .max(5)
+    .default([]),
+});
+export type ProjectConfig = z.infer<typeof ProjectConfig>;
+
+export const StreamConfig = z.strictObject({
+  projects: z.array(ProjectConfig).min(1).max(20),
+  /** Path prefixes (after realpath) that are never streamed. Beats `projects`. */
+  never: z.array(z.string().min(1)).default([]),
+  /** Exactly these directories, but not their children. */
+  never_exact: z.array(z.string().min(1)).default([]),
+  /** Where Claude Code keeps transcripts. */
+  transcripts_dir: z.string().default("~/.claude/projects"),
+  /** Directory for gate state and the shown-sessions list. Survives restarts. */
+  state_dir: z.string().default("./state"),
+  /** Seconds an event waits before it is released. */
+  delay_seconds: z.number().int().min(0).max(600).default(30),
+  /** Seconds without activity until a session counts as idle. */
+  idle_seconds: z.number().int().min(10).max(3600).default(120),
+  /** WebSocket endpoint for the renderer. Loopback only. */
+  listen: z
+    .strictObject({
+      host: z.enum(["127.0.0.1", "0.0.0.0"]).default("127.0.0.1"),
+      port: z.number().int().min(1024).max(65535).default(4780),
+    })
+    .default({ host: "127.0.0.1", port: 4780 }),
+  /** Claude Code versions whose transcript format we accept, as `major.minor`. */
+  known_versions: z.array(z.string().regex(/^[0-9]+\.[0-9]+$/)).default([]),
+  /** Extra strings that must never appear in an event (names, street, ...). */
+  blocklist: z.array(z.string().min(3)).default([]),
+  github: z
+    .strictObject({
+      poll_seconds: z.number().int().min(30).max(3600).default(60),
+    })
+    .default({ poll_seconds: 60 }),
+});
+export type StreamConfig = z.infer<typeof StreamConfig>;

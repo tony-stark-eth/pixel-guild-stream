@@ -1,0 +1,30 @@
+{
+  "name": "ccstream",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code sessions as an animated, privacy-safe live stream scene",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "ccstream": "./src/cli/main.ts"
+  },
+  "scripts": {
+    "ccstream": "node src/cli/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "ws": "^8.23.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,241 @@
+/**
+ * The public contract: everything the renderer (and therefore the stream) can
+ * ever see. Owned by the lead; change it only on purpose.
+ *
+ * Rules that keep this file safe:
+ * - Every object is strict. An unknown key fails validation.
+ * - No field carries free text that originated in a session. Strings are either
+ *   closed enums, opaque refs minted by us, labels checked against public data
+ *   (tracked file names, GitHub titles), or text Kevin wrote in the config.
+ * - Events are validated on the way out of the redactor. A failing event is
+ *   dropped and pauses the gate.
+ */
+import { z } from "zod";
+
+/** Epoch milliseconds of the underlying fact. */
+export const Ts = z.number().int().nonnegative();
+
+/** Project id from the config, e.g. "poe2". */
+export const ProjectId = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+
+/** Opaque per-run session alias. Never the real session UUID. */
+export const SessionRef = z.string().regex(/^s[0-9]{1,5}$/);
+
+/** "lead" for the main loop, otherwise "<family>-<n>", e.g. "sonnet-3". */
+export const AgentRef = z.string().regex(/^(lead|(fable|opus|sonnet|haiku|agent)-[0-9]{1,4})$/);
+
+/** Opaque per-run id that pairs tool.started with tool.finished. */
+export const CallRef = z.string().regex(/^c[0-9]{1,9}$/);
+
+export const ModelFamily = z.enum(["fable", "opus", "sonnet", "haiku", "other"]);
+export type ModelFamily = z.infer<typeof ModelFamily>;
+
+export const AgentKind = z.enum(["lead", "general", "explore", "plan", "fetch", "fork", "custom"]);
+export type AgentKind = z.infer<typeof AgentKind>;
+
+/**
+ * What a figure is doing. Bash is split by a fixed command classifier so that
+ * figures do not all stand at one station.
+ */
+export const ToolKind = z.enum([
+  "read",
+  "search",
+  "write",
+  "run",
+  "test",
+  "build",
+  "git",
+  "container",
+  "web",
+  "delegate",
+  "message",
+  "other",
+]);
+export type ToolKind = z.infer<typeof ToolKind>;
+
+/** Repo-relative path of a file that is tracked in the public repository. */
+export const FileLabel = z
+  .string()
+  .max(120)
+  .regex(/^[A-Za-z0-9._@+-]+(\/[A-Za-z0-9._@+-]+)*$/);
+
+/** Branch name as reported by the GitHub API of a public repository. */
+export const BranchLabel = z
+  .string()
+  .max(80)
+  .regex(/^[A-Za-z0-9._/-]+$/);
+
+/** PR title as reported by the GitHub API of a public repository. */
+export const TitleLabel = z.string().min(1).max(140);
+
+export const PauseReason = z.enum([
+  "startup",
+  "manual",
+  "panic",
+  "unknown-entry-type",
+  "unknown-version",
+  "parse-error",
+  "scanner-hit",
+  "invalid-event",
+]);
+export type PauseReason = z.infer<typeof PauseReason>;
+
+const inSession = { ts: Ts, project: ProjectId, session: SessionRef };
+const byAgent = { ...inSession, agent: AgentRef };
+
+export const SessionStarted = z.strictObject({ type: z.literal("session.started"), ...inSession });
+export const SessionIdle = z.strictObject({ type: z.literal("session.idle"), ...inSession });
+export const SessionActive = z.strictObject({ type: z.literal("session.active"), ...inSession });
+export const SessionEnded = z.strictObject({ type: z.literal("session.ended"), ...inSession });
+
+/** A human gave a new order. Batched and without text. */
+export const OrderReceived = z.strictObject({ type: z.literal("order.received"), ...inSession });
+
+export const AgentSpawned = z.strictObject({
+  type: z.literal("agent.spawned"),
+  ...byAgent,
+  model: ModelFamily,
+  kind: AgentKind,
+  depth: z.number().int().min(0).max(9),
+  parent: AgentRef.optional(),
+});
+
+export const AgentFinished = z.strictObject({
+  type: z.literal("agent.finished"),
+  ...byAgent,
+  /** null when the transcript does not say. */
+  ok: z.boolean().nullable(),
+});
+
+export const ToolStarted = z.strictObject({
+  type: z.literal("tool.started"),
+  ...byAgent,
+  call: CallRef,
+  tool: ToolKind,
+  /** Only at detail level "labels", only for tracked files. */
+  file: FileLabel.optional(),
+});
+
+export const ToolFinished = z.strictObject({
+  type: z.literal("tool.finished"),
+  ...byAgent,
+  call: CallRef,
+  ok: z.boolean().nullable(),
+});
+
+export const Thinking = z.strictObject({
+  type: z.literal("thinking"),
+  ...byAgent,
+  ms: z.number().int().nonnegative().max(3_600_000).optional(),
+});
+
+export const MessageSent = z.strictObject({
+  type: z.literal("message.sent"),
+  ...inSession,
+  from: AgentRef,
+  /** null when the recipient cannot be mapped to a known agent. */
+  to: AgentRef.nullable(),
+});
+
+export const ContextCompacted = z.strictObject({ type: z.literal("context.compacted"), ...inSession });
+
+const fromGithub = { ts: Ts, project: ProjectId };
+
+export const CommitPushed = z.strictObject({
+  type: z.literal("commit.pushed"),
+  ...fromGithub,
+  count: z.number().int().min(1).max(999),
+  branch: BranchLabel.optional(),
+});
+
+export const PrOpened = z.strictObject({
+  type: z.literal("pr.opened"),
+  ...fromGithub,
+  number: z.number().int().positive(),
+  title: TitleLabel.optional(),
+});
+
+export const PrMerged = z.strictObject({
+  type: z.literal("pr.merged"),
+  ...fromGithub,
+  number: z.number().int().positive(),
+  title: TitleLabel.optional(),
+  additions: z.number().int().nonnegative().optional(),
+  deletions: z.number().int().nonnegative().optional(),
+  files: z.number().int().nonnegative().optional(),
+});
+
+export const CiFinished = z.strictObject({
+  type: z.literal("ci.finished"),
+  ...fromGithub,
+  ok: z.boolean(),
+  branch: BranchLabel.optional(),
+  pr: z.number().int().positive().optional(),
+});
+
+export const GatePaused = z.strictObject({ type: z.literal("gate.paused"), ts: Ts, reason: PauseReason });
+export const GateResumed = z.strictObject({ type: z.literal("gate.resumed"), ts: Ts });
+
+/** Text in here comes from the config file, written by Kevin. */
+export const ProjectInfo = z.strictObject({
+  id: ProjectId,
+  label: z.string().min(1).max(40),
+  theme: z.string().regex(/^[a-z][a-z0-9-]{0,23}$/),
+  goals: z
+    .array(z.strictObject({ text: z.string().min(1).max(80), due: z.iso.date().optional() }))
+    .max(5),
+});
+export type ProjectInfo = z.infer<typeof ProjectInfo>;
+
+export const AgentState = z.strictObject({
+  agent: AgentRef,
+  model: ModelFamily,
+  kind: AgentKind,
+  depth: z.number().int().min(0).max(9),
+  parent: AgentRef.optional(),
+  /** The tool the agent is using right now, if any. */
+  tool: ToolKind.optional(),
+});
+export type AgentState = z.infer<typeof AgentState>;
+
+export const SessionState = z.strictObject({
+  session: SessionRef,
+  project: ProjectId,
+  state: z.enum(["active", "idle"]),
+  agents: z.array(AgentState).max(500),
+});
+export type SessionState = z.infer<typeof SessionState>;
+
+/** Full picture for a renderer that just connected or after a resume. */
+export const Snapshot = z.strictObject({
+  type: z.literal("snapshot"),
+  ts: Ts,
+  paused: z.boolean(),
+  projects: z.array(ProjectInfo).max(20),
+  sessions: z.array(SessionState).max(50),
+});
+export type Snapshot = z.infer<typeof Snapshot>;
+
+export const StreamEvent = z.discriminatedUnion("type", [
+  Snapshot,
+  SessionStarted,
+  SessionIdle,
+  SessionActive,
+  SessionEnded,
+  OrderReceived,
+  AgentSpawned,
+  AgentFinished,
+  ToolStarted,
+  ToolFinished,
+  Thinking,
+  MessageSent,
+  ContextCompacted,
+  CommitPushed,
+  PrOpened,
+  PrMerged,
+  CiFinished,
+  GatePaused,
+  GateResumed,
+]);
+export type StreamEvent = z.infer<typeof StreamEvent>;
+export type StreamEventType = StreamEvent["type"];
