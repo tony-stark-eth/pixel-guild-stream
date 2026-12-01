@@ -407,3 +407,79 @@ gerade auch gar keine Figuren mehr".
   die Figuren kommen wie gewohnt aus dem Snapshot.
 - Vertrag: `HallView.pause?: "break" | "away"`; gesetzt bei `paused`
   bzw. `offline`. Der Vorhang aus Regel 16 entfällt im HUD.
+
+## Regel 30: Ordnung im Gedränge
+
+Anlass: Im Live-Bild drängten sich fünf Gildenmeister samt Projektschildern bei
+x≈130–260, y≈200–290 (Canvas-Pixel); die rechte Hälfte blieb leer.
+
+- **Gildentisch:** Die Leads (`kind: "lead"`, einer je Projekt) stehen
+  zusammen an einem gemeinsamen Tisch. `LEAD_HOMES` (`layout.ts`) hat sechs
+  Plätze in zwei Reihen (hinten y 246, vorn y 270, abwechselnd, 32 px
+  Abstand), der Platz folgt dem **Teamindex** des Projekts; ist er belegt
+  (zweite Session desselben Projekts), kommt der nächste freie. Der Schreibtisch
+  bleibt Station für `delegate`/`message`. Agents melden sich neben ihrem Lead.
+- **Ruhende Figuren** verteilen sich deterministisch über freie Plätze:
+  erst die vier Tischsitze, dann `REST` (17 Punkte über die ganze Breite). Jede
+  Figur beginnt bei `hash(key) % 17` und nimmt den nächsten freien Punkt. Kein
+  Stage-Zufall.
+- **Namensschilder blenden aus:** `ActorView.tagAlpha` (0..1, fehlt = 1). Ohne
+  Aktion (Arbeit, Gehen, Tragen, Jubeln, Denken, Meditieren, Blase) länger als
+  8 s (÷ `pace`) blendet das Schild in 0,6 s aus und kehrt in 0,25 s zurück,
+  sobald die Figur handelt, geht oder eine Blase hat. Leads blenden nie aus.
+  Ein ausgeblendetes Schild nimmt im Layout keinen Platz ein.
+- **Lead-Schilder überdecken sich nicht:** `layoutTags` lässt Lead-Schilder
+  bis zu sechs Stufen steigen (`LEAD_TAG_LEVELS`), andere bis zu drei.
+- **Roster:** `RosterEntry.short` (aus `ProjectInfo.short`, höchstens 12
+  Zeichen, optional); der Streifen zeigt `short ?? label`.
+
+## Regel 31: Der Ticker ist nie leer
+
+- Ruhige Phase: Gab es 20 s (÷ `pace`) keine echte Zeile, steht oben eine
+  feste Tipp-Zeile, darunter die letzten echten Zeilen (höchstens 3 zusammen).
+  Ist der Ticker ganz leer, steht sofort eine Tipp-Zeile da. Eine neue echte
+  Zeile verdrängt den Tipp. "All quiet in the hall." bleibt nur als
+  Rückfall des Painters; die Stage liefert nie einen leeren Ticker (außer
+  Regel 29: dort genau die Pausenzeile).
+- Rotation alle 20 s, im Wechsel: **Chat-Befehl** ("Chat tip: try !help" ...
+  `!about !project !pr !commit !cheer !attack !feedback`), **Commit-Witz**
+  (`COMMIT_JOKES_SHORT`), **Zahl des Tages** aus den Zählern der Stage
+  ("Number of the day: 12 deeds done" / commits / PRs, die erste mit Wert über
+  0, sonst "The guild awaits its first deed").
+- Feste englische Texte in `strings.ts` (`strings.tips`), kein Text aus der
+  Session. Keine Zufallszahlen: Witz über `hash(seed, Nummer)`, daher
+  reproduzierbar.
+
+## Regel 32: Tore auf, Tore zu, Chronik des Tages
+
+- **Tore öffnen:** Der erste Snapshot nach Start und der erste nach einer Pause
+  (`gate.paused`, `paused`/`offline`-Link, dann `gate.resumed` oder Verbindung
+  zurück) öffnet die Türen: `EffectView "doors"` (2,5 s, Türflügel und Lichtfall
+  am linken Bogen), Ticker "The doors swing open", und alle Figuren des
+  Snapshots gehen nacheinander (0,45 s Abstand, höchstens 3 s) von der Tür zu
+  ihrem Platz, bis dahin unsichtbar. Das ändert Regel 1 für diesen einen
+  Snapshot; jeder weitere Snapshot im Livebetrieb stellt wie bisher sofort hin.
+  Ohne Ton.
+- **Tore schließen (`gate.paused` mit Grund `"closing"`, vom CLI `ccstream
+  closing`):** Ausnahme von Regel 29: Die Figuren verschwinden nicht sofort.
+  Sie gehen nacheinander durch die Tür hinaus (Aufruf von links nach rechts,
+  Abstand höchstens 1 s, zusammen etwa 5 s), Ticker genau eine Zeile "The guild
+  closes its doors for today", `HudView.status` ist "paused", Ereignisse
+  werden wie bei jeder Pause ignoriert. Erst wenn die letzte Figur weg ist,
+  gilt `HallView.pause === "closing"`: Die Kerzen werden gelöscht, `HallView.dim`
+  steigt in 3 s von 0 auf 1 (Nacht mindestens 0,3 + 0,5 · dim, Kerzenflammen ab
+  dim 0,6 aus), am Brett hängt "Closed for today" / "See you tomorrow" statt
+  "Short break", und eine Karte `kind: "chronicle"` (Überschrift "Chronicle of
+  the day") bleibt die ganze Pause: drei Plaketten **PRs merged**, **Deeds**,
+  **Commits** aus den Zählern der Stage; `CardView.lines` mit "Busiest hall:
+  <Label>" (meiste Taten) und "Hero of the day: <Gildenname>" (meiste Taten
+  einer Figur, Leads nur wenn sonst niemand). Ohne Taten, Commits und PRs keine
+  Karte. Der Zustand endet mit `gate.resumed`, einem Snapshot ohne Pause oder
+  einem `gate.paused` mit anderem Grund. Ein Snapshot mit `paused: true` hat
+  keinen Grund und behält ihn; ein Link-Wechsel auf "paused" räumt die Halle
+  dann nicht, "offline" schon. "break" und "away" (offline) bleiben wie in
+  Regel 29, ohne Chronik.
+- **Ton der Tore:** `doors` klingt als leises, tiefes "poof" (Tonhöhe 0,65,
+  Gain 0,5), nach `cues.ts`; die Lead-Schilder nutzen `short ?? label`
+  (Regel 30).
+- Vorschau: `hall.html?case=crowd-order|ticker-idle|doors-open|closing-walkout|chronicle`.

@@ -1731,7 +1731,8 @@ function paintCandleFlames(ctx: Ctx, t: number): void {
 /** 0..1 from the contract; anything else counts as day. */
 function nightOf(hall: Parameters<DrawHall>[1]): number {
   const n = Number.isFinite(hall.night) ? clamp01(hall.night) : 0;
-  return hall.pause ? Math.max(0.3, n) : n; // rule 29: a little darker during the break
+  // rule 29: a little darker during the break; rule 32: candles snuffed, much darker, while away
+  return hall.pause ? Math.max(0.3 + 0.5 * clamp01(hall.dim ?? 0), n) : n;
 }
 
 /** Glow on the floor that moves: the circle answers the crystal, the puddle bubbles. */
@@ -1829,7 +1830,7 @@ export const drawHallBack: DrawHall = (ctx, hall, t) => {
   px(ctx, 343, 210, 8, 1, C.fireDeep);
   px(ctx, 353, 210, 8, 1, C.fireDeep);
 
-  paintCandleFlames(ctx, t);
+  if ((hall.dim ?? 0) < 0.6) paintCandleFlames(ctx, t);
   paintCauldron(ctx, t, s.kitchen.active > 0);
   paintCrystal(ctx, t, s.tower.active > 0);
   paintDummy(ctx, t, s.yard.active > 0);

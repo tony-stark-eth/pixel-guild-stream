@@ -29,6 +29,8 @@ export interface TagPlacement {
 }
 
 export const TAG_LEVELS = 3;
+/** Rule 30: lead tags may climb higher, so that they never cover each other. */
+export const LEAD_TAG_LEVELS = 6;
 /** Overlap in pixels that still counts as "not covering". */
 export const TAG_SLACK = 1;
 
@@ -62,7 +64,8 @@ export function layoutTags(inputs: readonly TagInput[], minY = 0): Map<string, T
     const step = t.box.h + 1;
     let best: { level: number; box: TagBox; cost: number } | null = null;
     let chosen: { level: number; box: TagBox } | null = null;
-    for (let level = 0; level <= TAG_LEVELS; level++) {
+    const levels = t.lead ? LEAD_TAG_LEVELS : TAG_LEVELS;
+    for (let level = 0; level <= levels; level++) {
       const box = { ...t.box, y: t.box.y - level * step };
       if (box.y < minY && level > 0) break;
       const hits = placed.filter((p) => covers(p, box));

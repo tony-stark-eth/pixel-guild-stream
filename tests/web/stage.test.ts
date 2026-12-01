@@ -346,7 +346,7 @@ describe("rule 10: departure", () => {
     expect(st.view().hud.ticker[0]?.tone).toBe("bad");
   });
 
-  it("rests at a REST point when the table is full, and stays put when those are full too", () => {
+  it("rests at a spread REST point when the table is full", () => {
     const st = mk();
     for (let i = 1; i <= 10; i++) st.apply(spawned(`sonnet-${i}`));
     run(st, 12);
@@ -354,7 +354,8 @@ describe("rule 10: departure", () => {
     expect(rest.filter((a) => a.pose === "sit")).toHaveLength(4);
     const standing = rest.filter((a) => a.pose === "stand");
     expect(standing).toHaveLength(6);
-    expect(standing.filter((a) => REST.some((p) => near(a, p)))).toHaveLength(4);
+    expect(standing.filter((a) => REST.some((p) => near(a, p)))).toHaveLength(6);
+    expect(new Set(standing.map((a) => `${a.x},${a.y}`)).size).toBe(6);
   });
 
   it("a silent agent becomes a resident after 90 s and stays", () => {
@@ -640,6 +641,7 @@ describe("rule 17: snapshot", () => {
   it("creates missing agents in place, removes unmentioned ones, takes project and goals", () => {
     const st = createStage();
     st.setLink("live");
+    st.apply({ type: "snapshot", ts: T0, paused: false, projects: [info], sessions: [] }); // consumes the doors of rule 32
     st.apply({
       type: "snapshot",
       ts: T0,
@@ -673,6 +675,7 @@ describe("rule 17: snapshot", () => {
   it("a snapshot tool call ends with the next finished event", () => {
     const st = createStage();
     st.setLink("live");
+    st.apply({ type: "snapshot", ts: T0, paused: false, projects: [info], sessions: [] });
     st.apply({ type: "snapshot", ts: T0, paused: false, projects: [info], sessions: [{ session: S, project: P, state: "active", agents: [agent("sonnet-1", "read")] }] });
     st.apply(finished("sonnet-1", "c-unknown"));
     run(st, 3);
@@ -713,7 +716,7 @@ describe("rule 18 and 19: ticker and counters", () => {
   it("tool calls without a file do not reach the ticker", () => {
     const st = mk();
     st.apply(started("lead", "run"));
-    expect(st.view().hud.ticker).toHaveLength(0);
+    expect(st.view().hud.ticker.every((l) => l.text.startsWith("Chat tip"))).toBe(true); // only the tip of rule 31
   });
 
   it("counts deeds, agents, commits and merged PRs", () => {
@@ -1677,5 +1680,191 @@ describe("rule 25: commit jokes", () => {
     const bubbles = Object.fromEntries(st.view().actors.map((a) => [a.id, a.bubble?.kind ?? null]));
     expect(bubbles["sb/lead"]).toBe("say");
     expect(bubbles["sa/lead"]).toBeNull();
+  });
+});
+
+describe("rule 31: the ticker is never empty", () => {
+  const tips = (st: Stage) => st.view().hud.ticker.map((l) => l.text);
+
+  it("a fresh hall shows a chat command tip instead of nothing", () => {
+    const st = mk();
+    expect(tips(st)).toEqual(["Chat tip: try !help"]);
+  });
+
+  it("rotates every 20 s: command, commit joke, number of the day", () => {
+    const st = mk();
+    for (let i = 0; i < 3; i++) st.apply(finished("lead", `x${i}`));
+    run(st, 10);
+    expect(tips(st)[0]).toBe("Chat tip: try !help");
+    run(st, 11);
+    expect(COMMIT_JOKES_SHORT).toContain(tips(st)[0]);
+    run(st, 20);
+    expect(tips(st)[0]).toBe("Number of the day: 3 deeds done");
+    run(st, 20);
+    expect(tips(st)[0]).toBe("Chat tip: try !about");
+  });
+
+  it("real lines stay below the tip once it is quiet, and a new real line takes the top", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", "src/a.ts"));
+    run(st, 5);
+    expect(tips(st)[0]).toContain("works on src/a.ts");
+    run(st, 20);
+    const lines = tips(st);
+    expect(lines[0]).toMatch(/^Chat tip/);
+    expect(lines.some((l) => l.includes("works on src/a.ts"))).toBe(true);
+    expect(lines.length).toBeLessThanOrEqual(3);
+    st.apply(started("sonnet-2", "read", "src/b.ts"));
+    expect(tips(st)[0]).toContain("works on src/b.ts");
+  });
+
+  it("is the same on every run (no random numbers)", () => {
+    const seq = () => {
+      const st = mk();
+      const out: string[] = [];
+      for (let i = 0; i < 8; i++) {
+        run(st, 20);
+        out.push(tips(st)[0]!);
+      }
+      return out;
+    };
+    expect(seq()).toEqual(seq());
+  });
+
+  it("a pause shows exactly the pause line", () => {
+    const st = mk();
+    st.setLink("paused");
+    expect(tips(st)).toEqual(["The guild is on a short break"]);
+  });
+});
+
+describe("rule 32: doors and chronicle", () => {
+  const snap = (agents: string[]): StreamEvent => ({
+    type: "snapshot",
+    ts: T0,
+    paused: false,
+    projects: [{ id: P, label: "Demo Guild", theme: "forge", goals: [] }],
+    sessions: [
+      {
+        session: S,
+        project: P,
+        state: "active",
+        agents: agents.map((a) => ({ agent: a, model: a === "lead" ? ("fable" as const) : ("sonnet" as const), kind: a === "lead" ? ("lead" as const) : ("general" as const), depth: a === "lead" ? 0 : 1 })),
+      },
+    ],
+  });
+
+  it("the first snapshot opens the doors: agents walk in one after another", () => {
+    const st = createStage();
+    st.setLink("live");
+    st.apply(snap(["lead", "sonnet-1", "sonnet-2"]));
+    expect(effect(st, "doors")).toBeDefined();
+    expect(st.view().hud.ticker[0]?.text).toBe("The doors swing open");
+    const first = actor(st, "sonnet-2")!;
+    expect(near(first, slotsOf("door")[0]!)).toBe(true);
+    expect(first.alpha).toBe(0);
+    run(st, 0.4);
+    expect(actor(st, "lead")?.pose).toBe("walk");
+    expect(actor(st, "sonnet-2")?.alpha).toBe(0); // its turn has not come
+    run(st, 8);
+    expect(actor(st, "sonnet-2")?.alpha).toBe(1);
+    expect(actor(st, "sonnet-2")?.pose).toBe("sit");
+    expect(effect(st, "doors")).toBeUndefined();
+  });
+
+  it("a second snapshot while live does not open the doors again", () => {
+    const st = createStage();
+    st.setLink("live");
+    st.apply(snap(["lead"]));
+    run(st, 3);
+    st.apply(snap(["lead", "sonnet-1"]));
+    expect(effect(st, "doors")).toBeUndefined();
+    expect(near(actor(st, "sonnet-1"), slotsOf("table")[0]!) || actor(st, "sonnet-1")!.alpha === 1).toBe(true);
+  });
+
+  it("after a pause, gate.resumed and the next snapshot open the doors", () => {
+    const st = createStage();
+    st.setLink("live");
+    st.apply(snap(["lead"]));
+    run(st, 3);
+    st.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    expect(st.view().actors).toHaveLength(0);
+    st.apply({ type: "gate.resumed", ts: T0 });
+    st.apply(snap(["lead", "sonnet-1"]));
+    expect(effect(st, "doors")).toBeDefined();
+    run(st, 0.1);
+    expect(actor(st, "lead")?.pose).toBe("walk");
+  });
+
+  it("closing: candles are snuffed and the chronicle shows the numbers of the day", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", "src/a.ts", "k1"));
+    st.apply(finished("sonnet-1", "k1"));
+    st.apply(started("sonnet-1", "read", "src/b.ts", "k2"));
+    st.apply(finished("sonnet-1", "k2"));
+    st.apply(started("lead", "run", undefined, "k3"));
+    st.apply(finished("lead", "k3"));
+    st.apply({ type: "commit.pushed", ...base(), count: 2 });
+    st.apply({ type: "pr.merged", ...base(), number: 7 });
+    const hero = actor(st, "sonnet-1")!.label;
+    run(st, 1);
+    expect(st.view().hall.dim).toBeUndefined();
+    expect(st.view().card?.kind).not.toBe("chronicle");
+
+    st.apply({ type: "gate.paused", ts: T0, reason: "closing" });
+    // the figures do not vanish: they walk out through the door, one after another
+    expect(st.view().actors.length).toBe(2);
+    expect(st.view().hall.pause).toBeUndefined();
+    expect(st.view().hud.status).toBe("paused");
+    expect(st.view().hud.ticker.map((l) => l.text)).toEqual(["The guild closes its doors for today"]);
+    run(st, 0.6);
+    expect(st.view().actors.length).toBe(2); // the second one has not been called yet or is still walking
+    run(st, 8);
+    expect(st.view().actors).toHaveLength(0);
+    expect(st.view().hall.pause).toBe("closing");
+    expect(st.view().hud.ticker.map((l) => l.text)).toEqual(["The guild closes its doors for today"]);
+    run(st, 1.5);
+    expect(st.view().hall.dim).toBeGreaterThan(0.3);
+    run(st, 3);
+    const v = st.view();
+    expect(v.hall.dim).toBe(1);
+    expect(v.card).toMatchObject({
+      kind: "chronicle",
+      heading: "Chronicle of the day",
+      stats: [
+        { label: "PRs merged", value: "1" },
+        { label: "Deeds", value: "3" },
+        { label: "Commits", value: "2" },
+      ],
+      lines: ["Busiest hall: demo", `Hero of the day: ${hero}`],
+    });
+    run(st, 120);
+    expect(st.view().card?.kind).toBe("chronicle"); // stays for the whole pause
+  });
+
+  it("a plain break has no chronicle and no extra dimming; nothing done, no card", () => {
+    const st = mk();
+    st.apply(started("sonnet-1", "read", "src/a.ts", "k1"));
+    st.apply(finished("sonnet-1", "k1"));
+    st.setLink("paused");
+    run(st, 5);
+    expect(st.view().card).toBeNull();
+    expect(st.view().hall.dim).toBeUndefined();
+    const idle = mk();
+    idle.apply({ type: "gate.paused", ts: T0, reason: "closing" });
+    run(idle, 5);
+    expect(idle.view().card).toBeNull();
+    const away = mk();
+    away.apply(started("sonnet-1", "read", "src/a.ts", "k9"));
+    away.apply(finished("sonnet-1", "k9"));
+    away.setLink("offline");
+    run(away, 5);
+    expect(away.view().hall.pause).toBe("away");
+    expect(away.view().card).toBeNull();
+    const resumed = mk();
+    resumed.apply({ type: "gate.paused", ts: T0, reason: "closing" });
+    resumed.apply({ type: "gate.resumed", ts: T0 });
+    resumed.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    expect(resumed.view().hall.pause).toBe("break");
   });
 });

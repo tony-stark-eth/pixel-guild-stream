@@ -10,6 +10,7 @@ import type { Point } from "../layout.ts";
 import type {
   ActorView,
   Bubble,
+  CardView,
   EffectView,
   FrameView,
   HallView,
@@ -56,6 +57,18 @@ const CARRY_SECONDS = 0.6;
 const HANDOVER_WINDOW = 2;
 const HANDOVER_MAX = 3;
 const MAX_DRAWN = 16;
+/** Rule 30: name tags fade after this many seconds without action. */
+const TAG_HIDE_AFTER = 8;
+const TAG_FADE_OUT = 0.6;
+const TAG_FADE_IN = 0.25;
+/** Rule 31: a tip line replaces the quiet ticker; the next one comes after this many seconds. */
+const TIP_EVERY = 20;
+/** Rule 32: doors and chronicle. */
+const DOOR_STAGGER = 0.45;
+const DOOR_STAGGER_MAX = 3;
+const DIM_SECONDS = 3;
+const CHRONICLE_FOREVER = 1e9;
+const WALKOUT_SECONDS = 5;
 /** Shared hall (rule 26). */
 const MAX_DRAWN_SHARED = 18;
 const LEAD_LABEL_MAX = 20;
@@ -142,6 +155,11 @@ interface Actor {
   project: string;
   /** Index of the lead home (shared hall), -1 for none. */
   home: number;
+  /** Rule 30: last moment the figure acted, walked or had a bubble; and the tag opacity. */
+  tagAt: number;
+  tagA: number;
+  /** Rule 32: the figure waits at the door, unseen, until this time. */
+  enterAt: number;
   session: string;
   agent: string;
   label: string;
@@ -190,6 +208,8 @@ interface Proj {
   id: string;
   team: number;
   label: string;
+  /** Rule 30: `ProjectInfo.short`, for the roster strip. */
+  short?: string;
   goals: { text: string; due?: string }[];
   activity: number;
 }
@@ -282,6 +302,17 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let ticker: TickerLine[] = [];
   let lastFileLine = -Infinity;
   let lastJoke = "";
+  /** Rule 31: when the last real ticker line was pushed. */
+  let lastRealLine = 0;
+  /** Rule 32: the next snapshot opens the doors (first start, after a pause). */
+  let reopen = true;
+  /** Seconds since the day was closed, -1 while it is not. */
+  let closeT = -1;
+  /** Rule 32: the gate paused with reason "closing" (end of the day). */
+  let closing = false;
+  /** Rule 32: numbers for the chronicle; they survive a pause. */
+  const deedsByProject = new Map<string, number>();
+  const deedsByAgent = new Map<string, { label: string; lead: boolean; n: number }>();
   let trophies = 0;
   let notes = 0;
   let crowd = 0;
@@ -323,7 +354,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   /** Lead tag in the shared hall: the project label, cut to 20 characters. */
   function leadTag(a: Actor): string {
-    const label = projects.get(a.project)?.label ?? "";
+    const pr = projects.get(a.project);
+    const label = pr?.short ?? pr?.label ?? ""; // rule 30
     if (label === "") return strings.lead;
     const chars = [...label];
     return chars.length > LEAD_LABEL_MAX ? `${chars.slice(0, LEAD_LABEL_MAX - 1).join("")}…` : label;
@@ -358,6 +390,27 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     return link;
   }
 
+  /** Rule 32: figures leave through the door one after another, about 5 s in all. */
+  const walkout: string[] = [];
+  let nextWalk = 0;
+  let walkGap = 0;
+
+  function startWalkout(): void {
+    reopen = true;
+    ticker.length = 0;
+    cards.clear();
+    exitQueue = [];
+    walkout.length = 0;
+    const order = [...actors.values()].filter((a) => !a.leaving).sort((p, q) => (p.x !== q.x ? p.x - q.x : p.key < q.key ? -1 : 1));
+    for (const a of order) walkout.push(a.key);
+    walkGap = Math.min(1, WALKOUT_SECONDS / Math.max(1, order.length));
+    nextWalk = t;
+  }
+
+  function isClosing(): boolean {
+    return closing && blocked() && status() !== "offline";
+  }
+
   function blocked(): boolean {
     const s = status();
     return s === "paused" || s === "offline";
@@ -371,6 +424,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function pushTicker(ts: number, text: string, tone: TickerLine["tone"] = "plain", forProject?: string): void {
     const pr = shared && forProject !== undefined ? projects.get(forProject) : undefined;
+    lastRealLine = t;
     ticker.unshift({ time: clock(ts), text, tone, ...(pr ? { team: pr.team } : {}) });
     if (ticker.length > TICKER_MAX) ticker.length = TICKER_MAX;
   }
@@ -380,6 +434,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   function clearHall(): void {
+    reopen = true; // rule 32
     ticker.length = 0; // rule 29: nothing from before the break stays readable
     actors.clear();
     claims.clear();
@@ -476,14 +531,14 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   /** Where a lead stands: desk slot 0, or in the shared hall its own place (rule 26). */
   function homeFor(a: Actor): Point {
-    if (!shared || a.home <= 0) return slotAt("desk", 0);
+    if (!shared || a.home < 0) return slotAt("desk", 0);
     return LEAD_HOMES[a.home] ?? slotAt("desk", 0);
   }
 
   /** Where the agents of a lead report: the desk, or next to a lead with its own place. */
   function reportPoint(a: Actor): Point {
     const lead = shared ? actors.get(`${a.session}/lead`) : undefined;
-    if (lead && lead.home > 0) {
+    if (lead && lead.home >= 0) {
       const h = homeFor(lead);
       return { x: Math.min(W, h.x + 16), y: h.y };
     }
@@ -497,7 +552,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   /** Rule 7: a free REST point, else stay where the agent is. */
   function restLeg(a: Actor): Leg {
-    for (let i = 0; i < REST.length; i++) {
+    const start = hash(a.key) % REST.length; // rule 30: spread, not clumped
+    for (let j = 0; j < REST.length; j++) {
+      const i = (start + j) % REST.length;
       const k = `rest:${i}`;
       if (!claims.has(k)) {
         claims.set(k, a.key);
@@ -551,6 +608,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       key: `${session}/${agent}`,
       project,
       home: -1,
+      tagAt: t,
+      tagA: 1,
+      enterAt: 0,
       session,
       agent,
       label: "",
@@ -593,7 +653,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (shared) {
       projOf(project);
       if (lead) {
-        for (let i = 0; i < LEAD_HOMES.length && a.home < 0; i++) {
+        // Rule 30: the spot at the guild table follows the team index; a taken one gives way to the next free.
+        const pref = projOf(project).team % LEAD_HOMES.length;
+        for (let j = 0; j < LEAD_HOMES.length && a.home < 0; j++) {
+          const i = (pref + j) % LEAD_HOMES.length;
           if (!claims.has(`home:${i}`)) {
             claims.set(`home:${i}`, a.key);
             a.home = i;
@@ -909,6 +972,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   function updateActor(a: Actor, dt: number): void {
+    if (t < a.enterAt) return; // rule 32: still behind the door
     // Rule 10: silent departure.
     if (!a.leaving) {
       if (a.lead) {
@@ -1068,8 +1132,24 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     critters.step(dt, idle, idleSecs, allExhausted());
   }
 
+  /** Rule 30: the tag stays while the figure acts, walks or speaks; leads always. */
+  function tagStep(a: Actor, pose: Pose, dt: number): void {
+    const acting =
+      a.lead || a.mana || (a.bubble !== null && a.bubble.until > t) || pose === "walk" || pose === "carry" || pose === "work" || pose === "cheer" || pose === "think" || pose === "meditate";
+    if (acting || t < a.enterAt) a.tagAt = t;
+    const show = t - a.tagAt < TAG_HIDE_AFTER / pace;
+    a.tagA = show ? Math.min(1, a.tagA + dt / TAG_FADE_IN) : Math.max(0, a.tagA - dt / TAG_FADE_OUT);
+  }
+
   function step(dt: number): void {
     t += dt;
+    // rule 32: the dimming and the chronicle start once the last figure has left
+    closeT = isClosing() && actors.size === 0 ? (closeT < 0 ? 0 : closeT + dt) : -1;
+    if (walkout.length > 0 && t >= nextWalk) {
+      const a = actors.get(walkout.shift() as string);
+      if (a && !a.leaving) leaveSilently(a);
+      nextWalk = t + walkGap;
+    }
     for (const a of actors.values()) {
       updateActor(a, dt);
       const { pose } = resolvePose(a);
@@ -1077,6 +1157,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         a.lastPose = pose;
         a.phaseT = 0;
       }
+      tagStep(a, pose, dt);
       if (pose === "sleep") maybeDream(a);
       if (a.mana && pose === "sleep" && t >= a.manaSayAt) {
         say(a, pick(MANA_SAYS));
@@ -1163,6 +1244,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       for (const p of e.projects) {
         const pr = projOf(p.id);
         pr.label = p.label;
+        if (p.short !== undefined) pr.short = p.short;
+        else delete pr.short;
         pr.goals = p.goals.map((g) => (g.due ? { text: g.text, due: g.due } : { text: g.text }));
       }
       goals = sharedGoals();
@@ -1176,14 +1259,18 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     }
     if (e.paused) {
       gate = true;
-      clearHall();
+      if (!closing) clearHall();
       return;
     }
     gate = false;
+    closing = false;
     if (blocked()) return;
 
     const seen = new Set<string>();
     const idle = new Map<string, boolean>();
+    const opening = reopen; // rule 32
+    reopen = false;
+    let walkers = 0;
     for (const s of e.sessions) {
       if (!shared && s.project !== project) continue;
       idle.set(s.session, s.state === "idle");
@@ -1198,22 +1285,42 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         } else {
           const a = createActor(s.session, ag.agent, s.project, { model: ag.model, kind: ag.kind, silent: true });
           placeStatic(a, ag.tool);
+          const leg = a.legs[0];
+          if (opening && leg && !leg.overflow) {
+            // Rule 32: the doors open and the guild walks in, one after another.
+            a.x = door.x;
+            a.y = door.y;
+            a.alpha = 0;
+            a.enterAt = t + Math.min(DOOR_STAGGER_MAX, walkers * DOOR_STAGGER);
+            leg.arrived = false;
+            walkers++;
+          }
         }
       }
     }
     for (const a of [...actors.values()]) if (!seen.has(a.key)) removeActor(a, false);
     sessionIdle.clear();
     for (const [k, v] of idle) sessionIdle.set(k, v);
+    if (opening && walkers > 0) {
+      addEffect({ kind: "doors", age: 0 });
+      pushTicker(lastTs, strings.doorsOpen, "good");
+    }
   }
 
   function apply(e: StreamEvent): void {
     lastTs = e.ts;
     if (e.type === "gate.paused") {
       gate = true;
-      clearHall();
+      closing = e.reason === "closing";
+      if (closing) startWalkout();
+      else clearHall();
       return;
     }
-    if (e.type === "gate.resumed") return; // wait for the snapshot
+    if (e.type === "gate.resumed") {
+      closing = false;
+      reopen = true; // wait for the snapshot, then open the doors (rule 32)
+      return;
+    }
     if (e.type === "viewer.cheered") {
       viewerCheer();
       return;
@@ -1337,8 +1444,14 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       }
       case "tool.finished": {
         counts.deeds++;
+        deedsByProject.set(e.project, (deedsByProject.get(e.project) ?? 0) + 1);
         const a = actors.get(`${e.session}/${e.agent}`);
         if (!a) break;
+        const stat = deedsByAgent.get(a.key);
+        if (stat) {
+          stat.n++;
+          stat.label = a.label;
+        } else if (deedsByAgent.size < 500) deedsByAgent.set(a.key, { label: a.label, lead: a.lead, n: 1 });
         touch(a);
         if (!a.open.delete(e.call)) a.open.delete(SNAPSHOT_CALL);
         if (e.ok === false && !a.leaving) setBubble(a, { kind: "fail" }, FAIL_BUBBLE, RANK_RESULT);
@@ -1417,7 +1530,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function setLink(next: LinkStatus): void {
     link = next;
-    if (next === "paused" || next === "offline") clearHall();
+    if (next === "offline" || (next === "paused" && !closing)) clearHall();
   }
 
   // ------------------------------------------------------------------ view
@@ -1428,9 +1541,68 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     return [...projects.values()].map((pr) => ({
       team: pr.team,
       label: pr.label || pr.id,
+      ...(pr.short !== undefined ? { short: pr.short } : {}),
       level: blocked() ? 0 : activityLevel(pr.activity),
       agents: present.get(pr.id) ?? 0,
     }));
+  }
+
+  /** Rule 31: real lines; in a quiet phase a fixed tip line on top, rotating every 20 s. */
+  function tickerLines(): TickerLine[] {
+    const quietFor = t - lastRealLine;
+    const real = ticker.map((l) => ({ ...l }));
+    if (real.length > 0 && quietFor < TIP_EVERY / pace) return real;
+    const k = Math.max(0, Math.floor(quietFor / (TIP_EVERY / pace)) - (real.length > 0 ? 1 : 0));
+    return [{ time: clock(lastTs), text: tipText(k), tone: "plain" as const }, ...real].slice(0, TICKER_MAX);
+  }
+
+  /** Rule 31: command, joke, number of the day, in turn. No text from the session. */
+  function tipText(k: number): string {
+    const idx = Math.floor(k / 3);
+    switch (k % 3) {
+      case 0:
+        return strings.tips.commands[idx % strings.tips.commands.length] as string;
+      case 1:
+        return COMMIT_JOKES_SHORT[hash(`${seed}/tip/${idx}`) % COMMIT_JOKES_SHORT.length] as string;
+      default: {
+        const numbers = [
+          [counts.deeds, strings.tips.deeds],
+          [counts.commits, strings.tips.commits],
+          [counts.prs, strings.tips.prs],
+        ] as const;
+        for (let j = 0; j < numbers.length; j++) {
+          const [n, text] = numbers[(idx + j) % numbers.length] as (typeof numbers)[number];
+          if (n > 0) return text(n);
+        }
+        return strings.tips.none;
+      }
+    }
+  }
+
+  /** Rule 32: the chronicle of the day, from the Stage's own counters. Null when nothing happened. */
+  function chronicleCard(): CardView | null {
+    if (counts.deeds + counts.commits + counts.prs === 0 || closeT < 0) return null;
+    const lines: string[] = [];
+    let best: [string, number] | null = null;
+    for (const [id, n] of deedsByProject) if (!best || n > best[1]) best = [id, n];
+    if (best) lines.push(strings.chronicle.busiest(projectLabel(best[0])));
+    let hero: { label: string; lead: boolean; n: number } | null = null;
+    for (const st of deedsByAgent.values()) {
+      if (!hero || (hero.lead && !st.lead) || (hero.lead === st.lead && st.n > hero.n)) hero = st;
+    }
+    if (hero) lines.push(strings.chronicle.hero(hero.label));
+    return {
+      kind: "chronicle",
+      age: closeT,
+      seconds: CHRONICLE_FOREVER,
+      heading: strings.card.chronicle,
+      stats: [
+        { label: strings.chronicle.prs, value: String(counts.prs) },
+        { label: strings.chronicle.deeds, value: String(counts.deeds) },
+        { label: strings.chronicle.commits, value: String(counts.commits) },
+      ],
+      ...(lines.length > 0 ? { lines } : {}),
+    };
   }
 
   function view(): FrameView {
@@ -1464,9 +1636,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         item,
         bubble,
         alpha: a.alpha,
+        tagAlpha: a.tagA,
       });
     }
-    const pause: HallView["pause"] = !blocked() ? undefined : status() === "offline" ? "away" : "break";
+    const pause: HallView["pause"] = !blocked() ? undefined : status() === "offline" ? "away" : closing ? (closeT >= 0 ? "closing" : undefined) : "break";
     return {
       t,
       // The board shows the goals from the config plus the orders that came in.
@@ -1478,17 +1651,18 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         idle: hallIdle(),
         night,
         ...(pause ? { pause } : {}),
+        ...(pause === "closing" ? { dim: Math.min(1, Math.max(0, closeT) / DIM_SECONDS) } : {}),
       },
       actors: out,
       critters: critters.view(night, blocked()),
-      card: cards.view(),
+      card: pause === "closing" ? chronicleCard() : cards.view(),
       effects: effects.map((f) => ({ ...f.v, age: t - f.start }) as EffectView),
       hud: {
         title,
         goals: goals.map((g) => ({ ...g })),
         status: status(),
         ...(delaySeconds !== undefined ? { delaySeconds } : {}),
-        ticker: pause ? [{ time: clock(lastTs), text: strings.paused, tone: "plain" }] : ticker.map((l) => ({ ...l })),
+        ticker: pause || isClosing() ? [{ time: clock(lastTs), text: isClosing() ? strings.closed : strings.paused, tone: "plain" }] : tickerLines(),
         counters: counters(),
         crowd,
         ...(shared ? { roster: roster() } : {}),

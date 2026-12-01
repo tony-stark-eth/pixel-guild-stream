@@ -49,6 +49,21 @@ interface Tone {
 }
 
 const TONES: Record<CardView["kind"], Tone> = {
+  // rule 32: a calm night paper with a deep violet ribbon
+  chronicle: {
+    paper: C.parchment,
+    paperLight: C.parchmentLight,
+    paperEdge: C.parchmentEdge,
+    frame: X.cardGold,
+    frameLight: X.cardGoldLight,
+    frameDark: X.cardGoldDark,
+    ribbon: C.purple,
+    ribbonLight: X.sealDemoLight,
+    ribbonDark: C.ink,
+    ribbonText: X.cardGoldLight,
+    title: C.text,
+    soft: C.textSoft,
+  },
   merged: {
     paper: C.parchmentLight,
     paperLight: X.white,
@@ -278,7 +293,8 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
   const tone = TONES[card.kind];
   const w = CARD.w;
   // a card without numbers or without a title needs less paper
-  const h = card.stats.length === 0 ? CARD.h - 22 : card.title ? CARD.h : CARD.h - 24;
+  const hasText = Boolean(card.title) || (card.lines?.length ?? 0) > 0;
+  const h = card.stats.length === 0 ? CARD.h - 22 : hasText ? CARD.h : CARD.h - 24;
   const x = (W - w) / 2;
 
   // in: drops from above and settles; out: rises and fades
@@ -305,7 +321,7 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
   const ox = x + dx;
 
-  if (card.kind === "recap") {
+  if (card.kind === "recap" || card.kind === "chronicle") {
     // a notice: no cords, two brass pins
   } else {
     // cords from the beam
@@ -317,7 +333,7 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
 
   sheet(ctx, s, ox, y, w, h, tone, card.kind === "merged" ? 3 : card.kind === "failed" ? 5 : 7);
 
-  if (card.kind === "recap") {
+  if (card.kind === "recap" || card.kind === "chronicle") {
     for (const px of [ox + 14, ox + w - 15]) {
       dot(ctx, s, px + 0.5, y + 6.5, 3, "rgba(10,6,14,0.4)");
       dot(ctx, s, px, y + 6, 3, C.goldDark);
@@ -327,7 +343,7 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
   }
 
   // heading on a ribbon
-  const rw = card.kind === "recap" ? 150 : 176;
+  const rw = card.kind === "recap" ? 150 : card.kind === "chronicle" ? 190 : 176;
   const rx = ox + (w - rw) / 2;
   const ry = y + 11;
   ribbon(ctx, s, rx, ry, rw, 17, tone);
@@ -351,7 +367,17 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
   // title: the pull request, in the serif face, up to two lines
   const hasStats = card.stats.length > 0;
   let cursor = ry + 17 + 6;
-  if (card.title) {
+  if (card.lines && card.lines.length > 0) {
+    // rule 32: fixed-label lines, one per row
+    ctx.font = `700 ${fpx(24, s)}px ${FONT_SERIF}`;
+    ctx.fillStyle = tone.title;
+    let ty = cursor + 9;
+    for (const line of card.lines.slice(0, 2)) {
+      ctx.fillText(fitText(ctx, line, (w - 40) * s), (ox + w / 2) * s, ty * s);
+      ty += 12;
+    }
+    cursor = ty;
+  } else if (card.title) {
     ctx.font = `700 ${fpx(27, s)}px ${FONT_SERIF}`;
     ctx.fillStyle = tone.title;
     const maxLines = hasStats ? 2 : 3;
@@ -369,11 +395,11 @@ export const drawCard: DrawCard = (ctx, card, t, scale) => {
   // numbers
   if (hasStats) {
     const py = y + h - 37;
-    if (card.title) {
+    if (hasText) {
       box(ctx, s, ox + w / 2 - 70, py - 4.5, 140, 0.5, tone.paperEdge);
       box(ctx, s, ox + w / 2 - 2, py - 6, 4, 3.5, tone.frameDark);
     }
-    plaques(ctx, s, ox + w / 2, card.title ? py : y + 44, card, tone);
+    plaques(ctx, s, ox + w / 2, hasText ? py : y + 44, card, tone);
   }
 
   // the seal on the lower right corner; a recap has none

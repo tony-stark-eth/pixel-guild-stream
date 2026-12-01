@@ -122,6 +122,8 @@ function panOfEffect(e: EffectView): { pan: number; panTo?: number } {
       return { pan: panOf(610), panTo: 1 };
     case "order":
       return { pan: panOf(24), panTo: panOf(135) };
+    case "doors":
+      return { pan: panOf(24) };
     case "alarm":
       return { pan: panOf(320) };
     case "fanfare":
@@ -185,8 +187,14 @@ export function createCues(seed = 1): CueDeriver {
         continue;
       }
       if (quiet || e.age > (first ? 0.1 : LATE)) continue;
-      if (!due(e.kind, t, EVENT_GAP[e.kind])) continue;
-      lastAt.set(e.kind, t);
+      const key: SoundId = e.kind === "doors" ? "poof" : e.kind;
+      if (!due(key, t, EVENT_GAP[key as EventSound])) continue;
+      lastAt.set(key, t);
+      // rule 32: the doors open with a soft, low poof
+      if (e.kind === "doors") {
+        cues.push({ sound: "poof", ...panOfEffect(e), gain: 0.5, pitch: 0.65 });
+        continue;
+      }
       cues.push({ sound: e.kind, ...panOfEffect(e), gain: rng.range(0.85, 1), pitch: e.kind === "poof" || e.kind === "courier" ? rng.range(0.9, 1.12) : 1 });
     }
 

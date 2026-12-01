@@ -1,6 +1,7 @@
 /**
  * Preview of hall, effects and HUD with fixed FrameViews.
  *
+ *   hall.html?case=crowd-order|ticker-idle|doors-open|chronicle   (etappe 1, rules 30 to 32)
  *   hall.html?case=busy|idle|paused|offline|fanfare|alarm|chest|cart|order|courier|crowd|empty
  *                 |night|residents|critters|card-merged|card-merged-team|card-failed|card-recap
  *            &night=<0..1>     how deep the night is (case=night defaults to 1)
@@ -16,7 +17,7 @@
  */
 import { drawCritter } from "./art/critters.ts";
 import { SKIN, TUNIC } from "./art/palette.ts";
-import { CRITTERS, DEFAULT_SCALE, H, STATIONS, W } from "./layout.ts";
+import { CRITTERS, DEFAULT_SCALE, H, LEAD_HOMES, REST, STATIONS, W } from "./layout.ts";
 import type { ActorView, CardView, CritterPose, CritterView, Ctx, DrawFigure, EffectView, FrameView, HallView, HudView, ItemId, Pose, StationId } from "./view.ts";
 import { drawCard } from "./hud/cards.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
@@ -214,7 +215,38 @@ function cardOf(kind: string, age: number): CardView | null {
   }
 }
 
-function pauseScene(pause: "break" | "away", status: "paused" | "offline"): FrameView {
+/** Rule 30: five leads at the guild table, idle figures spread over the hall, tags faded on the quiet ones. */
+function crowdOrder(): FrameView {
+  serial = 0;
+  const hall = emptyHall();
+  hall.idle = true;
+  const labels = ["kern", "tcg-scanner", "pixel-guild", "mana", "pause"];
+  const actors: ActorView[] = LEAD_HOMES.slice(0, 5).map((p, i) => ({
+    ...actor("desk", 0, "fable", "stand", null, { lead: true, team: i }),
+    label: labels[i] as string,
+    x: p.x,
+    y: p.y,
+  }));
+  const spread = [0, 3, 6, 8, 10, 12, 14, 16].map((i) => REST[i]!);
+  spread.forEach((p, i) => {
+    actors.push({ ...actor("table", 0, i % 2 ? "haiku" : "sonnet", "stand", null, { team: i % 5 }), x: p.x, y: p.y, tagAlpha: i % 3 === 0 ? 1 : 0 });
+  });
+  return {
+    t: 0,
+    hall,
+    actors,
+    critters: [],
+    effects: [],
+    card: null,
+    hud: {
+      ...HUD,
+      status: "live",
+      roster: labels.map((l, i) => ({ team: i, label: l === "tcg-scanner" ? "TCG Scanner Pro" : l, ...(l === "tcg-scanner" ? { short: "TCG" } : {}), level: (i % 4) as 0 | 1 | 2 | 3, agents: 2 + i })),
+    },
+  };
+}
+
+function pauseScene(pause: "break" | "away" | "closing", status: "paused" | "offline"): FrameView {
   const b = busy();
   return {
     ...b,
@@ -312,6 +344,68 @@ function build(name: string, age: number): FrameView {
     case "courier": {
       const view = withEffect({ kind: "courier", age, fromX: 178, fromY: 246, toX: 424, toY: 242 });
       view.effects.push({ kind: "poof", age: Math.min(age, 0.59) * 0.5, x: 24, y: 240 });
+      return view;
+    }
+    case "crowd-order":
+      return crowdOrder();
+    case "ticker-idle": {
+      const view = idle();
+      view.actors = view.actors.map((a) => ({ ...a, tagAlpha: a.lead ? 1 : 0.0 }));
+      view.hud = {
+        ...view.hud,
+        status: "live",
+        ticker: [
+          { time: "19:04", text: "Chat tip: try !cheer", tone: "plain" },
+          { time: "19:01", text: "Scout Mira (Sonnet) joined the guild", tone: "plain" },
+        ],
+      };
+      return view;
+    }
+    case "doors-open": {
+      const view = idle();
+      view.actors = [
+        actor("desk", 0, "fable", "walk", null, { lead: true, x: 120, y: 244 }),
+        actor("table", 0, "sonnet", "walk", null, { x: 70, y: 242 }),
+        actor("table", 1, "haiku", "walk", null, { x: 40, y: 240 }),
+        { ...actor("door", 0, "sonnet", "walk", null), alpha: 0.5 },
+      ];
+      view.effects = [{ kind: "doors", age: Math.min(age, 2.4) }];
+      view.hud = { ...view.hud, ticker: [{ time: "19:05", text: "The doors swing open", tone: "good" }, ...view.hud.ticker.slice(1)] };
+      return view;
+    }
+    case "closing-walkout": {
+      const view = idle();
+      view.hall.idle = false;
+      const walk = (x: number, y: number, model: ActorView["look"]["model"], extra: Partial<ActorView> = {}): ActorView => ({
+        ...actor("table", 0, model, "walk", null, { facing: -1, ...extra }),
+        x,
+        y,
+      });
+      view.actors = [
+        walk(150, 262, "fable", { lead: true, label: "kern", team: 0 }),
+        walk(104, 248, "sonnet"),
+        walk(70, 242, "haiku", { alpha: 0.8 }),
+        walk(32, 240, "sonnet", { alpha: 0.4 }),
+      ];
+      view.hud = { ...view.hud, status: "paused", ticker: [{ time: "22:00", text: "The guild closes its doors for today", tone: "plain" }] };
+      return view;
+    }
+    case "chronicle": {
+      const view = pauseScene("closing", "paused");
+      view.hall.dim = 1;
+      view.hud.ticker = [{ time: "22:00", text: "The guild closes its doors for today", tone: "plain" }];
+      view.card = {
+        kind: "chronicle",
+        age: Math.max(age, 1),
+        seconds: 1e9,
+        heading: "Chronicle of the day",
+        stats: [
+          { label: "PRs merged", value: "3" },
+          { label: "Deeds", value: "312" },
+          { label: "Commits", value: "14" },
+        ],
+        lines: ["Busiest hall: kern", "Hero of the day: Scout Mira"],
+      };
       return view;
     }
     case "crowd": {
