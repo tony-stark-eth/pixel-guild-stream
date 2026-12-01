@@ -41,6 +41,8 @@ export interface SceneAudio {
    * context's clock this frame belongs to.
    */
   update(view: FrameView, when?: number): void;
+  /** Call when another hall comes on screen: the next frame is only a baseline, so nothing already there makes a sound. */
+  rebase(): void;
   /** Browsers start an AudioContext suspended until the first gesture. */
   resume(): void;
   setVolume(volume: Volume): void;
@@ -232,6 +234,7 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
 
   return {
     update,
+    rebase: () => cues.reset(),
     resume: () => {
       if (live && ctx.state === "suspended") void (ctx as AudioContext).resume();
     },

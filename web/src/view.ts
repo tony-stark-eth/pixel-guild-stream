@@ -60,13 +60,15 @@ export type Bubble =
   | { kind: "think" }
   /** A tracked file name from the public repository. Never free text. */
   | { kind: "file"; text: string }
+  /** One of the fixed phrases in web/src/stage/strings.ts (rule 25). Never text from an event. */
+  | { kind: "say"; text: string }
   | { kind: "ok" }
   | { kind: "fail" };
 
 export interface ActorView {
   /** Stable key, `${session}/${agent}`. Not shown. */
   id: string;
-  /** Name tag, e.g. "sonnet-3"; for the lead its model, e.g. "Fable". */
+  /** Name tag: a guild name from the fixed lists (rule 25), e.g. "Scout Mira"; for the lead "Guildmaster". */
   label: string;
   lead: boolean;
   look: FigureLook;
@@ -219,6 +221,11 @@ export interface FrameView {
   effects: EffectView[];
   card: CardView | null;
   hud: HudView;
+  /**
+   * 0..1, how far the curtain is closed while the director changes halls.
+   * Covers the hall and its labels, not the HUD. Absent means open.
+   */
+  curtain?: number;
 }
 
 /** Which item belongs to which kind of work. */

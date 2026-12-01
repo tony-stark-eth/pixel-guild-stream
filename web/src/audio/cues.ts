@@ -137,6 +137,8 @@ function crossed(from: number, to: number, at: number): boolean {
 
 export interface CueDeriver {
   derive(view: FrameView): Derived;
+  /** The next frame is a new baseline: nothing in it counts as an event. */
+  reset(): void;
 }
 
 export function createCues(seed = 1): CueDeriver {
@@ -242,5 +244,10 @@ export function createCues(seed = 1): CueDeriver {
     return { cues, ambience };
   };
 
-  return { derive };
+  return {
+    derive,
+    reset: () => {
+      prevT = null;
+    },
+  };
 }

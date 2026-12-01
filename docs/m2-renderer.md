@@ -231,3 +231,62 @@ Ausweichen; die Tiefe regelt die Sortierung nach y.
 - `index.html?source=demo&seed=1&at=60`: gleiches Bild bei jedem Lauf.
 - Zehn Minuten Wiederholung von `recordings/poe2-probe.ndjson` ohne Fehler in
   der Konsole, höchstens 16 Figuren, kein freier Text im Bild.
+
+
+## Regel 24: Hallenwechsel (Regie)
+
+Der Director (`web/src/stage/api.ts`) hält je Projekt eine Stage und zeigt genau
+eine davon. Alle Stages laufen immer mit; ein Wechsel zeigt also sofort den
+richtigen Stand.
+
+- **Aktivität je Projekt:** Jedes Ereignis mit `project` zählt mit Gewicht:
+  `tool.started` 1, `thinking` 0,3, `agent.spawned` 2, `commit.pushed` 2,
+  `order.received` 3, `ci.finished` 3, `pr.opened` 4, `pr.merged` 8, alles
+  andere 0. Die Summe halbiert sich alle 45 s.
+- **Erste Halle:** das Projekt des ersten Ereignisses mit Gewicht über 0; bei
+  einem Snapshot ohne solche Ereignisse das erste Projekt des Snapshots.
+- **Wechsel nach Aktivität:** frühestens nach 60 s in einer Halle, wenn ein
+  anderes Projekt mindestens `2 × aktuelle Aktivität + 3` hat.
+- **Leere Halle:** liegt die aktuelle Aktivität unter 1 und ein anderes Projekt
+  bei mindestens 3, genügen 20 s Verweildauer.
+- **Rundgang:** nach 300 s geht es zum aktivsten anderen Projekt mit mindestens
+  3; gibt es keines, bleibt die Halle.
+- **Kein Wechsel**, solange die aktuelle Halle eine Karte zeigt (`card`), der
+  Link nicht `live` ist oder ein Vorhang läuft.
+- **Vorhang:** 0,5 s zu, Tausch bei geschlossenem Vorhang, 0,5 s auf
+  (`FrameView.curtain`). Der Vorhang deckt Halle und Beschriftungen, das HUD
+  bleibt sichtbar und wechselt beim Tausch.
+- **Ton:** Beim Tausch entstehen keine Töne für Dinge, die in der neuen Halle
+  schon da waren. Die Klangfläche darf weich wechseln.
+- **`pace`** teilt alle Zeiten dieser Regel. **`project=<id>`** in der URL
+  schaltet die Regie ab (eine Halle, wie bisher).
+- Gleichstand entscheidet die Reihenfolge der Projekte im Snapshot, sonst die
+  Reihenfolge des ersten Auftretens. Kein Zufall in der Regie.
+
+## Regel 25: Gildennamen und sprechende Blasen
+
+Anlass: erstes Zuschauer-Feedback ("Sonnet names a little bit ambiguous?") und
+Kevins Wunsch, dass die Blasen etwas zeigen. Alles hier kommt aus festen Listen
+in `web/src/stage/strings.ts`; kein Text aus einem Ereignis.
+
+- **Namensschild:** `<Klasse> <Name>`, höchstens 16 Zeichen. Klasse nach `kind`
+  des Agents: explore → Scout, fetch → Courier, general → Artisan, custom →
+  Adept, unbekannt → Helper. Der Lead heißt "Guildmaster". Name aus einer
+  festen Liste von mindestens 40 kurzen Fantasienamen (höchstens 7 Zeichen),
+  deterministisch aus Seed, Session und Agent; zwei Figuren in der Halle
+  tragen möglichst nicht denselben Namen.
+- **Modell als Rang:** nur in den Tickerzeilen, z. B. "Scout Mira (Sonnet)
+  joined the guild". Das Schild bleibt kurz.
+- **Blase `say`:** feste Sätze, höchstens 22 Zeichen, mehrere Varianten je
+  Anlass, Auswahl über den Stage-Zufall:
+  - `tool.started` ohne Dateiname: Satz zur Art des Werkzeugs (lesen, suchen,
+    schreiben, testen, ausführen, bauen, Container, Web, Git, delegieren,
+    sonst), z. B. "Reading the scrolls", "To the trials!", "Forging code".
+  - `thinking`: in einem von drei Fällen ein Gedanke ("Hmm...", "What if...",
+    "Aha!") statt der Punkte.
+  - Ankunft eines Agents: Gruß ("Reporting in!"). Lead beim Delegieren:
+    "I need a hand!". Empfänger von `message.sent`: "A message!".
+- **Maß:** je Figur höchstens eine `say`-Blase alle 6 s, Dauer 2,5 s; in der
+  Halle höchstens drei `say`-Blasen zugleich. Rang: `ok`/`fail` vor `file`
+  vor `say` vor `think`.
+- Die Blase wird wie `file` gemalt (Text in der Blase), nur ohne Datei-Symbol.

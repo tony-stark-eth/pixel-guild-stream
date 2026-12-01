@@ -174,3 +174,19 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Offen: Die Halle zeigt ein Projekt (fest per URL). Nächster Schritt ist eine
   Regie, die zum aktivsten Projekt wechselt. Im Bild ist ein kleiner Mauszeiger
   zu sehen (Chromium im Xvfb); beim nächsten Box-Neustart beheben.
+
+## Kevins Wünsche vom 2026-12-01, 22:05 (er: "Du bist lead ich Steuer nur Ideen bei")
+
+- Neue Chatter begrüßen, erklären, was der Stream ist, Befehle nennen.
+  In Arbeit bei `chat-herald` (erste Nachricht je Lauf, feste Zeile, `!about`).
+  Später: stille Zuschauer über "Get Chatters" (braucht das Recht
+  `moderator:read:chatters`, also eine neue Anmeldung).
+- "Halle leer": Grafik-Fork `leben-art2` baut Hausbewohner, Karten, Nacht und
+  Ambiente. Verdrahtung in `main.ts` macht der Lead.
+- "Alle Projekte anzeigen": Regie (Regel 24) bei `leben-stage`; danach eine
+  Projektleiste im HUD (alle Projekte mit Aktivitätslicht, aktuelle Halle
+  hervorgehoben).
+- Label `game` heißt jetzt "Lichtsaat" (wirkt nach Neustart von `ccstream run`).
+- Erstes Zuschauer-Feedback (`state/feedback.ndjson`): Namen wie "sonnet-1"
+  sind unklar. Plan: Gildennamen aus fester Liste nach Art des Agents
+  (Scout, Courier, Artisan ...), Modell nur als Rang; `!about` erklärt es.
