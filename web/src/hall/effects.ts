@@ -222,51 +222,85 @@ export function chestCard(age: number): { x: number; y: number; w: number; h: nu
   return { x: c.x - 26, y: Math.round(c.y - 22 - rise * 44) + bob, w: 52, h: 16, alpha };
 }
 
-/** Rule 42: a golden chest opens in the middle of the hall; rays, a coin rain, sparkles. Lasts EFFECT_SECONDS.legendary. */
+/** Rule 42: a treasure chest opens in the middle of the hall; rays out of the open lid, a coin rain, sparkles. Lasts EFFECT_SECONDS.legendary. */
 function paintLegendary(ctx: Ctx, age: number): void {
   const dur = EFFECT_SECONDS.legendary;
   const cx = 320;
   const cy = 250;
   const fade = clamp01(1 - easeIn((age - (dur - 0.9)) / 0.9));
   const pop = easeOut(age / 0.45);
-  const open = easeOut((age - 0.45) / 0.5);
+  const open = easeOut((age - 0.45) / 0.45);
+  const lift = Math.round((1 - pop) * 14);
+  // the opening of the chest in world coordinates (the chest is drawn at twice the size about its feet)
+  const mouthY = cy + (lift - 15) * 2;
   ctx.save();
   ctx.globalAlpha = fade;
-  // the flash when it appears
+  // behind the chest: the flash, a wide warm glow and the rays out of the open lid. All additive, none of it on the chest itself.
   if (age < 0.7) glow(ctx, cx, cy - 30, 200, "#ffe9a0", 0.3 * (1 - age / 0.7));
-  const lift = Math.round((1 - pop) * 14);
-  // chest body: dark gold frame with bands; drawn at twice the size, with hard pixels, about its feet
+  if (open > 0.05) {
+    glow(ctx, cx, mouthY - 10, 84 + Math.sin(age * 6) * 4, C.gold, 0.2 * open * fade);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let k = -5; k <= 5; k++) {
+      const len = (96 + (Math.floor(age * 5 + k * 2) % 3) * 8) * open;
+      ctx.globalAlpha = 0.2 * fade * (1 - Math.abs(k) / 7);
+      for (let j = 0; j < len; j += 2) px(ctx, cx + k * (2 + j * 0.34), mouthY - 6 - j, 2, 2, "#fff0b0");
+    }
+    ctx.restore();
+  }
+  // the chest: dark wood, gold fittings, a dark outline, the lid standing open behind the opening. Opaque.
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(2, 2);
   ctx.translate(-cx, -cy);
   const y = cy + lift;
-  px(ctx, cx - 15, y - 14, 30, 14, C.goldDark);
-  px(ctx, cx - 14, y - 13, 28, 12, "#7a4a1a");
-  for (let k = 0; k < 4; k++) px(ctx, cx - 11 + k * 8, y - 13, 2, 12, C.gold);
-  px(ctx, cx - 14, y - 13, 28, 1, "#c08a3a");
-  px(ctx, cx - 2, y - 9, 5, 5, C.gold); // the lock
-  px(ctx, cx - 1, y - 8, 3, 3, C.goldDark);
+  const INK = "#1a0e08";
+  const WOOD = "#6a3e1c";
+  const WOOD_DARK = "#44260f";
+  const WOOD_LIGHT = "#8a5428";
+  const GOLD = "#d8a830";
+  const GOLD_DARK = "#8a6418";
+  const up = Math.round(open * 12); // how far the lid has swung up
   if (open > 0.05) {
-    const up = Math.round(open * 11);
-    // the glowing heap inside, then the lid thrown back
-    px(ctx, cx - 13, y - 16, 26, 3, C.gold);
-    px(ctx, cx - 11, y - 18, 22, 3, C.glow);
-    px(ctx, cx - 15, y - 17 - up, 30, 4, "#7a4a1a");
-    px(ctx, cx - 15, y - 17 - up, 30, 1, "#c08a3a");
-    for (let k = 0; k < 4; k++) px(ctx, cx - 11 + k * 8, y - 17 - up, 2, 4, C.gold);
-    // rays fan upwards
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    for (let k = -5; k <= 5; k++) {
-      const len = (70 + (Math.floor(age * 5 + k * 2) % 3) * 8) * open;
-      ctx.globalAlpha = 0.22 * fade * (1 - Math.abs(k) / 7);
-      for (let j = 4; j < len; j += 2) px(ctx, cx + k * (1 + j * 0.26), y - 18 - j, 2, 2, "#fff0b0");
-    }
-    ctx.restore();
-    glow(ctx, cx, y - 18, 42 + Math.sin(age * 6) * 3, C.gold, 0.22 * open * fade);
+    // the lid, open: its inner face looks at us, framed in gold
+    px(ctx, cx - 14, y - 15 - up - 9, 28, 10, INK);
+    px(ctx, cx - 13, y - 15 - up - 8, 26, 8, WOOD_DARK);
+    px(ctx, cx - 12, y - 15 - up - 7, 24, 6, "#7a4a22");
+    px(ctx, cx - 13, y - 15 - up - 8, 26, 1, GOLD);
+    px(ctx, cx - 13, y - 15 - up - 1, 26, 1, GOLD_DARK);
+    px(ctx, cx - 13, y - 15 - up - 8, 2, 8, GOLD);
+    px(ctx, cx + 11, y - 15 - up - 8, 2, 8, GOLD);
+    // the hinges tying it to the body
+    px(ctx, cx - 9, y - 15 - up, 2, up + 2, GOLD_DARK);
+    px(ctx, cx + 7, y - 15 - up, 2, up + 2, GOLD_DARK);
+  }
+  // the body
+  px(ctx, cx - 15, y - 15, 30, 16, INK);
+  px(ctx, cx - 14, y - 14, 28, 14, WOOD);
+  for (let r = 0; r < 3; r++) px(ctx, cx - 14, y - 11 + r * 4, 28, 1, WOOD_DARK); // planks
+  px(ctx, cx - 14, y - 14, 28, 1, WOOD_LIGHT);
+  px(ctx, cx - 14, y - 14, 28, 3, WOOD_LIGHT);
+  px(ctx, cx - 14, y - 12, 28, 1, WOOD);
+  for (const bx of [cx - 13, cx - 5, cx + 3, cx + 11]) {
+    px(ctx, bx, y - 14, 3, 14, GOLD); // iron-and-gold bands
+    px(ctx, bx, y - 14, 1, 14, "#f0c850");
+    px(ctx, bx + 2, y - 14, 1, 14, GOLD_DARK);
+  }
+  px(ctx, cx - 14, y - 1, 28, 1, WOOD_DARK);
+  px(ctx, cx - 3, y - 9, 6, 7, INK); // lock plate
+  px(ctx, cx - 2, y - 8, 4, 5, GOLD);
+  px(ctx, cx - 1, y - 6, 2, 2, INK);
+  if (open > 0.05) {
+    // inside: a heap of gold, lighter than the wood, with bright coins on top
+    px(ctx, cx - 13, y - 18, 26, 4, INK);
+    px(ctx, cx - 12, y - 17, 24, 3, "#e8b838");
+    px(ctx, cx - 10, y - 19, 20, 2, "#f6d060");
+    px(ctx, cx - 6, y - 20, 12, 1, "#fff0a0");
+    for (let k = 0; k < 7; k++) px(ctx, cx - 11 + k * 3 + (k % 2), y - 18 - (k % 3 === 0 ? 1 : 0), 2, 1, "#fff6c8");
   }
   ctx.restore();
+  // over the open chest: only a small warm shimmer of the gold inside, not a wash over the wood
+  if (open > 0.05) glow(ctx, cx, mouthY - 4, 30, "#ffe08a", 0.12 * open * fade);
   // the rain of coins: they fall from above, land, bounce a little and lie there until the end
   for (let i = 0; i < 70; i++) {
     const start = 0.7 + hash(i * 5.1) * 3.8;
@@ -279,16 +313,16 @@ function paintLegendary(ctx: Ctx, age: number): void {
     const bounce = landed ? Math.max(0, 5 - (age - start - (floorY + 6) / 130) * 14) : 0;
     const yy = landed ? floorY - Math.abs(Math.sin((age - start) * 9)) * bounce : y0;
     const w = landed ? 3 : 1 + (Math.floor(age * 12 + i) % 3);
-    px(ctx, x - 1, yy, w + 1, 4, C.gold);
-    px(ctx, x - 1, yy, w + 1, 1, "#fff0a0");
-    if (!landed && i % 3 === 0) px(ctx, x, yy - 4, 1, 3, "#fff0a0");
+    px(ctx, x - 1, yy, w + 1, 4, "#1a0e08");
+    px(ctx, x - 1, yy, w, 3, "#e8b838");
+    px(ctx, x - 1, yy, w, 1, "#fff0a0");
   }
-  // sparkles around the chest
-  for (let k = 0; k < 10; k++) {
+  // sparkles rising from the opening
+  for (let k = 0; k < 12; k++) {
     const p = frac(age * 0.8 + hash(k * 3.1));
     const sx = cx + (hash(k * 5.7) - 0.5) * 60;
-    const sy = y - 14 - p * 56;
-    if (Math.floor(age * 8 + k) % 3 === 0) continue;
+    const sy = mouthY - 6 - p * 70;
+    if (open < 0.2 || Math.floor(age * 8 + k) % 3 === 0) continue;
     px(ctx, sx, sy, 1, 1, X.white);
     if (p < 0.5) {
       px(ctx, sx - 1, sy, 3, 1, C.glow);
