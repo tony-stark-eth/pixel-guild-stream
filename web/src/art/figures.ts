@@ -7,6 +7,7 @@
 import { FIGURE } from "../layout.ts";
 import type { ActorView, Ctx, DrawFigure } from "../view.ts";
 import { bake } from "./bake.ts";
+import { figureStyle } from "./style.ts";
 import { BLEED, frameCount } from "./sprites.ts";
 
 /** A filled disc with hard pixel edges. */
@@ -47,6 +48,7 @@ function badge(ctx: CanvasRenderingContext2D, x: number, y: number, rank: 1 | 2 
 export const drawFigure: DrawFigure = (ctx, actor) => {
   const alpha = Math.max(0, Math.min(1, actor.alpha));
   if (alpha === 0) return;
+  if (actor.lead && figureStyle() === "anime") return; // the anime trial paints the guild master on the text layer (art/anime.ts)
   const baked = bake(actor.look, actor.pose, frameAt(actor), actor.item, actor.facing);
   const x = Math.round(actor.x);
   const y = Math.round(actor.y);

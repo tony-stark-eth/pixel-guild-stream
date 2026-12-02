@@ -2,7 +2,9 @@
  * Text that belongs to the world, drawn on the text layer: station signs,
  * name tags and speech bubbles. Pure in its arguments.
  */
+import { drawAnimeLead } from "../art/anime.ts";
 import { C } from "../art/palette.ts";
+import { figureStyle } from "../art/style.ts";
 import { PAUSE_SIGN, STATIONS, STREAK_BANNER, TOP_BAND, W } from "../layout.ts";
 import { STREAK_SECONDS } from "../view.ts";
 import type { ActorView, Ctx, DrawOverlays, StationId } from "../view.ts";
@@ -202,7 +204,7 @@ function tagRect(ctx: Ctx, s: number, a: ActorView): Rect {
   // shared hall: a team-coloured rim (lead) or pennant (agent) needs a little more room
   const w = Math.ceil(ctx.measureText(a.label).width / s) + (a.lead ? 9 : 6) + (a.team !== undefined ? (a.lead ? 2 : 3) : 0);
   const h = a.lead ? 10 : 9;
-  const lift = a.lead ? 54 : a.pose === "sit" ? 36 : 43;
+  const lift = a.lead ? (figureStyle() === "anime" ? 60 : 54) : a.pose === "sit" ? 36 : 43;
   return { x: Math.round(Math.min(W - w - 1, Math.max(1, a.x - w / 2))), y: Math.round(a.y - lift - h), w, h };
 }
 
@@ -287,6 +289,9 @@ export const drawOverlays: DrawOverlays = (ctx, actors, hall, scale) => {
   for (const id of Object.keys(STATIONS) as StationId[]) drawSign(ctx, s, id, hall.stations[id]?.overflow ?? 0);
   if (hall.pause) drawPauseText(ctx, s, hall.pause);
   if (hall.streak) drawStreakText(ctx, s, hall.streak);
+
+  // the anime trial: the guild masters are painted here, at the output resolution, back to front
+  if (figureStyle() === "anime") for (const a of [...actors].filter((x) => x.lead).sort((p, q) => p.y - q.y)) drawAnimeLead(ctx, a, s);
 
   // back to front, left to right; leads first; a tag that would cover another moves up
   // rule 30: a faded tag takes no room; a figure with a bubble always keeps its tag
