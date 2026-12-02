@@ -74,6 +74,12 @@ export interface AppOptions {
 
 export interface App {
   start(): Promise<void>;
+  /**
+   * Resolves as soon as the gate knows whether this start is warm (right after `gate.start()` and the
+   * warm restore). A server that opens its door before this would show the first client a pause that is
+   * only the start-up (the gate begins paused): a deploy would look like a stream start.
+   */
+  readonly ready: Promise<void>;
   stop(): Promise<void>;
   /** Register a sink for released events (and the snapshots after a resume). */
   onEvent(sink: (event: StreamEvent) => void): void;
@@ -404,7 +410,13 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
   const tick = (): void => pushAll(redactor.tick(now()));
   let ticker: NodeJS.Timeout | null = null;
 
+  let markReady: () => void = () => {};
+  const ready = new Promise<void>((resolve) => {
+    markReady = resolve;
+  });
+
   return {
+    ready,
     gate,
     tick,
     snapshot,
@@ -430,8 +442,12 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         }
       }
       if (options.resumeOnStart) gate.resume();
+      markReady();
       // Tracked files first, so file labels work from the first fact on.
       if (poller) await poller.start(fromPoller);
+      // Rule 40: a client that connected while the first poll was running has a snapshot without quests.
+      // They only ever arrive in snapshots, so tell every client once now (the handover does the same for sessions).
+      if (poller && !gate.paused && poller.quests().length > 0) deliver(snapshot());
       await tailer.start((fact) => pushAll(redactor.push(fact)));
       chatParts?.listener?.start();
       title?.start();
