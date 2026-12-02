@@ -364,3 +364,27 @@ describe("Responder bet.tally hook", () => {
     expect(JSON.stringify(tallies)).not.toContain("login_");
   });
 });
+
+describe("Responder rule 41 hooks", () => {
+  it("passes the viewer id of an attack and of a landed bet to the app, not into any reply", () => {
+    const ids: string[] = [];
+    const bets: [string, string][] = [];
+    const said: string[] = [];
+    const r = new Responder({
+      allow: ["attack", "bet"],
+      herald: { say: (m) => void said.push(m), currentProject: null, lastPrLine: null },
+      isPaused: () => false,
+      cheer: () => {},
+      attack: (id) => void ids.push(id),
+      viewerBet: (id, side) => void bets.push([id, side]),
+      feedback: new FeedbackStore("/s", { countLines: () => 0, append: () => {} }),
+      coins: { bet: () => ({ first: true, green: 1, red: 0, project: "demo" }), balance: () => 0, top: () => [], safeLogin: (l) => l },
+      now: () => 1_000_000,
+    });
+    r.handle({ name: "attack", arg: "", user: { id: "u1", login: "l1" } });
+    r.handle({ name: "bet", arg: "red", user: { id: "u2", login: "l2" } });
+    expect(ids).toEqual(["u1"]);
+    expect(bets).toEqual([["u2", "red"]]);
+    expect(said.join()).not.toMatch(/u1|u2|l1|l2/);
+  });
+});

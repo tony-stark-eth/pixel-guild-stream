@@ -222,7 +222,38 @@ export const ViewerCheered = z.strictObject({ type: z.literal("viewer.cheered"),
  * A viewer attacked (chat command `!attack`, rule 33): hits the boss, or the
  * training dummy when there is none. Like `viewer.cheered`, no name, no text.
  */
-export const ViewerAttacked = z.strictObject({ type: z.literal("viewer.attacked"), ts: Ts });
+export const ViewerAttacked = z.strictObject({
+  type: z.literal("viewer.attacked"),
+  ts: Ts,
+  /** Rule 41: the apprentice that struck (a place, never a name). Absent when the viewer has none. */
+  slot: z.number().int().min(0).max(7).optional(),
+});
+
+/** Rule 41: a viewer apprentice's place (0..7) and the colour it wears (Twitch colour or a rolled one). */
+export const Apprentice = z.strictObject({ slot: z.number().int().min(0).max(7), color: z.string().regex(/^#[0-9a-f]{6}$/) });
+export type Apprentice = z.infer<typeof Apprentice>;
+
+/**
+ * Rule 41: who is standing at the edge of the hall: everybody who wrote in chat during the last
+ * 10 minutes, at most 8. Places and colours only: no names, no text, no ids, no hashes.
+ */
+export const ViewersPresent = z.strictObject({ type: z.literal("viewers.present"), ts: Ts, apprentices: z.array(Apprentice).max(8) });
+
+/** Rule 41: an apprentice put a bet in (`!bet`): a coin flies to the scale. Place and side only. */
+export const ViewerBet = z.strictObject({ type: z.literal("viewer.bet"), ts: Ts, slot: z.number().int().min(0).max(7), side: z.enum(["green", "red"]) });
+
+/** Rule 40: a commit count changed for an open PR of a public project. */
+export const QuestCommits = z.strictObject({ type: z.literal("quest.commits"), ts: Ts, project: ProjectId, number: z.number().int().positive(), commits: z.number().int().min(0).max(999) });
+
+/** Rule 40: one open PR on the quest board. The title comes from the GitHub API of a public repository, cut to 28 characters. */
+export const Quest = z.strictObject({
+  project: ProjectId,
+  number: z.number().int().positive(),
+  title: z.string().min(1).max(28),
+  commits: z.number().int().min(0).max(999),
+  ci: z.enum(["green", "red", "running", "none"]),
+});
+export type Quest = z.infer<typeof Quest>;
 
 export const GatePaused = z.strictObject({ type: z.literal("gate.paused"), ts: Ts, reason: PauseReason });
 export const GateResumed = z.strictObject({ type: z.literal("gate.resumed"), ts: Ts });
@@ -269,6 +300,10 @@ export const Snapshot = z.strictObject({
   /** Seconds the gate holds every event back. Absent when unknown. */
   delay: z.number().int().min(0).max(600).optional(),
   /** Daily raid (rule 38): merges counted since the window began, the goal and the label from the config. Absent when off. */
+  /** Rule 40: up to 4 open PRs of public projects. Absent when there are none or the poller is off. */
+  quests: z.array(Quest).max(4).optional(),
+  /** Rule 41: the viewer apprentices standing at the edge of the hall right now. Absent when none. */
+  apprentices: z.array(Apprentice).max(8).optional(),
   raid: z.strictObject({ done: z.number().int().min(0).max(9999), goal: z.number().int().min(1).max(99), label: z.string().min(1).max(24) }).optional(),
 });
 export type Snapshot = z.infer<typeof Snapshot>;
@@ -300,6 +335,9 @@ export const StreamEvent = z.discriminatedUnion("type", [
   GateResumed,
   ViewerCheered,
   ViewerAttacked,
+  ViewersPresent,
+  ViewerBet,
+  QuestCommits,
 ]);
 export type StreamEvent = z.infer<typeof StreamEvent>;
 export type StreamEventType = StreamEvent["type"];

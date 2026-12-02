@@ -28,6 +28,9 @@ import { drawCard } from "./hud/cards.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
 import { drawHallBack, drawHallFront } from "./hall/hall.ts";
 import { drawRitualBack, drawRitualFront } from "./hall/ritual.ts";
+import { drawQuestBoard } from "./hall/quests.ts";
+import { drawQuestTitles } from "./hud/quests.ts";
+import { drawApprentice } from "./art/apprentice.ts";
 import { fontsReady } from "./hud/fonts.ts";
 import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawHud } from "./hud/hud.ts";
@@ -640,6 +643,7 @@ async function main(): Promise<void> {
       ctx.clearRect(0, 0, W, H);
       drawHallBack(ctx, view.hall, view.t);
       if (view.ritual) drawRitualBack(ctx, view.ritual, view.t);
+      if (view.hall.quests) drawQuestBoard(ctx, view.hall.quests, view.t);
       const sorted = [
         ...(showFigures ? view.actors.map((a) => ({ y: a.y, actor: a, critter: null, boss: null })) : []),
         ...view.critters.map((c) => ({ y: c.y, actor: null, critter: c, boss: null })),
@@ -650,6 +654,7 @@ async function main(): Promise<void> {
         else if (e.critter) drawCritter(ctx, e.critter);
         else if (e.boss) drawBoss(ctx, e.boss, view.t);
       }
+      for (const a of view.apprentices ?? []) drawApprentice(ctx, a, view.t);
       drawHallFront(ctx, view.hall, view.t);
       if (view.ritual) drawRitualFront(ctx, view.ritual, view.t);
       drawEffects(ctx, view.effects, view.hall, view.t);
@@ -661,6 +666,7 @@ async function main(): Promise<void> {
     drawOverlays(tctx, showFigures ? view.actors : [], view.hall, out);
     drawEffectLabels(tctx, view.effects, out);
     if (view.bosses) drawBossBars(tctx, view.bosses, out);
+    if (view.hall.quests) drawQuestTitles(tctx, view.hall.quests, out);
     drawDamagePops(tctx, view.effects, out);
     tctx.restore();
     if (view.card) drawCard(tctx, view.card, view.t, out);

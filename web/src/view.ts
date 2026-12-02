@@ -180,6 +180,8 @@ export interface HallView {
    * embers, `dim` 0..1 how much darker the hall is. Absent while no demon is old enough.
    */
   gloom?: { x: number; candles: number; hearth: number; dim: number };
+  /** Rule 40: the quest board on the wall, up to 4 open PRs (a struck one stays for QUEST_STRIKE_SECONDS). Absent when there are none. */
+  quests?: QuestView[];
   /** Rule 33: 0..1 progress of the relight sweep after a long-standing demon was slain. Absent otherwise. */
   relight?: number;
   /**
@@ -369,6 +371,8 @@ export interface FrameView {
   bosses?: BossView[];
   /** Rule 37: the CI ritual circle. Absent means none. */
   ritual?: RitualView;
+  /** Rule 41: the viewer apprentices, unsorted; drawn with the figures, sorted by y. Absent means none. */
+  apprentices?: ApprenticeView[];
   /** Rule 34: the camera direction; absent means the full view. HUD and ticker are not zoomed. */
   camera?: CameraView;
 }
@@ -404,6 +408,42 @@ export interface RitualView {
   /** Other runs waiting behind this one, shown as small marks. */
   queued: number;
 }
+
+/** Rule 40: one slip on the quest board. */
+export interface QuestView {
+  /** From the GitHub API of a public repository, at most 28 characters. */
+  title: string;
+  /** Commits on the PR; the board shows up to 8 notches. */
+  notches: number;
+  /** Last CI result: a green or red seal, an amber pulsing one while it runs, a grey ring when unknown. */
+  seal: "green" | "red" | "running" | "none";
+  /** Seconds since the PR was merged: the slip is struck off, then falls away. Absent while it is open. */
+  struck?: number;
+}
+
+/** Rule 40: seconds a merged quest stays on the board while it is struck off. */
+export const QUEST_STRIKE_SECONDS = 1.8;
+
+/** Rule 41: a small viewer apprentice at the edge of the hall. A place and a colour, nothing else. */
+export interface ApprenticeView {
+  /** The place, 0..7. */
+  slot: number;
+  /** Point between the feet. */
+  x: number;
+  y: number;
+  facing: -1 | 1;
+  /** `#rrggbb`: the Twitch colour or a rolled one. */
+  color: string;
+  /** 0..1, loops while it stands. */
+  phase: number;
+  /** Seconds since it stepped into the hall (a short puff and fade-in). */
+  age: number;
+  /** A gesture in progress: a sword stroke (`!attack`) or a coin thrown to the scale (`!bet`), aimed at (toX, toY). */
+  gesture?: { kind: "sword" | "coin"; age: number; toX: number; toY: number };
+}
+
+/** Rule 41: seconds a gesture lasts. */
+export const GESTURE_SECONDS = { sword: 0.55, coin: 0.8 } as const;
 
 /** Which item belongs to which kind of work. */
 export const ITEM_FOR_TOOL: Record<ToolKind, ItemId> = {

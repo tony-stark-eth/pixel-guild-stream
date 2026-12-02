@@ -31,6 +31,8 @@ import { expandHome } from "./config/load.ts";
 import { SessionRegistry } from "./config/sessions.ts";
 import { TranscriptTailer } from "./adapter/tail.ts";
 import type { LoadedConfig } from "./config/load.ts";
+import { Apprentices } from "./chat/apprentices.ts";
+import type { Apprentice, Quest } from "./events.ts";
 import { Raid } from "./raid/raid.ts";
 import type { RaidView } from "./raid/raid.ts";
 import { consumeWarmAliases, consumeWarmSnapshot, writeWarmAliases, writeWarmSnapshot } from "./gate/warm-snapshot.ts";
@@ -176,11 +178,31 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         })
       : null;
   const raidView = (): { raid: RaidView } | Record<string, never> => (raid ? { raid: raid.view() } : {});
+  // Quest board (rule 40) and viewer apprentices (rule 41) ride along with every snapshot.
+  const apprentices = new Apprentices({ now, ignoreIds: [] });
+  const extras = (): { quests?: Quest[]; apprentices?: Apprentice[] } => {
+    const out: { quests?: Quest[]; apprentices?: Apprentice[] } = {};
+    const quests: Quest[] = [];
+    for (const q of poller?.quests() ?? []) {
+      // the title passes the same scanner as every other text from GitHub
+      if (scan(q.title, config.blocklist)) {
+        raise("scanner-hit");
+        continue;
+      }
+      quests.push(q);
+    }
+    if (quests.length > 0) out.quests = quests;
+    const present = apprentices.list();
+    if (present.length > 0) out.apprentices = present;
+    return out;
+  };
   const snapshot = (): Snapshot => {
     if (seed && gate.paused) seed = null;
-    if (seed) return { ...seed, ts: now(), paused: false, delay, ...raidView() };
-    return { ...redactor.snapshot(now(), gate.paused), delay, ...raidView() };
+    if (seed) return { ...seed, ts: now(), paused: false, delay, ...raidView(), ...extras() };
+    return { ...redactor.snapshot(now(), gate.paused), delay, ...raidView(), ...extras() };
   };
+  /** Tells every client who stands at the edge of the hall now (places and colours only). */
+  const announceApprentices = (): void => deliver({ type: "viewers.present", ts: now(), apprentices: apprentices.list() });
   const deliver = (event: StreamEvent): void => {
     for (const s of sinks) {
       try {
@@ -233,6 +255,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
             warn,
           })
         : null;
+    apprentices.ignore(creds.credentials.broadcasterId, creds.credentials.chatUserId);
     const herald = new Herald({
       coins,
       ...(raid ? { raid: () => raid.view() } : {}),
@@ -291,7 +314,14 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         ...(stats ? { stats } : {}),
         isPaused: () => gate.paused,
         cheer: () => deliver({ type: "viewer.cheered", ts: now() }),
-        attack: () => deliver({ type: "viewer.attacked", ts: now() }),
+        attack: (id) => {
+          const slot = apprentices.slotOf(id);
+          deliver({ type: "viewer.attacked", ts: now(), ...(slot !== null ? { slot } : {}) });
+        },
+        viewerBet: (id, side) => {
+          const slot = apprentices.slotOf(id);
+          if (slot !== null) deliver({ type: "viewer.bet", ts: now(), slot, side });
+        },
         feedback: new FeedbackStore(options.stateDir ?? loaded.stateDir),
         now,
         warn,
@@ -303,6 +333,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         onMessage: (m) => {
           const user = { id: m.userId, login: m.login };
           stats?.message(m.userId);
+          if (apprentices.touch(m.userId, m.color)) announceApprentices();
           responder.onMessage(user, parseCommand(m.text, user));
         },
         ...(deps.createSocket ? { createSocket: deps.createSocket } : {}),
@@ -359,6 +390,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
 
   /** When the daily window turns over, every client gets a fresh snapshot so the bar starts again at 0. */
   let raidTimer: NodeJS.Timeout | null = null;
+  let apprenticeTimer: NodeJS.Timeout | null = null;
   function scheduleRaidReset(): void {
     if (!raid) return;
     raidTimer = setTimeout(() => {
@@ -406,6 +438,10 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       ticker = setInterval(tick, 1000);
       ticker.unref();
       if (raid) scheduleRaidReset();
+      apprenticeTimer = setInterval(() => {
+        if (apprentices.prune()) announceApprentices();
+      }, 15_000);
+      apprenticeTimer.unref();
     },
     async stop() {
       if (ticker) clearInterval(ticker);
@@ -414,6 +450,8 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       handover = null;
       if (raidTimer) clearTimeout(raidTimer);
       raidTimer = null;
+      if (apprenticeTimer) clearInterval(apprenticeTimer);
+      apprenticeTimer = null;
       if (options.warm && !gate.paused) {
         try {
           const snap = redactor.snapshot(now(), false);

@@ -9,7 +9,7 @@
  *   session_reconnect: payload.session.reconnect_url
  *   notification:      metadata.subscription_type ("channel.chat.message"),
  *                      payload.event.chatter_user_id, payload.event.chatter_user_login,
- *                      payload.event.message.text
+ *                      payload.event.message.text, payload.event.color (name colour, may be empty)
  *   revocation:        payload.subscription.status
  * Subscription request: POST /helix/eventsub/subscriptions, answer 202.
  */
@@ -37,6 +37,8 @@ export interface ChatMessage {
   text: string;
   userId: string;
   login: string;
+  /** The viewer's Twitch name colour (`#RRGGBB`), when they set one. */
+  color?: string;
 }
 
 export interface ListenerOptions {
@@ -228,7 +230,8 @@ export function createListener(opts: ListenerOptions): Listener {
       const userId = str(ev["chatter_user_id"]);
       if (text === null || !userId) return;
       try {
-        opts.onMessage({ text, userId, login: str(ev["chatter_user_login"]) ?? "" });
+        const color = str(ev["color"]);
+        opts.onMessage({ text, userId, login: str(ev["chatter_user_login"]) ?? "", ...(color ? { color } : {}) });
       } catch {
         // a broken handler must not kill the socket
       }

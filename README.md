@@ -231,3 +231,12 @@ von [ElevenLabs](https://elevenlabs.io), Stimme "Bill". Die Sätze stehen in `we
 unter `web/public/voice/` werden mit `npm run voice:render` einmal erzeugt (Key in `.env.voice` als
 `ELEVENLABS_API_KEY=...`, wird nie ausgegeben; vorhandene Dateien werden übersprungen) und sind im Repo.
 `voice=0` in der Renderer-URL schaltet die Ansagen ab.
+
+### Questbrett und Lehrlinge
+
+Das Questbrett (Regel 40) zeigt bis zu vier offene PRs öffentlicher Projekte: gekürzter Titel aus der
+GitHub-API (nach dem Scanner), Kerben je Commit, ein Siegel für das letzte CI-Ergebnis; ein Merge streicht die
+Quest ab. Private Repos zeigen nichts. Die Zuschauer-Lehrlinge (Regel 41) sind kleine Figuren am Rand der
+Halle, je eine für alle, die in den letzten 10 Minuten im Chat geschrieben haben (höchstens 8): Farbe aus
+der Twitch-Namensfarbe oder einer festen Palette, sonst nichts: keine Namen, Texte oder Hashes im Snapshot.
+`!attack` lässt ihren Lehrling zuschlagen, `!bet` eine Münze zur Waage werfen.

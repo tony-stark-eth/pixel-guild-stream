@@ -35,6 +35,9 @@ import type { SceneAudio } from "./audio/index.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
 import { drawHallBack, drawHallFront } from "./hall/hall.ts";
 import { drawRitualBack, drawRitualFront } from "./hall/ritual.ts";
+import { drawQuestBoard } from "./hall/quests.ts";
+import { drawQuestTitles } from "./hud/quests.ts";
+import { drawApprentice } from "./art/apprentice.ts";
 import { fontsReady } from "./hud/fonts.ts";
 import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawHud } from "./hud/hud.ts";
@@ -151,11 +154,13 @@ async function main(): Promise<void> {
     ctx.clearRect(0, 0, W, H);
     drawHallBack(ctx, view.hall, view.t);
     if (view.ritual) drawRitualBack(ctx, view.ritual, view.t);
+    if (view.hall.quests) drawQuestBoard(ctx, view.hall.quests, view.t);
     // Figures, demons and house residents share one depth order. Must sit between back and front.
     const bodies: { y: number; draw: () => void }[] = [
       ...view.actors.map((a) => ({ y: a.y, draw: () => drawFigure(ctx, a) })),
       ...view.critters.map((c) => ({ y: c.y, draw: () => drawCritter(ctx, c) })),
       ...(view.bosses ?? []).map((b) => ({ y: b.y, draw: () => drawBoss(ctx, b, view.t) })),
+      ...(view.apprentices ?? []).map((a) => ({ y: a.y, draw: () => drawApprentice(ctx, a, view.t) })),
     ];
     for (const b of bodies.sort((p, q) => p.y - q.y)) b.draw();
     drawHallFront(ctx, view.hall, view.t);
@@ -174,6 +179,7 @@ async function main(): Promise<void> {
     drawOverlays(tctx, view.actors, view.hall, scale);
     drawEffectLabels(tctx, view.effects, scale);
     if (view.bosses) drawBossBars(tctx, view.bosses, scale);
+    if (view.hall.quests) drawQuestTitles(tctx, view.hall.quests, scale);
     drawDamagePops(tctx, view.effects, scale);
     tctx.restore();
     // The card, the curtain and the HUD are never zoomed.

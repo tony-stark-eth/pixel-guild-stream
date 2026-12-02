@@ -241,6 +241,65 @@ describe("GithubPoller", () => {
     expect(s.events.filter((e) => e.type === "ci.progress")).toHaveLength(3);
   });
 
+  it("quest board: open PRs with a cut title, commit count and the seal of the newest CI run; closed ones are not on it", async () => {
+    const { w, routes } = world();
+    const long = "Add a really long passive tree search feature";
+    w.prs = [
+      { number: 7, state: "open", title: long, merged_at: null, updated_at: "2026-01-02T10:00:00Z" },
+      { number: 6, state: "open", title: "Fix layout", merged_at: null, updated_at: "2026-01-02T09:00:00Z" },
+      { number: 5, state: "closed", title: "Old", merged_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
+    ];
+    w.prDetail = { additions: 1, deletions: 1, changed_files: 1, commits: 3 } as typeof w.prDetail;
+    w.runs = [
+      { id: 2, status: "in_progress", conclusion: null, head_branch: "a", pull_requests: [{ number: 7 }], updated_at: new Date(0).toISOString() },
+      { id: 1, status: "completed", conclusion: "failure", head_branch: "b", pull_requests: [{ number: 6 }], updated_at: new Date(0).toISOString() },
+    ];
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    s.poller.stop();
+    const q = s.poller.quests();
+    expect(q).toEqual([
+      { project: "demo", number: 7, title: "Add a really long passive t…", commits: 3, ci: "running" },
+      { project: "demo", number: 6, title: "Fix layout", commits: 3, ci: "red" },
+    ]);
+    expect(q.every((x) => [...x.title].length <= 28)).toBe(true);
+    expect(s.events).toEqual([]);
+  });
+
+  it("quest board: a changed commit count of an open PR is sent as quest.commits, once, never on the first poll", async () => {
+    const { w, routes } = world();
+    w.prs = [{ number: 7, state: "open", title: "T", merged_at: null, updated_at: "2026-01-02T10:00:00Z" }];
+    w.prDetail = { additions: 1, deletions: 1, changed_files: 1, commits: 2 } as typeof w.prDetail;
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    await s.poller.pollOnce();
+    expect(s.events).toEqual([]);
+    // a push: updated_at moves and the count grows
+    w.prs = [{ number: 7, state: "open", title: "T", merged_at: null, updated_at: "2026-01-02T11:00:00Z" }];
+    w.prDetail = { additions: 1, deletions: 1, changed_files: 1, commits: 4 } as typeof w.prDetail;
+    await s.poller.pollOnce();
+    expect(s.events).toEqual([{ type: "quest.commits", ts: s.time.t, project: "demo", number: 7, commits: 4 }]);
+    await s.poller.pollOnce(); // unchanged: no new question, no event
+    s.poller.stop();
+    expect(s.events).toHaveLength(1);
+  });
+
+  it("quest board: at most 4 quests; none for a project without repo or a private one", async () => {
+    const { w, routes } = world();
+    w.prs = [1, 2, 3, 4, 5, 6].map((n) => ({ number: n, state: "open", title: `PR ${n}`, merged_at: null, updated_at: `2026-01-02T1${n}:00:00Z` }));
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    s.poller.stop();
+    expect(s.poller.quests().map((q) => q.number)).toEqual([6, 5, 4, 3]);
+    const priv = world();
+    priv.w.repo = { status: 200, body: { private: true, default_branch: "main" } };
+    priv.w.prs = [{ number: 1, state: "open", title: "SECRET", merged_at: null, updated_at: "2026-01-02T10:00:00Z" }];
+    const t = setup(priv.routes);
+    await t.poller.start(t.emit);
+    t.poller.stop();
+    expect(t.poller.quests()).toEqual([]);
+  });
+
   it("omits invalid titles and branches but still emits", async () => {
     const { w, routes } = world();
     const s = setup(routes);

@@ -57,8 +57,10 @@ export interface ResponderOptions {
   isPaused: () => boolean;
   /** Emits `viewer.cheered` to the sinks. */
   cheer: () => void;
-  /** Emits `viewer.attacked` to the sinks. */
-  attack: () => void;
+  /** Emits `viewer.attacked` to the sinks; gets the id of the viewer, which stays inside the app (rule 41). */
+  attack: (userId: string) => void;
+  /** A bet landed: the viewer's id and side, for the apprentice's coin throw (rule 41). Never leaves the app. */
+  viewerBet?: (userId: string, side: "green" | "red") => void;
   feedback: FeedbackStore;
   /** Greet each new chatter once per run. Default false. */
   greet?: boolean;
@@ -179,7 +181,7 @@ export class Responder {
       if (paused || now - this.#lastAttack < ATTACK_GLOBAL_MS) return;
       this.#lastAttack = now;
       this.#markUser(cmd.user.id, now);
-      this.#o.attack();
+      this.#o.attack(cmd.user.id);
       return;
     }
 
@@ -237,6 +239,7 @@ export class Responder {
         return;
       }
       this.#o.tally?.(r.project, r.green, r.red);
+      this.#o.viewerBet?.(cmd.user.id, cmd.arg);
       if (!r.first || now - this.#lastBetReply < BET_REPLY_MS) return;
       this.#lastBetReply = now;
       say(`Bets are in: ${r.green} for green, ${r.red} for red.`);

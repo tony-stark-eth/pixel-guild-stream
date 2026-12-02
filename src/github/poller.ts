@@ -17,6 +17,17 @@ type Json = Record<string, unknown>;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const API = "https://api.github.com";
 
+/** What the poller knows of a PR. `commits` is the last count asked for, `commitsFor` the `updated_at` it was asked at. */
+interface PrState {
+  open: boolean;
+  merged: boolean;
+  title?: string;
+  updated?: string;
+  commits?: number;
+  commitsFor?: string;
+  commitsSeen?: boolean;
+}
+
 /** Per workflow run: finished already, the ritual was announced, the last `done` count sent. */
 interface RunState {
   done: boolean;
@@ -33,7 +44,9 @@ interface Tracked {
   initialized: boolean;
   branch: string;
   files: ReadonlySet<string> | null;
-  prs: Map<number, { open: boolean; merged: boolean }>;
+  prs: Map<number, PrState>;
+  /** Last CI state per PR number (rule 40). */
+  ci: Map<number, "green" | "red" | "running">;
   prsReady: boolean;
   lastSha: string | null;
   commitsReady: boolean;
@@ -80,6 +93,7 @@ export class GithubPoller implements TrackedFiles {
         branch: "",
         files: null,
         prs: new Map(),
+        ci: new Map(),
         prsReady: false,
         lastSha: null,
         commitsReady: false,
@@ -233,7 +247,15 @@ export class GithubPoller implements TrackedFiles {
       const mergedAt = str(pr.merged_at);
       const merged = !!mergedAt;
       const prev = p.prs.get(number);
-      p.prs.set(number, { open, merged });
+      const entry: PrState = { open, merged };
+      const ttl = TitleLabel.safeParse(pr.title);
+      if (ttl.success) entry.title = ttl.data;
+      const upd = str(pr.updated_at);
+      if (upd !== undefined) entry.updated = upd;
+      if (prev?.commits !== undefined) entry.commits = prev.commits;
+      if (prev?.commitsFor !== undefined) entry.commitsFor = prev.commitsFor;
+      if (prev?.commitsSeen) entry.commitsSeen = true;
+      p.prs.set(number, entry);
       if (first) continue;
       const title = TitleLabel.safeParse(pr.title);
       const t = title.success ? { title: title.data } : {};
@@ -252,6 +274,42 @@ export class GithubPoller implements TrackedFiles {
         this.#out({ type: "pr.merged", ts: this.#now(), project: p.id, number, ...t, ...extra });
       }
     }
+    await this.#questCommits(p, first);
+  }
+
+  /** Rule 40: commit counts of the (at most 4) open PRs on the board; asked again only when the PR changed. */
+  async #questCommits(p: Tracked, first: boolean): Promise<void> {
+    const open = [...p.prs].filter(([, v]) => v.open).sort((a, b) => ((b[1].updated ?? "") < (a[1].updated ?? "") ? -1 : 1)).slice(0, 4);
+    for (const [number, v] of open) {
+      if (v.commits !== undefined && v.updated === v.commitsFor) continue;
+      const d = await this.#request(`/repos/${p.repo}/pulls/${number}`, false);
+      const full = d && d !== "unchanged" && d.status === 200 ? obj(d.body) : null;
+      const commits = posInt(full?.commits);
+      v.commitsFor = v.updated;
+      if (commits === undefined) continue;
+      const changed = v.commits !== commits;
+      v.commits = commits;
+      if (changed && !first && v.commitsSeen) this.#out({ type: "quest.commits", ts: this.#now(), project: p.id, number, commits: Math.min(999, commits) });
+      v.commitsSeen = true;
+    }
+  }
+
+  /** Rule 40: up to 4 open PRs of this project for the snapshot, newest change first. Titles are cut to 28 characters. */
+  quests(projectId?: string): { project: string; number: number; title: string; commits: number; ci: "green" | "red" | "running" | "none" }[] {
+    const out: { project: string; number: number; title: string; commits: number; ci: "green" | "red" | "running" | "none"; at: string }[] = [];
+    for (const p of this.#projects.values()) {
+      if (p.disabled || !p.prsReady || (projectId !== undefined && p.id !== projectId)) continue;
+      for (const [number, v] of p.prs) {
+        if (!v.open || v.title === undefined) continue;
+        const chars = [...v.title];
+        const title = chars.length > 28 ? `${chars.slice(0, 27).join("").trimEnd()}…` : v.title;
+        out.push({ project: p.id, number, title, commits: v.commits ?? 1, ci: p.ci.get(number) ?? "none", at: v.updated ?? "" });
+      }
+    }
+    return out
+      .sort((a, b) => (b.at < a.at ? -1 : b.at > a.at ? 1 : b.number - a.number))
+      .slice(0, 4)
+      .map(({ at: _at, ...q }) => q);
   }
 
   async #commits(p: Tracked): Promise<void> {
@@ -303,6 +361,13 @@ export class GithubPoller implements TrackedFiles {
       const id = posInt(run.id);
       if (id === undefined) continue;
       const done = run.status === "completed";
+      const runPr = posInt(arr(run.pull_requests)[0]?.number);
+      if (runPr) {
+        // rule 40: the newest run of a PR decides its seal (cancelled and skipped runs change nothing)
+        if (!done) p.ci.set(runPr, "running");
+        else if (run.conclusion === "success") p.ci.set(runPr, "green");
+        else if (run.conclusion !== "cancelled" && run.conclusion !== "skipped") p.ci.set(runPr, "red");
+      }
       const prev = p.runs.get(id);
       const prevDone = prev?.done;
       const state: RunState = { done: done || prevDone === true, started: prev?.started ?? false, sent: prev?.sent ?? null, status: str(run.status) ?? "" };
