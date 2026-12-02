@@ -13,13 +13,13 @@ export function drawQuestTitles(ctx: Ctx, quests: readonly QuestView[], scale: n
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.font = `700 ${Math.round(6.4 * scale)}px ${FONT_PIXEL}`;
+  ctx.font = `700 ${Math.round(6.8 * scale)}px ${FONT_PIXEL}`;
   quests.forEach((q, i) => {
     const spot = questTitleSpot(i);
     const fade = questFade(q);
     ctx.globalAlpha = 1 - fade;
     const sag = Math.round(fade * 5);
-    ctx.fillStyle = q.struck !== undefined ? "#7a6a48" : "#2a1c10";
+    ctx.fillStyle = q.struck !== undefined || q.closed !== undefined ? "#7a6a48" : "#150c06";
     ctx.fillText(fitText(ctx, q.title, spot.w * scale), spot.x * scale, (spot.y + sag) * scale);
   });
   ctx.restore();

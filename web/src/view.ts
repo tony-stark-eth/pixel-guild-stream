@@ -419,6 +419,8 @@ export interface QuestView {
   seal: "green" | "red" | "running" | "none";
   /** Seconds since the PR was merged: the slip is struck off, then falls away. Absent while it is open. */
   struck?: number;
+  /** Seconds since the PR was closed without a merge: the slip sags and fades quietly, no strike, no check. */
+  closed?: number;
 }
 
 /** Rule 40: seconds a merged quest stays on the board while it is struck off. */

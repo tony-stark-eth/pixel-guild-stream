@@ -173,6 +173,9 @@ export const PrMerged = z.strictObject({
   files: z.number().int().nonnegative().optional(),
 });
 
+/** A PR was closed without a merge (rule 40): its quest leaves the board quietly. Never on the first poll. */
+export const PrClosed = z.strictObject({ type: z.literal("pr.closed"), ts: Ts, project: ProjectId, number: z.number().int().positive() });
+
 /**
  * A workflow run of the project began (rule 37, the ritual). Only for runs first
  * seen after the baseline, never on the first poll. `total` is the job count when known.
@@ -326,6 +329,7 @@ export const StreamEvent = z.discriminatedUnion("type", [
   CommitPushed,
   PrOpened,
   PrMerged,
+  PrClosed,
   CiStarted,
   CiProgress,
   CiCancelled,

@@ -643,7 +643,6 @@ async function main(): Promise<void> {
       ctx.clearRect(0, 0, W, H);
       drawHallBack(ctx, view.hall, view.t);
       if (view.ritual) drawRitualBack(ctx, view.ritual, view.t);
-      if (view.hall.quests) drawQuestBoard(ctx, view.hall.quests, view.t);
       const sorted = [
         ...(showFigures ? view.actors.map((a) => ({ y: a.y, actor: a, critter: null, boss: null })) : []),
         ...view.critters.map((c) => ({ y: c.y, actor: null, critter: c, boss: null })),
@@ -657,6 +656,7 @@ async function main(): Promise<void> {
       for (const a of view.apprentices ?? []) drawApprentice(ctx, a, view.t);
       drawHallFront(ctx, view.hall, view.t);
       if (view.ritual) drawRitualFront(ctx, view.ritual, view.t);
+      if (view.hall.quests) drawQuestBoard(ctx, view.hall.quests, view.t);
       drawEffects(ctx, view.effects, view.hall, view.t);
     });
 

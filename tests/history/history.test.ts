@@ -73,6 +73,17 @@ describe("History", () => {
   });
 });
 
+describe("History and new events", () => {
+  it("stores pr.closed like any other valid event and refuses it with extra fields", () => {
+    const h = make();
+    h.handle({ type: "pr.closed", ts: 1, project: "demo", number: 4 });
+    h.handle({ type: "pr.closed", ts: 1, project: "demo", number: 4, title: "no" });
+    h.stop();
+    expect(h.rejected).toBe(1);
+    expect(lines("2026-12-02").map((x) => JSON.parse(x).type)).toEqual(["pr.closed"]);
+  });
+});
+
 describe("history CLI and config", () => {
   it("counts events per type for a day", () => {
     const h = make();

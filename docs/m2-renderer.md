@@ -799,6 +799,11 @@ Ein Brett an der Wand (links neben dem Banner, `QUEST_BOARD`) zeigt bis zu 4 off
   Jedes Snapshot setzt die ganze Liste neu.
 - **Merge:** `pr.merged` streicht den Zettel ab: goldener Strich, grüner Haken, nach 0,5 s sackt er ab und
   verblasst, nach 1,8 s ist er weg (`QUEST_STRIKE_SECONDS`).
+- **Geschlossen ohne Merge:** `pr.closed {project, number}` (Poller, nur für PRs, die offen gesehen wurden,
+  nie beim ersten Poll; geht durchs Gate und in den Verlauf): der Zettel sackt leise ab und verblasst in
+  1,8 s, ohne Gold, Haken, Jubel oder Tickerzeile.
+- **Lesbarkeit:** runde Siegel (7 px, dunkler Rand, Glanzpunkt, kräftige Farben), "läuft" pulsiert; das
+  Brett wird nach der Hallenbeleuchtung gemalt, damit nichts abgedunkelt wird; Titel in dunklerer Tinte.
 - Im gemeinsamen Saal alle Projekte, im Einzelsaal nur die des Projekts. Bei Pause unsichtbar. Ein ohne
   Merge geschlossener PR bleibt bis zum nächsten Snapshot (Reload, Fensterwechsel) stehen.
 

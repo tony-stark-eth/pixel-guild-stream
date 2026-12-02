@@ -3,6 +3,7 @@
  * the notches (one per commit, up to 8) and the seals (green, red, amber while the CI runs, a grey ring
  * when unknown) on the world layer; the titles are text and go on the text layer (`questTitleSpots`).
  * A merged quest is struck off with a gold line and a check, then the slip sags and fades.
+ * Drawn after the hall's lighting (like the ritual's props) so that the seals and the slips stay bright.
  * Pure in the view and the clock.
  */
 import { QUEST_BOARD } from "../layout.ts";
@@ -12,15 +13,19 @@ import { px } from "./hall.ts";
 
 const ROW = 9;
 const PAD = 3;
-const SEAL = { green: "#4fc060", red: "#d04a40", running: "#f0a830", none: "#8a8070" } as const;
+const SEAL = { green: "#38d058", red: "#f04838", running: "#ffb020", none: "#8a8070" } as const;
+const SEAL_LIGHT = { green: "#a8f8b8", red: "#ffb0a0", running: "#fff0a0", none: "#c8c0b0" } as const;
+const SEAL_DARK = "#241408";
 
 /** Where the title of slip `i` is written: left x, baseline y and the width it may use (logical pixels). */
 export function questTitleSpot(i: number): { x: number; y: number; w: number } {
-  return { x: QUEST_BOARD.x + PAD + 13, y: QUEST_BOARD.y + PAD + 1 + i * ROW + 6.2, w: 88 };
+  return { x: QUEST_BOARD.x + PAD + 15, y: QUEST_BOARD.y + PAD + 1 + i * ROW + 6.4, w: 102 };
 }
 
 /** 0..1, how far a struck slip has gone (0 while it is open). */
 export function questFade(q: QuestView): number {
+  // merged: struck first, then it sags; closed without a merge: it sags and fades at once, quietly
+  if (q.closed !== undefined) return Math.min(1, Math.max(0, q.closed / (QUEST_STRIKE_SECONDS - 0.2)));
   return q.struck === undefined ? 0 : Math.min(1, Math.max(0, (q.struck - 0.5) / (QUEST_STRIKE_SECONDS - 0.5)));
 }
 
@@ -44,17 +49,21 @@ export function drawQuestBoard(ctx: Ctx, quests: readonly QuestView[], t: number
     const fade = questFade(q);
     const sag = Math.round(fade * 5);
     ctx.globalAlpha = 1 - fade;
-    px(ctx, b.x + PAD, y + sag, b.w - PAD * 2, ROW - 1, "#e6d6a8");
-    px(ctx, b.x + PAD, y + sag, b.w - PAD * 2, 1, "#f4e8c4");
+    px(ctx, b.x + PAD, y + sag, b.w - PAD * 2, ROW - 1, "#f0e2b8");
+    px(ctx, b.x + PAD, y + sag, b.w - PAD * 2, 1, "#fff4d4");
     px(ctx, b.x + PAD, y + sag + ROW - 2, b.w - PAD * 2, 1, "#b8a070");
-    // the seal
+    // the seal: a round 7 px wax seal with a dark rim and a highlight; it pulses while the CI runs
     const sx = b.x + PAD + 6;
     const sy = y + sag + 4;
-    const pulse = q.seal === "running" ? 0.65 + 0.35 * Math.sin(t * 6) : 1;
-    ctx.globalAlpha = (1 - fade) * pulse;
-    px(ctx, sx - 2, sy - 1, 5, 3, SEAL[q.seal]);
-    px(ctx, sx - 1, sy - 2, 3, 5, SEAL[q.seal]);
-    if (q.seal === "none") px(ctx, sx - 1, sy - 1, 3, 3, "#e6d6a8");
+    const beat = q.seal === "running" ? 0.5 + 0.5 * Math.sin(t * 7) : 1;
+    ctx.globalAlpha = 1 - fade;
+    px(ctx, sx - 3, sy - 2, 7, 5, SEAL_DARK);
+    px(ctx, sx - 2, sy - 3, 5, 7, SEAL_DARK);
+    ctx.globalAlpha = (1 - fade) * (q.seal === "running" ? 0.45 + 0.55 * beat : 1);
+    px(ctx, sx - 2, sy - 2, 5, 5, SEAL[q.seal]);
+    px(ctx, sx - 1, sy - 1, 2, 1, SEAL_LIGHT[q.seal]);
+    if (q.seal === "none") px(ctx, sx - 1, sy - 1, 3, 3, "#f0e2b8");
+    if (q.seal === "running" && beat > 0.7) px(ctx, sx - 4, sy, 1, 1, SEAL[q.seal]); // a spark off the pulsing seal
     ctx.globalAlpha = 1 - fade;
     // the notches: one per commit
     const n = Math.min(8, Math.max(0, Math.round(q.notches)));

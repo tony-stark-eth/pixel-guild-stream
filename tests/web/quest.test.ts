@@ -82,6 +82,24 @@ describe("rule 40: the quest board", () => {
     expect(st.view().hall.quests?.map((x) => x.title)).toEqual(["Two"]);
   });
 
+  it("a PR closed without a merge leaves quietly: no strike, no cheer, no ticker line; unknown PRs change nothing", () => {
+    const st = mk();
+    st.apply(opened(1, "One"));
+    st.apply(opened(2, "Two"));
+    const ticker = st.view().hud.ticker.map((l) => l.text).join("|");
+    st.apply({ type: "pr.closed", ts: T0, project: P, number: 1 });
+    st.apply({ type: "pr.closed", ts: T0, project: P, number: 99 });
+    run(st, 0.5);
+    const q = st.view().hall.quests ?? [];
+    expect(q.find((x) => x.title === "One")).toMatchObject({ closed: expect.any(Number) });
+    expect(q.find((x) => x.title === "One")?.struck).toBeUndefined();
+    expect(q.find((x) => x.title === "Two")?.closed).toBeUndefined();
+    expect(st.view().hud.ticker.map((l) => l.text).join("|")).toBe(ticker);
+    expect(st.view().card).toBeNull();
+    run(st, QUEST_STRIKE_SECONDS);
+    expect(st.view().hall.quests?.map((x) => x.title)).toEqual(["Two"]);
+  });
+
   it("is hidden while the hall is paused", () => {
     const st = mk();
     st.apply(opened(1, "One"));

@@ -360,3 +360,6 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Danach S4 Questbrett + Zuschauer-Lehrlinge, dann S5 gerenderte Clips.
 - 08:10 S3b Herold (Branch m21-herold, Regel 39): 8 Anlässe × 2 Sätze mit Bill als mp3 in web/public/voice,
   `npm run voice:render` erzeugt fehlende. 20 s Abstand, Musik duckt auf 0.4, `voice=0` schaltet ab.
+- 07:23 S4 live (PR #27 Questbrett/Lehrlinge, #28 Fix: Snapshot nach erster Abfrage, Türen nur nach echter Pause).
+  Brett zeigt live poe2#133 und news#268; news#283 fehlte (prüfen: Scanner verworfen?). Siegel blass.
+  Offen: pr.closed-Ereignis (geschlossene PRs bleiben bis zum nächsten Snapshot). Danach S5 gerenderte Clips.
