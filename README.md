@@ -192,19 +192,17 @@ chat:
     viewer_poll_minutes: 5
 ```
 
-### Clips (9:16)
+### Verlauf
 
-Automatische Hochformat-Clips (TikTok) vom Boss-Kill, einem gemergten PR und der
-Abschluss-Chronik. Der vorhandene Encoder in der Box schreibt per `-f tee` neben dem
-RTMP-Ausgang einen Ring aus 6-s-Matroska-Segmenten (16 Stück, `onfail=ignore`: ein
-Problem dort stoppt den Stream nicht) in ein tmpfs-Verzeichnis des Hosts
-(`/dev/shm/ccstream-clipbuf`, `stream/run.sh` bindet es als `/clipbuf`). Es gibt keinen
-zweiten Encoder und keinen Zugriff in die Box. `stream/clip.sh <kind> <vor_s> <nach_s>`
-läuft ganz auf dem Host (`nice 19`): wartet `nach_s`, schneidet das Fenster aus dem Ring
-und schreibt `recordings/clips/YYYYMMDD-HHMMSS-<kind>.mp4` (1080x1920: oben ein Zoom auf die
-Hallenmitte, darunter das volle 16:9-Bild, dahinter eine unscharfe, abgedunkelte Kopie;
-die neuesten 60 bleiben). Wirkt erst, wenn die Box mit dem neuen `entrypoint.sh` neu
-erstellt wurde. Auslöser (`src/clips/clipper.ts`, hinter dem Gate, also Bildschirmzeit):
-`pr.merged`, grünes `ci.finished` bei roter CI desselben Projekts (Boss, Regel 33) und
-`gate.paused` mit Grund `closing`; höchstens ein Clip je 120 s. `before_s + after_s` darf
-höchstens 80 sein. In der Konfiguration: `clips: {enabled, before_s, after_s, kinds}` (Standard aus). Von Hand: `ccstream clip [kind]`.
+`ccstream run` schreibt hinter dem Gate (also Bildschirmzeit) jedes Ereignis und jeden an einen
+Client gesendeten Snapshot als eine JSON-Zeile nach `<state_dir>/history/YYYY-MM-DD.ndjson`
+(lokales Datum; Ordner 0700, Dateien 0600). Gespeichert wird genau das, was der Renderer
+bekommt, und nur, was gegen das `StreamEvent`-Schema gültig ist. Zeilen werden höchstens eine
+Sekunde gepuffert und beim sauberen Stopp geschrieben. Dateien älter als `history.keep_days`
+(Standard 7) werden gelöscht. `ccstream history [YYYY-MM-DD]` zählt die Ereignisse je Typ.
+
+```yaml
+history:
+  enabled: true
+  keep_days: 7
+```

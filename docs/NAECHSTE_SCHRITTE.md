@@ -338,4 +338,11 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Image-Neubau und Box-Neuerstellung: beim nächsten ohnehin nötigen Neustart einspielen
   (`docker build -t ccstream-box -f stream/Dockerfile .`, dann Befehl oben). Bis dahin ist
   `clip.sh` harmlos (keine Segmente, Exit 3).
-- Anime-Mockups: https://claude.ai/artifact/THPf84qivELYs1DNuqgCT6 (A Cel-Shading empfohlen), Kevin entscheidet.
+- Anime-Mockups (CSS/SVG, Artifact THPf84qivELYs1DNuqgCT6): Kevin "mega scheiße", verworfen.
+  Nächster Versuch nur im echten Renderer: eine Figur im Anime-Pixelstil hinter `?style=anime`, Screenshot zeigen. Niedrige Priorität.
+- Kevin: Hochkant-Clips "arschlangweilig"; erst den Stream grundsätzlich spannender machen, Clips folgen daraus.
+  Plan: https://claude.ai/artifact/DakpAgridrkXFUuP1XfX2H (Kurzclip-Plan: https://claude.ai/artifact/KicYEhZ9ohCj5e6XiAupTK).
+  Reihenfolge: S1 Verlauf + Abfilm-Puffer raus (kern2, Branch m18-verlauf) → S2 Ritual (ci.started mit Zahl
+  der Prüfungen, Runenkreis, Waage für !bet, Spannungsmusik) → Kevin schaut live → S3 Dämon wächst + Tagesraid
+  → S4 Questbrett + Zuschauer-Lehrlinge (nur Farbe) → S5 gerenderte Kurzclips.
+  Offen bei Kevin: Herold-Stimme synthetisch oder seine; ob er selbst auftaucht.

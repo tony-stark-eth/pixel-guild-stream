@@ -1,11 +1,10 @@
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { loadConfig } from "../config/load.ts";
 import type { LoadedConfig } from "../config/load.ts";
 import { SessionRegistry, writeJsonAtomic } from "../config/sessions.ts";
 import { listSessions } from "../config/discover.ts";
-import { CLIP_SCRIPT } from "../clips/clipper.ts";
+import { countHistory, formatHistory } from "../history/history.ts";
 import { formatStats, readStats } from "../chat/stats.ts";
 import { buildCompose } from "./compose.ts";
 
@@ -93,10 +92,8 @@ export function statusText(stateDir: string): string {
   return `${g.paused ? "paused" : "running"} (reason: ${g.reason}, since: ${since})`;
 }
 
-/** Manual cut for `ccstream clip [kind]`: runs the script in the foreground and returns the path it printed. */
-export function clipNow(loaded: LoadedConfig, kind: string): string {
-  const { before_s, after_s } = loaded.config.clips;
-  return execFileSync(CLIP_SCRIPT, [kind, String(before_s), String(after_s)], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+export function historyText(stateDir: string, day: string): string {
+  return formatHistory(day, countHistory(stateDir, day));
 }
 
 export function statsText(stateDir: string, hours: number): string {
