@@ -1754,9 +1754,36 @@ describe("rule 32: doors and chronicle", () => {
     ],
   });
 
-  it("the first snapshot opens the doors: agents walk in one after another", () => {
+  it("a first load, a reconnect or a deploy opens no doors; only the end of a real pause does", () => {
     const st = createStage();
     st.setLink("live");
+    st.apply(snap(["lead", "sonnet-1"])); // a page load while the stream runs
+    expect(effect(st, "doors")).toBeUndefined();
+    expect(st.view().hud.ticker.map((l) => l.text)).not.toContain("The doors swing open");
+    st.setLink("offline"); // the pipeline is restarted
+    st.setLink("live");
+    st.apply(snap(["lead", "sonnet-1"]));
+    expect(effect(st, "doors")).toBeUndefined();
+    expect(st.view().hud.ticker.map((l) => l.text)).not.toContain("The doors swing open");
+    // a pause seen while connected and its end: doors
+    st.apply({ type: "gate.paused", ts: T0, reason: "manual" });
+    st.apply({ type: "gate.resumed", ts: T0 });
+    st.apply(snap(["lead", "sonnet-1"]));
+    expect(effect(st, "doors")).toBeDefined();
+    // a restart that comes back paused (a cold start) and is resumed: doors as well
+    const cold = createStage();
+    cold.setLink("offline");
+    cold.setLink("live");
+    cold.apply({ ...snap(["lead"]), paused: true } as StreamEvent);
+    cold.apply({ type: "gate.resumed", ts: T0 });
+    cold.apply(snap(["lead", "sonnet-1"]));
+    expect(effect(cold, "doors")).toBeDefined();
+  });
+
+  it("agents walk in one after another when the doors open", () => {
+    const st = createStage();
+    st.setLink("live");
+    st.apply({ type: "gate.resumed", ts: T0 });
     st.apply(snap(["lead", "sonnet-1", "sonnet-2"]));
     expect(effect(st, "doors")).toBeDefined();
     expect(st.view().hud.ticker[0]?.text).toBe("The doors swing open");

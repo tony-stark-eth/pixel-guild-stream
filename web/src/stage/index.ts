@@ -410,7 +410,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   /** Rule 31: when the last real ticker line was pushed. */
   let lastRealLine = 0;
   /** Rule 32: the next snapshot opens the doors (first start, after a pause). */
-  let reopen = true;
+  /** Rule 32: the doors open at the next snapshot. Only a real pause sets it (a gate pause, a resume), not a first load or a reconnect. */
+  let reopen = false;
   /** Seconds since the day was closed, -1 while it is not. */
   let closeT = -1;
   /** Rule 32: the gate paused with reason "closing" (end of the day). */
@@ -563,8 +564,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     effects.push({ start: t, v, ...(follow ? { follow } : {}) });
   }
 
-  function clearHall(): void {
-    reopen = true; // rule 32
+  function clearHall(opens = true): void {
+    if (opens) reopen = true; // rule 32
     ticker.length = 0; // rule 29: nothing from before the break stays readable
     actors.clear();
     claims.clear();
@@ -2185,7 +2186,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function setLink(next: LinkStatus): void {
     link = next;
-    if (next === "offline" || (next === "paused" && !closing)) clearHall();
+    if (next === "offline") clearHall(false); // a lost connection (a deploy) is no pause: nothing swings open when it comes back
+    else if (next === "paused" && !closing) clearHall();
   }
 
   // ------------------------------------------------------------------ view

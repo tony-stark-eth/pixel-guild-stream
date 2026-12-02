@@ -81,8 +81,12 @@ export async function runRun(loaded: LoadedConfig, opts: LiveOptions): Promise<n
     counts.set(e.type, (counts.get(e.type) ?? 0) + 1);
     server.send(e);
   });
+  // The door opens once the gate knows whether this is a warm restart: otherwise the first client would
+  // see a paused snapshot (the gate starts paused) and take a deploy for the start of the stream.
+  const started = app.start();
+  await Promise.race([app.ready, started]);
   await server.start();
-  await app.start();
+  await started;
   console.log(`listening on ws://${loaded.config.listen.host}:${server.port}, gate ${app.gate.paused ? "paused (run: ccstream resume)" : "running"}`);
   const timer = setInterval(() => {
     console.log(countsLine(counts));
