@@ -377,3 +377,7 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Danach: Kategorie-Test eine Woche (erst nach den Clips, damit trennbar), Kanaltexte/Titel schärfen.
 - 11:35 Kevin: Zuschauer-Maßnahmen erst vorstellen, dann umsetzen. Erklärkarte (m31) NICHT mergen/einspielen, erst Screenshots zeigen und OK abwarten.
 - 11:40 Kevin OK für Erklärkarte + fi-Fix: "mach einfach, aber so dass ich möglichst wenig involviert werden muss". Ab jetzt nur noch fragen, was sein Konto/seinen Namen braucht.
+- 11:50 PR #36 live (Erklärkarte + fi-Fix). Kategorie-Test gestartet: Science & Technology (509670) ab 2026-12-02 11:50 für eine Woche, Vergleich über state/stats.ndjson gegen die Woche davor. Clips warten auf Kevins Konten, daher Test vorgezogen. Zurück: game_id 1469308723.
+- 12:00 Kevin: Clips -> TikTok + YT Shorts (er legt Konten an und lädt hoch, ich lege täglich Clip + Text in recordings/clips/ bereit). Keine Beiträge unter seinem Namen (Reddit/HN/X gestrichen). Repo öffentlich: ja, nach Sicherheits-Check der ganzen Historie, vor dem Umschalten melden.
+- 12:20 Öffentlich: github.com/tony-stark-eth/pixel-guild-stream (bereinigte main-Historie; private Projektnamen, Linux-Name, Gmail ersetzt). Dieses Repo bleibt privat (36 PR-Refs enthalten Altdaten). Nach jedem Merge: ~/.local/share/ccstream-public/publish.sh (nur Fast-Forward, bricht bei Fund ab). Erster Tages-Clip: recordings/clips/2026-12-02_085456-demon-poe2.mp4 + .txt.
+- 12:30 Kevin: vertikale Clips lassen ("interessiert niemanden"). Keine Tages-Clips, kein TikTok/Shorts. !about verlinkt jetzt das Public-Repo.
