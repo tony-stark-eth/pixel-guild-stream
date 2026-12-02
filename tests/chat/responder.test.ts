@@ -250,6 +250,8 @@ describe("greeting", () => {
     expect(s.said).toEqual([REPLIES.about]);
     expect(REPLIES.about).toContain("Nothing private is shown.");
     expect(REPLIES.about).toContain("Voice: ElevenLabs");
+    expect(REPLIES.about).toContain("github.com/tony-stark-eth/pixel-guild-stream");
+    expect(REPLIES.about.length).toBeLessThanOrEqual(500);
     expect(REPLIES.about.length).toBeLessThanOrEqual(300);
   });
 });
