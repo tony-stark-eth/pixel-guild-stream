@@ -1,0 +1,53 @@
+# Kurzclips (S5)
+
+Hochkant-Clips (1080×1920, 30 fps, H.264/AAC) aus dem Ereignisverlauf, gerendert im echten
+Renderer. Kein Abfilmen des Streams: der Verlauf wird Bild für Bild neu abgespielt, mit fester Uhr.
+
+```
+ccstream clip --list [YYYY-MM-DD]            # Rituale mit Ausgang, Dämonensiege, Tagesraid
+ccstream clip --at 2026-12-02T07:26:00Z      # rendert nach recordings/clips/<Tag>_<Zeit>-<Art>-<Projekt>.mp4 (+ .png)
+ccstream clip --at <ISO> --before 20 --after 40 --out /pfad/clip.mp4
+```
+
+## Ablauf
+
+- **Plan** (`src/clip/plan.ts`, rein): liest `state/history/<Tag>.ndjson`. Der Verlauf hat keine
+  Bildschirmzeit; geschätzt wird sie als `ts` plus Gate-Verzögerung (Snapshot `delay`, sonst 30 s)
+  für Sitzungs- und GitHub-Ereignisse, `ts` für Snapshots und Zuschauer-Ereignisse, in
+  Dateireihenfolge nie rückwärts. `--at` und `--list` sprechen in dieser Bildschirmzeit (UTC).
+- **Kandidaten:** ein `ci.finished`, dessen Lauf gerade der Kreis war (neuester Lauf, gleicher
+  Branch wie `ci.started`), ein grüner Lauf, der einen Dämon besiegt, und das `pr.merged`, das den
+  Tagesraid voll macht. Liegt `--at` bis 15 s neben einem Kandidaten, wird er genommen.
+- **Schnitt:** Ritual und Dämon: 3 s vor dem Start bis 7 s danach in Echtzeit, dann Zeitraffer
+  (ganzzahlig, höchstens rund 6 s, Anzeige "▶▶ ×N"), dann 12 s vor bis 12 s nach dem Ausgang.
+  Raid: 15 s davor, 10 s danach. Ohne Kandidat: 20 s davor, 40 s danach. Höchstens 90 s.
+  Vorlauf ab dem letzten Snapshot vor dem Clip wird gerechnet, aber nicht gemalt; Snapshots im Clip
+  selbst entfallen (sonst springt die Halle bei einem Reload).
+- **Datenschutz:** nur Projekte der aktuellen Config (Snapshot-Projekte, Sitzungen und Quests
+  werden gefiltert), Gegenstand eines Clips nur ein Projekt mit öffentlichem `repo`. Texte sind feste
+  Zeilen (`web/src/clip/timeline.ts`) plus das Label aus der Config. Keine Zuschauernamen.
+- **Seite** (`web/src/clip.ts`, Einstieg wie `web/tools/shot.sh` als `file://`-Bundle): oben Titelband
+  (Projekt, fester Haken, z. B. "Will the spell hold?"), Mitte die Halle als Quadrat (Boden bis
+  Oberkante des HUD, 3,46 Gerätepixel je Logikpixel, nächster Nachbar), Kamera folgt der Stage
+  (Regel 34) und lehnt sich bei Start und Ausgang des Rituals heran; unten der Stand
+  ("Trials 3 / 7") und nach dem Ausgang das Ergebnis. HUD und Ticker fehlen. Im Ritual-Clip nur
+  CI-Karten (failed, loot), damit weder eine Merge-Karte noch ihr Herold den Moment stiehlt.
+- **Ton:** zweiter, stiller Durchlauf in einem `OfflineAudioContext` (Betten, Ereignisse, Musik,
+  Herold-mp3 aus `web/public/voice`, im Speicher übergeben). Im Zeitraffer Geräusche auf 0,3.
+- **Treiber** (`src/clip/render.ts`, `chrome.ts`): `google-chrome --headless=new
+  --remote-debugging-pipe` (kein Port), Bilder als PNG über die Pipe in `ffmpeg` (crf 18,
+  AAC 160k). Build, Chrome und ffmpeg unter `nice -n 15`, Temporäres unter
+  `~/.cache/claude-tmp/cc-session-visualize-stream/clip-*`. Nichts davon berührt die Box.
+
+Probe 2026-12-02: Ritual News Aggregator (430 s, grün), 40 s, 21,5 MB, rund 75 s Rechenzeit,
+−18 LUFS, Spitze −0,8 dBFS.
+
+## Offen
+
+- Die Stage paart CI-Läufe nach Projekt, nicht nach Lauf: ein Ergebnis eines anderen Branches
+  beendet den Kreis, `ci.progress` anderer Workflows ändert die Runenzahl (Probe: 0/2 springt auf 6/8).
+  `--list` lässt Fälle mit fremdem Branch aus.
+- Bildschirmzeit nur geschätzt; besser wäre ein Feld im Verlauf (Format-Änderung).
+- Der Live-Renderer hat ein Gedächtnis (localStorage: Zähler, Ränge, lebende Dämonen); der Clip
+  kennt nur Snapshot und Verlauf.
+- Lautheit für TikTok eher −14 LUFS; Upload bleibt manuell.

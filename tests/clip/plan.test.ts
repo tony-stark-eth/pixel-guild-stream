@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { allowEvent, findCandidates, formatCandidates, planClip, readHistory } from "../../src/clip/plan.ts";
+import type { StreamEvent } from "../../src/events.ts";
+
+const T0 = Date.parse("2026-12-02T07:00:00Z");
+const s = (sec: number): number => T0 + sec * 1000;
+
+const snapshot = (sec: number, extra: Partial<Extract<StreamEvent, { type: "snapshot" }>> = {}): StreamEvent => ({
+  type: "snapshot",
+  ts: s(sec),
+  paused: false,
+  delay: 30,
+  projects: [
+    { id: "news", label: "News Aggregator", theme: "newsroom", goals: [] },
+    { id: "secret", label: "Secret", theme: "forge", goals: [] },
+  ],
+  sessions: [
+    { session: "s1", project: "news", state: "active", agents: [] },
+    { session: "s2", project: "secret", state: "active", agents: [] },
+  ],
+  ...extra,
+});
+
+const text = (events: StreamEvent[]): string => events.map((e) => JSON.stringify(e)).join("\n") + "\n";
+const allowed = new Set(["news"]);
+const publicRepos = new Set(["news"]);
+
+describe("readHistory", () => {
+  it("adds the gate delay to gated events, not to snapshots and viewer events, and never goes back", () => {
+    const lines = readHistory(
+      text([snapshot(0), { type: "session.started", ts: s(1), project: "news", session: "s1" }, { type: "viewer.cheered", ts: s(20) }, { type: "session.idle", ts: s(2), project: "news", session: "s1" }]) + "not json\n{}\n",
+    );
+    expect(lines.map((l) => (l.at - T0) / 1000)).toEqual([0, 31, 31, 32]);
+  });
+});
+
+describe("findCandidates", () => {
+  const ritual = (start: number, end: number, ok: boolean, branch = "main", endBranch = branch): StreamEvent[] => [
+    { type: "ci.started", ts: s(start), project: "news", total: 2, branch },
+    { type: "ci.finished", ts: s(end), project: "news", ok, branch: endBranch },
+  ];
+
+  it("finds rituals with an outcome on screen and a demon slain by the next green run", () => {
+    const lines = readHistory(text([snapshot(0), ...ritual(10, 100, false), ...ritual(200, 260, true)]));
+    expect(findCandidates(lines).map((c) => [c.kind, c.ok, (c.at - T0) / 1000, ((c.start ?? 0) - T0) / 1000])).toEqual([
+      ["ritual", false, 130, 40],
+      ["demon", true, 290, 230],
+    ]);
+  });
+
+  it("skips a result of another branch (the stage would end the circle with the wrong count) and a run that is not the newest", () => {
+    const other: StreamEvent[] = [
+      { type: "ci.started", ts: s(10), project: "news", branch: "a" },
+      { type: "ci.started", ts: s(11), project: "tcg", branch: "main" },
+      { type: "ci.finished", ts: s(20), project: "news", ok: true, branch: "a" },
+      ...ritual(30, 40, true, "a", "b"),
+    ];
+    expect(findCandidates(readHistory(text([snapshot(0), ...other])))).toEqual([]);
+  });
+
+  it("finds the merge that completes the daily raid, once", () => {
+    const merged = (sec: number): StreamEvent => ({ type: "pr.merged", ts: s(sec), project: "news", number: sec });
+    const lines = readHistory(text([snapshot(0, { raid: { done: 1, goal: 3, label: "Daily raid" } }), merged(10), merged(20), merged(30)]));
+    expect(findCandidates(lines).map((c) => [c.kind, (c.at - T0) / 1000])).toEqual([["raid", 50]]);
+    expect(formatCandidates("2026-12-02", findCandidates(lines), new Map([["news", "News Aggregator"]]))).toContain("daily raid complete (News Aggregator)");
+  });
+});
+
+describe("planClip", () => {
+  const ritual: StreamEvent[] = [
+    snapshot(0),
+    { type: "ci.started", ts: s(100), project: "news", total: 2, branch: "main" },
+    { type: "tool.started", ts: s(200), project: "secret", session: "s2", agent: "lead", call: "c1", tool: "read" },
+    { type: "ci.progress", ts: s(300), project: "news", done: 1, total: 2 },
+    snapshot(350),
+    { type: "ci.finished", ts: s(400), project: "news", ok: true, branch: "main" },
+  ];
+
+  it("shortens a long ritual: its start, a fast middle, the end", () => {
+    const plan = planClip(readHistory(text(ritual)), { at: s(430), allowed, publicRepos });
+    expect(plan.kind).toBe("ritual");
+    expect(plan.label).toBe("News Aggregator");
+    expect(plan.ok).toBe(true);
+    const rel = plan.segments.map((g) => [(g.from - T0) / 1000, (g.to - T0) / 1000, g.speed]);
+    expect(rel).toEqual([
+      [127, 137, 1],
+      [137, 418, Math.ceil(281 / 6)],
+      [418, 442, 1],
+    ]);
+    expect(plan.seconds).toBeLessThan(45);
+  });
+
+  it("drops other projects and snapshots inside the clip, and starts from the snapshot before it", () => {
+    const plan = planClip(readHistory(text(ritual)), { at: s(430), allowed, publicRepos });
+    const types = plan.events.map((e) => e.event.type);
+    expect(types).toEqual(["snapshot", "ci.started", "ci.progress", "ci.finished"]);
+    const first = plan.events[0]!.event;
+    expect(first.type === "snapshot" && first.projects.map((p) => p.id)).toEqual(["news"]);
+    expect(first.type === "snapshot" && first.sessions.map((p) => p.project)).toEqual(["news"]);
+  });
+
+  it("is a plain window without a candidate nearby, and only a public project can be the subject", () => {
+    const plan = planClip(readHistory(text(ritual)), { at: s(430), before: 5, after: 5, allowed, publicRepos: new Set() });
+    expect(plan.kind).toBe("moment");
+    expect(plan.segments).toEqual([{ from: s(425), to: s(435), speed: 1 }]);
+    expect(() => planClip(readHistory(text(ritual)), { at: s(430), before: 60, after: 60, allowed, publicRepos })).toThrow(/at most/);
+  });
+
+  it("allowEvent keeps events without a project and drops other projects", () => {
+    expect(allowEvent({ type: "viewer.cheered", ts: 1 }, allowed)).not.toBeNull();
+    expect(allowEvent({ type: "session.started", ts: 1, project: "secret", session: "s2" }, allowed)).toBeNull();
+  });
+});

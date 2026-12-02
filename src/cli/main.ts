@@ -2,18 +2,20 @@
 import { parseArgs } from "node:util";
 import { loadConfig } from "../config/load.ts";
 import { localDay } from "../history/history.ts";
+import { runClip } from "./clip.ts";
 import * as c from "./commands.ts";
 import * as live from "./live.ts";
 
 const USAGE = `usage: ccstream [--config <file>] <command>
 commands: sessions | show <id> | hide <id> | status | stats [hours] | history [date] | pause | closing | resume | panic | compose | check
           run | tail [--from-start] [--json] [--delay <s>] | record <file> [--from-start]
-          replay <file> [--speed <n>] [--max-gap <s>] [--delay <s>]`;
+          replay <file> [--speed <n>] [--max-gap <s>] [--delay <s>]
+          clip --at <ISO time> [--before <s>] [--after <s>] [--out <file.mp4>] | clip --list [date]`;
 
 export function main(argv: string[]): number | Promise<number> {
   let parsed;
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { config: { type: "string", default: "./stream.config.yaml" }, help: { type: "boolean", short: "h" }, "from-start": { type: "boolean" }, json: { type: "boolean" }, delay: { type: "string" }, speed: { type: "string" }, "max-gap": { type: "string" } } });
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { config: { type: "string", default: "./stream.config.yaml" }, help: { type: "boolean", short: "h" }, "from-start": { type: "boolean" }, json: { type: "boolean" }, delay: { type: "string" }, speed: { type: "string" }, "max-gap": { type: "string" }, at: { type: "string" }, before: { type: "string" }, after: { type: "string" }, out: { type: "string" }, list: { type: "boolean" } } });
   } catch (e) {
     console.error((e as Error).message);
     return 1;
@@ -24,6 +26,28 @@ export function main(argv: string[]): number | Promise<number> {
   if (values.help || !cmd) {
     console.log(USAGE);
     return cmd ? 0 : 1;
+  }
+  if (cmd === "clip") {
+    return (async () => {
+      try {
+        const l = loadConfig(file);
+        return await runClip(
+          l,
+          {
+            ...(values.at !== undefined ? { at: values.at } : {}),
+            ...(values.before !== undefined ? { before: values.before } : {}),
+            ...(values.after !== undefined ? { after: values.after } : {}),
+            ...(values.out !== undefined ? { out: values.out } : {}),
+            ...(values.list ? { list: true } : {}),
+            ...(arg !== undefined ? { day: arg } : {}),
+          },
+          (line) => console.log(line),
+        );
+      } catch (e) {
+        console.error(`error: ${(e as Error).message}`);
+        return 1;
+      }
+    })();
   }
   if (["run", "tail", "record", "replay"].includes(cmd)) {
     return (async () => {
