@@ -376,3 +376,4 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Offen bei Kevin: Clip-Konten/Freigabe, Vorstellung auf Reddit/HN/X unter seinem Namen, Mikro-Termin, Repo öffentlich.
   Danach: Kategorie-Test eine Woche (erst nach den Clips, damit trennbar), Kanaltexte/Titel schärfen.
 - 11:35 Kevin: Zuschauer-Maßnahmen erst vorstellen, dann umsetzen. Erklärkarte (m31) NICHT mergen/einspielen, erst Screenshots zeigen und OK abwarten.
+- 11:40 Kevin OK für Erklärkarte + fi-Fix: "mach einfach, aber so dass ich möglichst wenig involviert werden muss". Ab jetzt nur noch fragen, was sein Konto/seinen Namen braucht.
