@@ -251,10 +251,3 @@ eine **Serie** (5 grüne CI-Läufe in Folge in einem Projekt: Ruhm-Banner für 2
 (erster Commit nach 23:00 oder vor 05:00 Ortszeit des Hosts, höchstens einmal pro Nacht: eine Eule landet auf
 dem Fensterbrett, der Mond geht größer auf). Nur öffentliche Projekte, feste Texte. Neue Sprachdateien
 entstehen mit `npm run voice:render` (vorhandene werden übersprungen).
-
-### Anime-Probe
-
-`?style=anime` in der Renderer-URL zeigt eine Probe eines Fantasy-Anime-Looks: der Guildmaster als Chibi (großer Kopf,
-glänzende Augen, dunkle Umrisslinie, Haarsträhnen, Cel-Schattierung), gemalt in Ausgabeauflösung auf der Textebene,
-die Halle und alle anderen Figuren bleiben Pixel. Ohne den Parameter ändert sich nichts; der Stage kennt den Schalter nicht.
-`hall.html?case=anime-lead&style=anime` zeigt die Frames (Idle, Laufen, Arbeiten, Denken, Jubeln, Meditieren, Schlafen, Sitzen).

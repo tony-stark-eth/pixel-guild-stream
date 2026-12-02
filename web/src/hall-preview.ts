@@ -17,7 +17,6 @@
  *
  * Sets document.title to "ready" after the first painted frame.
  */
-import { setFigureStyle, styleFromSearch } from "./art/style.ts";
 import { drawBoss } from "./art/boss.ts";
 import { createZoomRender } from "./camera.ts";
 import { drawCritter } from "./art/critters.ts";
@@ -38,7 +37,6 @@ import { drawHud } from "./hud/hud.ts";
 import { drawOverlays } from "./hud/overlays.ts";
 
 const params = new URLSearchParams(location.search);
-setFigureStyle(styleFromSearch(location.search));
 const num = (key: string, fallback: number): number => {
   const v = Number(params.get(key));
   return params.has(key) && Number.isFinite(v) ? v : fallback;
@@ -417,13 +415,6 @@ function build(name: string, age: number): FrameView {
       return bossFight(age);
     case "boss-slain":
       return bossSlain(age);
-    case "anime-lead": {
-      // the guild master in every frame worth a look: idle, walking, working, thinking, cheering, meditating, asleep
-      const view = idle();
-      const poses: [Pose, number][] = [["stand", 150], ["walk", 190], ["work", 230], ["think", 270], ["cheer", 310], ["meditate", 350], ["sleep", 390], ["sit", 430]];
-      view.actors = poses.map(([pose, x], i) => ({ ...actor("desk", 0, "fable", pose, null, { lead: true, x, y: 262, phase: (i * 0.17 + 0.2) % 1 }) }));
-      return view;
-    }
     case "demon-30":
       return demonGrown(1);
     case "demon-60":
