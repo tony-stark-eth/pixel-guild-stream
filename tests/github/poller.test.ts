@@ -88,6 +88,7 @@ describe("GithubPoller", () => {
     const { w, routes } = world();
     w.prs = [{ number: 1, state: "open", title: "old", merged_at: null }];
     const s = setup(routes);
+    s.time.t = new Date(2026, 0, 5, 12, 0).getTime(); // by day: rule 42 marks only commits at night
     await s.poller.start(s.emit);
     s.time.t += 5000;
 
@@ -306,6 +307,35 @@ describe("GithubPoller", () => {
     expect(s.events.filter((e) => e.type === "pr.closed")).toEqual([{ type: "pr.closed", ts: s.time.t, project: "demo", number: 1 }]);
     expect(s.events.filter((e) => e.type === "pr.merged")).toHaveLength(1);
     expect(s.poller.quests()).toEqual([]);
+  });
+
+  it("night shift: the first commit between 23:00 and 05:00 local time is marked, once per night, and not by day", async () => {
+    const local = (d: number, h: number, m = 0): number => new Date(2026, 0, d, h, m, 0).getTime();
+    const cases: [number, boolean][] = [
+      [local(5, 12), false], // noon
+      [local(5, 22, 59), false], // just before the night
+      [local(5, 23, 30), true], // the first commit of the night
+      [local(5, 23, 50), false], // the same night
+      [local(6, 2), false], // still the same night (it began on the 5th)
+      [local(6, 4, 59), false],
+      [local(6, 5), false], // morning: not a night shift
+      [local(6, 23, 5), true], // the next night
+      [local(7, 3), false],
+      [local(7, 23, 59), true], // and the one after
+    ];
+    const { w, routes } = world();
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    for (const [time, expected] of cases) {
+      s.time.t = time;
+      w.commits = [{ sha: `sha-${time}` }, ...(w.commits as unknown[])];
+      s.events.length = 0;
+      await s.poller.pollOnce();
+      const e = s.events.find((x) => x.type === "commit.pushed");
+      expect(e, String(new Date(time))).toBeDefined();
+      expect(Boolean(e && "night" in e && e.night), String(new Date(time))).toBe(expected);
+    }
+    s.poller.stop();
   });
 
   it("quest board: at most 4 quests; none for a project without repo or a private one", async () => {

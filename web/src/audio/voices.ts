@@ -323,6 +323,21 @@ const fanfare = (kit: Kit, d: AudioNode, t: number): void => {
   tone(kit, d, { t: hold, freq: 98, freqTo: 72, attack: 0.004, decay: 0.3, peak: 0.4 });
 };
 
+/** Rule 42: a legendary find: a grander fanfare (a rising brass line, a held chord, a low drum) and a shimmer of coins. */
+const legendary = (kit: Kit, d: AudioNode, t: number): void => {
+  const notes = [293.7, 370, 440, 587.3];
+  notes.forEach((hz, i) => brass(kit, d, t + i * 0.14, hz, 0.16, 0.12));
+  const hold = t + notes.length * 0.14;
+  for (const [hz, peak] of [[880, 0.1], [740, 0.07], [587.3, 0.07], [440, 0.06]] as const) brass(kit, d, hold, hz, 1.6, peak);
+  tone(kit, d, { t: hold, freq: 110, freqTo: 70, attack: 0.004, decay: 0.45, peak: 0.5 });
+  // coins: bright short rings, a falling scatter over the length of the chord
+  for (let k = 0; k < 14; k++) {
+    const at = hold + 0.1 + k * 0.11 + ((k * 7) % 5) * 0.012;
+    tone(kit, d, { t: at, freq: 2600 + ((k * 331) % 900), attack: 0.001, decay: 0.12, peak: 0.07 });
+    tone(kit, d, { t: at, freq: 3900 + ((k * 211) % 700), attack: 0.001, decay: 0.07, peak: 0.035 });
+  }
+};
+
 const alarm = (kit: Kit, d: AudioNode, t: number): void => {
   // The bell on the beam, five strokes, each a little weaker.
   const ratios = [0.5, 1, 1.183, 1.506, 2, 2.514, 2.662, 3.011];
@@ -357,6 +372,7 @@ const SOUNDS: Record<SoundId, { play: OneShot; travel: number; trim: number }> =
   cart: { play: cart, travel: 3.4, trim: 0.7 },
   chest: { play: chest, travel: 0, trim: 1.0 },
   fanfare: { play: fanfare, travel: 0, trim: 1.0 },
+  legendary: { play: legendary, travel: 0, trim: 0.9 },
   alarm: { play: alarm, travel: 0, trim: 0.8 },
 };
 

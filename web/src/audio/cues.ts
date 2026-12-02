@@ -9,11 +9,11 @@ import { createRng } from "../stage/rng.ts";
 import type { EffectView, FrameView, ItemId } from "../view.ts";
 
 export type WorkSound = "hammer" | "sword" | "page" | "quill" | "crystal" | "bloop" | "tinker" | "thud";
-export type EventSound = "fanfare" | "alarm" | "chest" | "cart" | "order" | "courier" | "poof" | "fail" | "ok" | "hit" | "smash";
+export type EventSound = "fanfare" | "legendary" | "alarm" | "chest" | "cart" | "order" | "courier" | "poof" | "fail" | "ok" | "hit" | "smash";
 export type SoundId = WorkSound | EventSound;
 
 export const WORK_SOUNDS: readonly WorkSound[] = ["hammer", "sword", "page", "quill", "crystal", "bloop", "tinker", "thud"];
-export const EVENT_SOUNDS: readonly EventSound[] = ["fanfare", "alarm", "chest", "cart", "order", "courier", "poof", "fail", "ok", "hit", "smash"];
+export const EVENT_SOUNDS: readonly EventSound[] = ["fanfare", "legendary", "alarm", "chest", "cart", "order", "courier", "poof", "fail", "ok", "hit", "smash"];
 
 export interface Cue {
   sound: SoundId;
@@ -72,6 +72,7 @@ export const WORK_RULES: Record<ItemId, WorkRule | null> = {
 /** Seconds between two event sounds of the same kind. */
 export const EVENT_GAP: Record<EventSound, number> = {
   fanfare: 3,
+  legendary: 10,
   alarm: 3,
   chest: 1.5,
   cart: 1.5,
@@ -131,6 +132,10 @@ function panOfEffect(e: EffectView): { pan: number; panTo?: number } {
       return { pan: panOf(320) };
     case "fanfare":
       return { pan: 0 };
+    case "legendary":
+      return { pan: 0 };
+    case "nightshift":
+      return { pan: panOf(554) };
     case "attack":
       return { pan: panOf(e.fromX), panTo: panOf(e.toX) };
     case "rankup":
@@ -194,6 +199,7 @@ export function createCues(seed = 1): CueDeriver {
         continue;
       }
       if (quiet || e.age > (first ? 0.1 : LATE)) continue;
+      if (e.kind === "nightshift") continue; // rule 42: the owl lands without a sound
       // rule 33: a blow sounds as a swish and a hit; rule 35: a rank-up chimes like a result
       const key: SoundId = e.kind === "doors" ? "poof" : e.kind === "attack" ? (e.big ? "smash" : "hit") : e.kind === "rankup" ? "ok" : e.kind;
       if (!due(key, t, EVENT_GAP[key as EventSound])) continue;

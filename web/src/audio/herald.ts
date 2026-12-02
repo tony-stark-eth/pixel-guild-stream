@@ -12,9 +12,9 @@ import type { HeraldId } from "./lines.ts";
 /** Seconds between two announcements, except for the priority ones. */
 export const MIN_GAP = 20;
 /** These always speak: they cut in on the gap and on a line that is still playing. */
-export const PRIORITY: ReadonlySet<HeraldId> = new Set<HeraldId>(["ritual.broken", "demon.slain"]);
-/** Which one speaks when several are due in the same frame: the first. */
-const ORDER: readonly HeraldId[] = ["ritual.broken", "demon.slain", "raid.complete", "ritual.green", "pr.merged", "ritual.start", "doors.close", "doors.open"];
+export const PRIORITY: ReadonlySet<HeraldId> = new Set<HeraldId>(["ritual.broken", "demon.slain", "legendary"]);
+/** Which one speaks when several are due in the same frame: the first. (A legendary find also raises the merge card; the find wins.) */
+const ORDER: readonly HeraldId[] = ["ritual.broken", "demon.slain", "legendary", "raid.complete", "ritual.green", "pr.merged", "ritual.start", "doors.close", "doors.open"];
 
 export interface Announcement {
   id: HeraldId;
@@ -35,6 +35,7 @@ interface Seen {
   ritual: "run" | "win" | "lose" | "cancel" | null;
   dead: Set<string>;
   card: string | null;
+  legendary: boolean;
   pause: string | null;
   status: string;
 }
@@ -53,6 +54,7 @@ export function occasions(prev: Seen, view: FrameView): HeraldId[] {
   if (r === "win" && prev.ritual !== "win") out.add("ritual.green");
   if (r === "lose" && prev.ritual !== "lose") out.add("ritual.broken");
   for (const b of view.bosses ?? []) if (b.state === "die" && !prev.dead.has(b.id)) out.add("demon.slain");
+  if (view.effects.some((e) => e.kind === "legendary") && !prev.legendary) out.add("legendary");
   const c = view.card;
   const key = c ? `${c.kind}|${c.heading}|${c.title ?? ""}` : null;
   if (c && key !== prev.card) {
@@ -77,6 +79,7 @@ export function createHerald(seed: number): Herald {
     ritual: view.ritual?.state ?? null,
     dead: new Set((view.bosses ?? []).filter((b) => b.state === "die").map((b) => b.id)),
     card: view.card ? `${view.card.kind}|${view.card.heading}|${view.card.title ?? ""}` : null,
+    legendary: view.effects.some((e) => e.kind === "legendary"),
     pause: view.hall.pause ?? null,
     status: view.hud.status,
   });

@@ -753,7 +753,7 @@ Ein Ziel pro Tag und Stream: `goal_merges` zusammengeführte PRs seit `starts` (
   "Daily raid complete / 5 of 5 merges" (7 s), eine Fanfare; im Chat einmal "🏰 Daily raid complete!".
 - **Abschluss (Regel 32):** Die Chronik-Karte nennt "Daily raid: complete" oder "Daily raid: 2 of 5"; die
   Chat-Zeile der Chronik hängt "Daily raid: complete!" oder "Daily raid: 2/5, not reached." an.
-- **Demo:** Ziel 3; `?source=demo&seed=16&at=300` zeigt 2/3, `at=424` die Karte.
+- **Demo:** Ziel 3; `?source=demo&seed=16&at=100` zeigt 0/3, `at=185` die Karte (der dritte Merge fällt auf 183 s, seit Regel 42 mit dem legendären Fund bei 120 s).
 
 ## Regel 39: Der Herold
 
@@ -829,3 +829,29 @@ der Halle (`APPRENTICE_AT`, links nach rechts), höchstens 8.
 - Bei Pause unsichtbar; mit Pause oder Reload kommt die Liste aus dem nächsten Snapshot.
 - **Demo:** Brett mit drei Zetteln, Zuschauer kommen und gehen, Schläge und Wetten nach festem Plan:
   `?source=demo&seed=16&at=140` zeigt beides.
+
+## Regel 42: Seltene Ereignisse
+
+Drei Dinge, auf die man wartet, alle nur aus öffentlichen Projekten (die Quelle sind GitHub-Ereignisse des
+Pollers), mit festen Texten.
+
+- **Legendärer Fund:** Ein gemergter PR mit mehr als 1000 geänderten Zeilen (`additions + deletions` aus der
+  PR-Detail-Abfrage des Pollers, `LEGENDARY_LINES`) bekommt statt der Truhe am Tor den Effekt `legendary`
+  (7 s): mitten in der Halle springt eine große goldene Truhe auf (doppelte Größe, harte Pixel), Lichtstrahlen
+  fächern nach oben, ein Münzregen fällt über die ganze Halle und bleibt liegen, Funken, Kamera auf die Mitte.
+  Die Ergebniskarte der Regel 20 kommt erst nach 4,5 s, damit sie die Truhe nicht verdeckt; Jubel wie immer.
+  Eigener Fanfaren-SFX `legendary` (längere Blechläufe, Akkord, Pauke, Münzklingeln; mindestens 10 s Abstand).
+  Ticker "A legendary find · <Label>". Kein Vertrag: der Stage rechnet aus dem vorhandenen `pr.merged`.
+  Herold (Regel 39): neuer Anlass `legendary` mit Vorrang, zwei Sätze ("A legendary treasure is found!").
+- **Serie:** Fünf grüne `ci.finished` in Folge in einem Projekt, ohne Rot dazwischen (abgebrochene Läufe
+  ändern nichts), hängen ein Ruhm-Banner (purpur-rot mit Gold, `STREAK_BANNER`, rechts neben der Glocke)
+  für 20 s auf: Zahl der Läufe und Kurzname des Projekts (Textebene); Ticker "<N> green runs in a row ·
+  <Label>". Weiter zählt jede fünfte. Der Zähler lebt im Renderer (seit dessen Start), kein Vertrag.
+- **Nachtschicht:** `commit.pushed` trägt optional `night: true`, wenn es der erste Commit einer Nacht ist
+  (Ortszeit des Hosts 23:00 bis 05:00, eine Nacht heißt nach dem Datum, an dem sie begann, höchstens einmal
+  je Nacht über alle Projekte, nur im Speicher des Pollers). Der Effekt `nightshift` (8 s): eine Eule
+  schwebt von links ein und landet auf dem Fensterbrett (blinzelt, bleibt bis zum Ende), der Mond geht
+  größer auf, mit Schein; kein Ton. Ticker "Night shift · <Label>". Die Entscheidung fällt im Kern, weil
+  der Renderer im Container eine andere Zeitzone haben kann.
+- **Demo** (`seed=16`, feste Zeiten): legendärer Fund bei 120 s (`?...&at=124`), Serie bei 342 s
+  (`&project=poe2&at=345`), Nachtschicht bei 380 s (`&project=demo&at=384`).

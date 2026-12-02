@@ -258,6 +258,16 @@ export function demoSource(seed: number): EventSource {
     });
   }
 
+  /** Rule 42: the three rare events at fixed times (no randomness). */
+  function rare(): void {
+    // a legendary find: a merged PR of 1520 changed lines
+    at(120, () => send({ type: "pr.merged", ts: ts(), project: PROJECT, number: 150, title: "Rewrite the planner core", additions: 1180, deletions: 340, files: 41 }));
+    // a streak: five green runs in a row for one project
+    for (const after of [330, 334, 338, 342, 346]) at(after, () => send({ type: "ci.finished", ts: ts(), project: "poe2", ok: true }));
+    // night shift: the first commit of a night
+    at(380, () => send({ type: "commit.pushed", ts: ts(), project: PROJECT, count: 2, branch: "main", night: true }));
+  }
+
   /** Rule 41: viewers come and go and strike or bet, on a fixed schedule (no randomness). */
   function viewers(): void {
     const COLORS = ["#e05a4a", "#4a8ae0", "#5fbf5a", "#e0a23a", "#8a6ae0", "#3fb6a8", "#d06ab8", "#d8d04a"];
@@ -343,8 +353,8 @@ export function demoSource(seed: number): EventSource {
             theme: "forge",
             goals: [{ text: "Ship the planner", due: "2026-03-01" }, { text: "Polish the guild hall" }],
           },
-          { id: "tcg-scanner", label: "TCG Scanner", theme: "forge", goals: [{ text: "Scan 100 cards", due: "2026-02-14" }] },
-          { id: "poe2", label: "PoE2 Build Planner", theme: "forge", goals: [{ text: "Ready for 1.0", due: "2026-12-11" }] },
+          { id: "tcg-scanner", label: "TCG Scanner", short: "TCG", theme: "forge", goals: [{ text: "Scan 100 cards", due: "2026-02-14" }] },
+          { id: "poe2", label: "PoE2 Build Planner", short: "PoE2", theme: "forge", goals: [{ text: "Ready for 1.0", due: "2026-12-11" }] },
         ],
         sessions: all.map((c) => ({
           session: c.session,
@@ -364,6 +374,7 @@ export function demoSource(seed: number): EventSource {
       compactions();
       github();
       viewers();
+      rare();
       for (const c of SIDES) {
         withCtx(c, () => {
           if (c.quietAt !== undefined && c.wakeAt !== undefined) {

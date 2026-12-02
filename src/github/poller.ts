@@ -72,6 +72,7 @@ export class GithubPoller implements TrackedFiles {
   readonly #etags = new Map<string, string>();
   readonly #warn: (line: string) => void;
   #backoffUntil = 0;
+  #nightKey = "";
   #limitWarned = false;
   #emit: ((e: StreamEvent) => void) | null = null;
   #timer: NodeJS.Timeout | null = null;
@@ -314,6 +315,22 @@ export class GithubPoller implements TrackedFiles {
       .map(({ at: _at, ...q }) => q);
   }
 
+  /**
+   * Rule 42: true for the first commit of a night: the local hour is 23 or later, or before 5, and no
+   * commit has been marked for this night yet. A night is named by the date it began on. In memory only.
+   */
+  #nightShift(): boolean {
+    const d = new Date(this.#now());
+    const h = d.getHours();
+    if (h >= 5 && h < 23) return false;
+    const began = new Date(d);
+    if (h < 5) began.setDate(began.getDate() - 1);
+    const key = `${began.getFullYear()}-${began.getMonth() + 1}-${began.getDate()}`;
+    if (this.#nightKey === key) return false;
+    this.#nightKey = key;
+    return true;
+  }
+
   async #commits(p: Tracked): Promise<void> {
     const r = await this.#request(
       `/repos/${p.repo}/commits?sha=${encodeURIComponent(p.branch)}&per_page=30`,
@@ -335,6 +352,7 @@ export class GithubPoller implements TrackedFiles {
       project: p.id,
       count,
       ...(branch.success ? { branch: branch.data } : {}),
+      ...(this.#nightShift() ? { night: true as const } : {}),
     });
     await this.#refreshFiles(p);
   }
