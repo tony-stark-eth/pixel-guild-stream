@@ -261,4 +261,4 @@ Alchemy ...), und welche Chat-Befehle es gibt. Sie erscheint nie während Ritual
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The ElevenLabs voice lines in `web/public/voice/` are excluded.
+MIT, see [LICENSE](LICENSE). The ElevenLabs voice lines in `web/public/voice/` are excluded, see [NOTICE](NOTICE).
