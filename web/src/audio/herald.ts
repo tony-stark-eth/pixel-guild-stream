@@ -1,12 +1,12 @@
 /**
  * The herald (rule 39): at the big moments a voice speaks one fixed sentence (lines.ts).
  * `createHerald` is the pure part: from the FrameView and a clock it says which sentence is due,
- * with the minimum gap, the priority and the seed-picked variant. `createVoicePlayer` loads and
+ * with the minimum gap, the priority and the seed-picked variant. `createVoicePlayer` (voice.ts) loads and
  * plays the mp3 files; a missing file is ignored without a sound.
  */
 import { strings } from "../stage/strings.ts";
 import type { FrameView } from "../view.ts";
-import { HERALD_IDS, fileOf } from "./lines.ts";
+import { fileOf } from "./lines.ts";
 import type { HeraldId } from "./lines.ts";
 
 /** Seconds between two announcements, except for the priority ones. */
@@ -103,70 +103,3 @@ export function createHerald(seed: number): Herald {
   };
 }
 
-// ── player ──────────────────────────────────────────────────────────────────
-
-export interface VoicePlayer {
-  /** True while a line is still playing at `now` (on the context's clock). */
-  busy(now: number): boolean;
-  /** Plays the announcement at `when`. A priority one cuts the line before it. Nothing happens if its file is not loaded. */
-  play(a: Announcement, when: number): void;
-}
-
-export interface VoiceOptions {
-  /** Where the mp3 files are: a directory URL ending in a slash. */
-  base: string;
-  fetchFn?: typeof fetch;
-  /** Called when a line starts: at what time, for how many seconds. The audio chain ducks the music and the sounds here. */
-  onStart?: (when: number, seconds: number) => void;
-}
-
-/** Loads all lines in the background (about 16 small files); a missing or broken file is just not there. */
-export function createVoicePlayer(ctx: BaseAudioContext, out: AudioNode, o: VoiceOptions): VoicePlayer {
-  const buffers = new Map<string, AudioBuffer>();
-  const doFetch = o.fetchFn ?? (typeof fetch === "function" ? fetch : undefined);
-  if (doFetch) {
-    for (const id of HERALD_IDS) {
-      for (const n of [0, 1]) {
-        const file = fileOf(id, n);
-        void (async () => {
-          try {
-            const res = await doFetch(o.base + file);
-            if (!res.ok) return;
-            buffers.set(file, await ctx.decodeAudioData(await res.arrayBuffer()));
-          } catch {
-            // no file, no voice: silently
-          }
-        })();
-      }
-    }
-  }
-  let until = -1;
-  let current: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
-
-  return {
-    busy: (now) => now < until,
-    play(a, when) {
-      const buffer = buffers.get(a.file);
-      if (!buffer) return;
-      if (current && a.priority) {
-        // cut the line before it off quickly
-        const { src, gain } = current;
-        gain.gain.cancelScheduledValues(when);
-        gain.gain.setTargetAtTime(0, when, 0.03);
-        try {
-          src.stop(when + 0.2);
-        } catch {
-          // already ended
-        }
-      }
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      const gain = ctx.createGain();
-      src.connect(gain).connect(out);
-      src.start(when);
-      current = { src, gain };
-      until = when + buffer.duration;
-      o.onStart?.(when, buffer.duration);
-    },
-  };
-}

@@ -14,7 +14,8 @@
 import { bubbleBuffer, crackleBuffer, hallImpulse, rumbleBuffer } from "./beds.ts";
 import { DUCK, createConductor, voiceDuckOps } from "./conductor.ts";
 import type { MusicDirective } from "./conductor.ts";
-import { createHerald, createVoicePlayer } from "./herald.ts";
+import { createHerald } from "./herald.ts";
+import { createVoicePlayer } from "./voice.ts";
 import { createMusicBed } from "./music.ts";
 import type { Variant } from "./tune.ts";
 import { WORK_SOUNDS, createCues } from "./cues.ts";
