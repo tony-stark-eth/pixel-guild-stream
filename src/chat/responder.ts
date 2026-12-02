@@ -40,7 +40,14 @@ export interface CoinsView {
   safeLogin(login: string): string | null;
 }
 
+/** What the responder tells the statistic: fixed command names and counts only. */
+export interface ResponderStats {
+  command(name: string): void;
+  greeting(lurker: boolean): void;
+}
+
 export interface ResponderOptions {
+  stats?: ResponderStats;
   /** Guild coins; without them `!bet`, `!coins` and `!top` do nothing. */
   coins?: CoinsView | null;
   allow: readonly CommandName[];
@@ -104,11 +111,12 @@ export class Responder {
   }
 
   /** One greeting per 120 s; anyone else in that window counts as greeted. */
-  #welcome(id: string): void {
+  #welcome(id: string, lurker = false): void {
     const now = this.#now();
     if (now - this.#lastGreet >= GREET_COOLDOWN_MS) {
       this.#lastGreet = now;
       this.#o.herald.say(REPLIES.greet);
+      this.#o.stats?.greeting(lurker);
     }
     this.#markSeen(id);
   }
@@ -124,7 +132,7 @@ export class Responder {
       if (this.#seen.has(id) || this.#o.ignoreIds?.includes(id)) continue;
       if (first) this.#markSeen(id);
       else if (this.#o.isPaused()) return;
-      else this.#welcome(id);
+      else this.#welcome(id, true);
     }
   }
 
@@ -148,6 +156,7 @@ export class Responder {
 
   handle(cmd: ParsedCommand): void {
     if (!this.#allow.has(cmd.name)) return;
+    this.#o.stats?.command(cmd.name); // asked, whether or not a cooldown then drops it
     const now = this.#now();
     if (cmd.name === "bet" || cmd.name === "coins" || cmd.name === "top") return this.#coin(cmd, now);
     const lastUser = this.#byUser.get(cmd.user.id);

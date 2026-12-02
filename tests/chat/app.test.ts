@@ -29,7 +29,7 @@ function build(opts: { env?: string | null; chat?: Record<string, unknown> | nul
     projects: [proj("demo", p, opts.repo === null ? {} : { repo: opts.repo ?? "o/r", label: "Demo" })],
     transcripts_dir: path.join(d, "transcripts"),
     state_dir: path.join(d, "state"),
-    ...(opts.chat === null ? {} : { chat: opts.chat ?? { enabled: true } }),
+    ...(opts.chat === null ? {} : { chat: { stats: { enabled: false }, ...(opts.chat ?? { enabled: true }) } }),
   };
   const loaded = loadConfig(writeConfig(d, cfg));
   const calls: { url: string; body: string }[] = [];
@@ -84,6 +84,7 @@ describe("chat config", () => {
         template: "AI agents build software, live as a pixel guild | Now: {project} | Claude Code",
         min_minutes: 15,
       },
+      stats: { enabled: true, viewer_poll_minutes: 5 },
     });
     expect(StreamConfig.parse({ ...base, chat: { title: { enabled: true } } }).chat.title.min_minutes).toBe(15);
     expect(StreamConfig.safeParse({ ...base, chat: { title: { min_minutes: 4 } } }).success).toBe(false);
@@ -222,6 +223,21 @@ describe("chat commands in the app", () => {
   const cmds = { enabled: true, commands: { enabled: true, greet: false } };
   const sent = (b: ReturnType<typeof build>) =>
     b.calls.filter((c) => c.url.endsWith("/chat/messages")).map((c) => JSON.parse(c.body).message as string);
+
+  it("counts messages and commands anonymously and writes the stats file on stop", async () => {
+    const b = build({ chat: { ...cmds, stats: { enabled: true } } });
+    await b.app.start();
+    b.sockets[0]!.onmessage!({ data: JSON.stringify({ metadata: meta("session_welcome"), payload: { session: { id: "s1", keepalive_timeout_seconds: 10 } } }) });
+    await wait(50);
+    say(b, "hello SECRETWORD", "uid-777");
+    say(b, "!help", "uid-888");
+    await b.app.stop();
+    const raw = fs.readFileSync(path.join(b.d, "state", "stats.ndjson"), "utf8");
+    const row = JSON.parse(raw.trim().split("\n")[0]!);
+    expect(row).toMatchObject({ messages: 2, uniqueChatters: 2, commands: { help: 1 } });
+    expect(raw).not.toMatch(/SECRETWORD|uid-/);
+    expect(b.calls.some((c) => c.url.includes("/helix/streams"))).toBe(true);
+  });
 
   it("answers !help, emits viewer.cheered only when running, stores feedback privately", async () => {
     const b = build({ chat: cmds });

@@ -61,6 +61,15 @@ const TITLE_DEFAULT: TitleConfig = {
   min_minutes: 15,
 };
 
+/** Anonymous hourly statistic in `state/stats.ndjson`: numbers only, no names, ids or text. */
+export const StatsConfig = z.strictObject({
+  enabled: z.boolean().default(true),
+  /** Minutes between two viewer-count readings. */
+  viewer_poll_minutes: z.number().int().min(1).max(60).default(5),
+});
+export type StatsConfig = z.infer<typeof StatsConfig>;
+const STATS_DEFAULT: StatsConfig = { enabled: true, viewer_poll_minutes: 5 };
+
 /** Twitch chat herald. Secrets live in `env_file`, never in this file. */
 export const ChatConfig = z.strictObject({
   enabled: z.boolean().default(false),
@@ -90,6 +99,7 @@ export const ChatConfig = z.strictObject({
     .default({ enabled: true, window_seconds: 120, stake: 10 }),
   /** Stream title by most active project. Needs `enabled` here as well (same credentials). */
   title: TitleConfig.default(TITLE_DEFAULT),
+  stats: StatsConfig.default(STATS_DEFAULT),
 });
 export type ChatConfig = z.infer<typeof ChatConfig>;
 
@@ -134,6 +144,7 @@ export const StreamConfig = z.strictObject({
     commands: { enabled: false, greet: true, greet_lurkers: true, allow: [...ALL_COMMANDS] },
     coins: { enabled: true, window_seconds: 120, stake: 10 },
     title: TITLE_DEFAULT,
+    stats: STATS_DEFAULT,
   }),
 });
 export type StreamConfig = z.infer<typeof StreamConfig>;

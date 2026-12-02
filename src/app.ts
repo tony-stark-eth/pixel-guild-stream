@@ -19,6 +19,7 @@ import { createChattersPoller } from "./chat/chatters.ts";
 import { createListener } from "./chat/listener.ts";
 import type { SocketLike } from "./chat/listener.ts";
 import { TitleUpdater } from "./chat/title.ts";
+import { Stats, createViewerPoller } from "./chat/stats.ts";
 import { Responder } from "./chat/responder.ts";
 import { createTwitchClient, loadCredentials, nodeChatFs } from "./chat/twitch.ts";
 import type { ChatFs } from "./chat/twitch.ts";
@@ -240,6 +241,24 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         })
       : null;
     let listener: { start(): void; stop(): void } | null = null;
+    const stats = chat.stats.enabled
+      ? new Stats({ dir: options.stateDir ?? loaded.stateDir, now, ...(deps.setTimer ? { setTimer: deps.setTimer } : {}), ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}), warn })
+      : null;
+    const statRunners: { start(): void; stop(): void }[] = [];
+    if (stats) {
+      statRunners.push(
+        { start: () => stats.start(), stop: () => stats.stop() },
+        createViewerPoller({
+          api: client.api,
+          stats,
+          intervalMs: chat.stats.viewer_poll_minutes * 60_000,
+          now,
+          ...(deps.setTimer ? { setTimer: deps.setTimer } : {}),
+          ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}),
+          warn,
+        }),
+      );
+    }
     if (chat.commands.enabled) {
       const responder = new Responder({
         allow: chat.commands.allow,
@@ -247,6 +266,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         ignoreIds: [creds.credentials.broadcasterId, creds.credentials.chatUserId],
         herald,
         coins,
+        ...(stats ? { stats } : {}),
         isPaused: () => gate.paused,
         cheer: () => deliver({ type: "viewer.cheered", ts: now() }),
         attack: () => deliver({ type: "viewer.attacked", ts: now() }),
@@ -260,6 +280,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         now,
         onMessage: (m) => {
           const user = { id: m.userId, login: m.login };
+          stats?.message(m.userId);
           responder.onMessage(user, parseCommand(m.text, user));
         },
         ...(deps.createSocket ? { createSocket: deps.createSocket } : {}),
@@ -272,7 +293,10 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         runners.push(
           createChattersPoller({
             api: client.api,
-            onPresent: (ids, first) => responder.onPresent(ids, first),
+            onPresent: (ids, first) => {
+              stats?.chatters(ids.length);
+              responder.onPresent(ids, first);
+            },
             now,
             ...(deps.setTimer ? { setTimer: deps.setTimer } : {}),
             ...(deps.clearTimer ? { clearTimer: deps.clearTimer } : {}),
@@ -280,9 +304,16 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
           }),
         );
       }
+      runners.push(...statRunners);
       listener = {
         start: () => runners.forEach((r) => r.start()),
         stop: () => runners.forEach((r) => r.stop()),
+      };
+    } else if (statRunners.length > 0) {
+      // Without commands there is no listener, but the viewer numbers are still worth keeping.
+      listener = {
+        start: () => statRunners.forEach((r) => r.start()),
+        stop: () => statRunners.forEach((r) => r.stop()),
       };
     }
     return { herald, title, listener };

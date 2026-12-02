@@ -4,6 +4,7 @@ import { loadConfig } from "../config/load.ts";
 import type { LoadedConfig } from "../config/load.ts";
 import { SessionRegistry, writeJsonAtomic } from "../config/sessions.ts";
 import { listSessions } from "../config/discover.ts";
+import { formatStats, readStats } from "../chat/stats.ts";
 import { buildCompose } from "./compose.ts";
 
 export interface GateFile {
@@ -88,6 +89,10 @@ export function statusText(stateDir: string): string {
   const g = readGate(stateDir);
   const since = g.since ? new Date(g.since).toISOString() : "unknown";
   return `${g.paused ? "paused" : "running"} (reason: ${g.reason}, since: ${since})`;
+}
+
+export function statsText(stateDir: string, hours: number): string {
+  return formatStats(readStats(stateDir, hours));
 }
 
 export const pause = (stateDir: string): GateFile => writeGate(stateDir, true, "manual");
