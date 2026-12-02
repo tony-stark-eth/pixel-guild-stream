@@ -258,3 +258,7 @@ Alle vier Minuten (und gleich nach dem Start) zeigt der Stream 12 Sekunden lang 
 festen Texten in drei abwechselnden Varianten: was man sieht, wo welche Arbeit stattfindet (Library, Forge,
 Alchemy ...), und welche Chat-Befehle es gibt. Sie erscheint nie während Ritual, Dämon, Truhe oder Ergebniskarte.
 `explain=0` in der Renderer-URL schaltet sie ab (Regel 43).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The ElevenLabs voice lines in `web/public/voice/` are excluded.
