@@ -115,6 +115,8 @@ export const strings = {
   /** Result cards (rules 20, 21). The recap reuses `counters` for its labels. */
   card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far", chronicle: "Chronicle of the day", loot: "Bug demon slain" },
   /** Rule 33: ticker lines for the demon (the label comes from the config) and the pop over a viewer's blow. */
+  /** Rule 37: the ritual (the label comes from the config). */
+  ritualBegins: (label: string): string => `Ritual begins · ${label}`,
   bossArrived: (label: string): string => `Bug demon in ${label}'s hall! !attack to help`,
   bossSlain: (label: string): string => `Bug demon slain in ${label}'s hall`,
   attackPop: "!attack",

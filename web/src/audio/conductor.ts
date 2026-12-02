@@ -15,6 +15,8 @@ export interface MusicDirective {
   fade: number;
   /** True once, in the frame in which the boss starts to die. */
   sting: boolean;
+  /** Rule 37: 0..1, rising while a CI ritual runs (a heartbeat under the bed). Absent means none. */
+  tension?: number;
 }
 
 /** Seconds of the fade-in at the start and after every silence. */
@@ -38,9 +40,9 @@ export function createConductor(): Conductor {
   const step = (view: FrameView): MusicDirective => {
     const pause = view.hall.pause;
     const fadeIn = (): number => (playing ? FADE_ROOM : FADE_IN);
-    const go = (variant: Variant, level: number, fade: number, sting = false): MusicDirective => {
+    const go = (variant: Variant, level: number, fade: number, sting = false, tension = 0): MusicDirective => {
       playing = true;
-      return { variant, level, fade, sting };
+      return { variant, level, fade, sting, ...(tension > 0 ? { tension } : {}) };
     };
 
     if (pause !== "closing") closingAt = null;
@@ -70,9 +72,13 @@ export function createConductor(): Conductor {
       }
     }
     for (const id of stung) if (!bosses.some((b) => b.id === id)) stung.delete(id);
-    if (bosses.some((b) => b.state !== "die")) return go("boss", 1, fadeIn());
+    // Rule 37: tension rises with the finished jobs (or, while their number is unknown, slowly with time).
+    const rit = view.ritual;
+    const tension =
+      rit && rit.state === "run" ? Math.min(1, 0.3 + 0.7 * (rit.total > 0 ? rit.done / rit.total : Math.min(1, rit.elapsed / 240) * 0.5)) : 0;
+    if (bosses.some((b) => b.state !== "die")) return go("boss", 1, fadeIn(), false, tension);
 
-    return go("normal", view.hall.idle ? IDLE_LEVEL : 1, fadeIn(), sting);
+    return go("normal", view.hall.idle ? IDLE_LEVEL : 1, fadeIn(), sting, tension);
   };
 
   return { step };

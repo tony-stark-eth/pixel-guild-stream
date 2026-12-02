@@ -353,8 +353,40 @@ export interface FrameView {
   curtain?: number;
   /** Rule 33: bug demons in the hall (also while dying). Absent means none. */
   bosses?: BossView[];
+  /** Rule 37: the CI ritual circle. Absent means none. */
+  ritual?: RitualView;
   /** Rule 34: the camera direction; absent means the full view. HUD and ticker are not zoomed. */
   camera?: CameraView;
+}
+
+/** Rule 37: how long the result of a ritual plays (pillar of light, cracks). */
+export const WIN_SECONDS = 2.4;
+export const LOSE_SECONDS = 1.5;
+/** Rule 37: a cancelled run's circle goes out this slowly. */
+export const CANCEL_SECONDS = 1.2;
+
+/**
+ * Rule 37: the CI ritual. While a workflow runs, a rune circle glows on the floor, one rune per
+ * finished job; a scale beside it shows the bets; green or red resolves it. One circle shows the newest run.
+ */
+export interface RitualView {
+  /** Centre of the circle on the floor. */
+  x: number;
+  y: number;
+  /** "run" while the CI runs; "win" (pillar of light, circle fades) or "lose" (cracks; the demon leaps out) after the result; "cancel" when the run was cancelled (the circle goes out, nothing else). */
+  state: "run" | "win" | "lose" | "cancel";
+  /** Seconds since `state` began. */
+  age: number;
+  /** Seconds since the run began (the sand-glass). */
+  elapsed: number;
+  /** Runes lit and runes in all; `total` 0 when the job count is not known yet. */
+  done: number;
+  total: number;
+  /** Bettors per side, counts only. */
+  green: number;
+  red: number;
+  /** Other runs waiting behind this one, shown as small marks. */
+  queued: number;
 }
 
 /** Which item belongs to which kind of work. */

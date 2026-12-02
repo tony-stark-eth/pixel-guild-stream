@@ -42,12 +42,14 @@ function world() {
     prDetail: { additions: 10, deletions: 2, changed_files: 3 },
     commits: [{ sha: "a1" }] as unknown[],
     runs: [] as unknown[],
+    jobs: [] as unknown[],
   };
   const routes: Record<string, Handler> = {
     "/repos/o/r/git/trees": () => ({ body: w.tree }),
     "/repos/o/r/pulls?": () => ({ body: w.prs }),
     "/repos/o/r/pulls/": () => ({ body: w.prDetail }),
     "/repos/o/r/commits": () => ({ body: w.commits }),
+    "/repos/o/r/actions/runs/": () => ({ body: { jobs: w.jobs } }),
     "/repos/o/r/actions/runs": () => ({ body: { workflow_runs: w.runs } }),
     "/repos/o/r": () => w.repo,
   };
@@ -131,6 +133,112 @@ describe("GithubPoller", () => {
     await s.poller.pollOnce();
     s.poller.stop();
     expect(s.events).toEqual([{ type: "ci.finished", ts: s.time.t, project: "demo", ok: true, branch: "main" }]);
+  });
+
+  it("ritual: ci.started for a new run, ci.progress only when done changes, never on the first poll", async () => {
+    const { w, routes } = world();
+    w.runs = [{ id: 3, status: "in_progress", conclusion: null, head_branch: "main", updated_at: new Date(1_000_000).toISOString() }];
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    expect(s.events).toEqual([]);
+    expect(s.calls.some((c) => c.url.includes("/jobs"))).toBe(false);
+    // a new run appears, already running with 1 of 3 jobs finished
+    w.runs = [{ id: 9, status: "in_progress", conclusion: null, head_branch: "feat/x", updated_at: new Date(s.time.t + 5).toISOString(), pull_requests: [{ number: 4 }] }, ...w.runs];
+    w.jobs = [{ status: "completed" }, { status: "in_progress" }, { status: "queued" }];
+    s.time.t += 10;
+    await s.poller.pollOnce();
+    expect(s.events).toEqual([
+      { type: "ci.started", ts: s.time.t, project: "demo", total: 3, branch: "feat/x", pr: 4 },
+      { type: "ci.progress", ts: s.time.t, project: "demo", done: 1, total: 3 },
+    ]);
+    // same count: nothing; one more finished: progress
+    s.events.length = 0;
+    w.runs = w.runs.map((r) => ({ ...(r as object), updated_at: new Date(s.time.t + 1).toISOString() }));
+    s.time.t += 10;
+    await s.poller.pollOnce();
+    expect(s.events).toEqual([]);
+    w.jobs = [{ status: "completed" }, { status: "completed" }, { status: "queued" }];
+    s.time.t += 10;
+    await s.poller.pollOnce();
+    expect(s.events).toEqual([{ type: "ci.progress", ts: s.time.t, project: "demo", done: 2, total: 3 }]);
+    // the baseline run never produced progress, and it asks the jobs of the new run only
+    expect(s.calls.filter((c) => c.url.includes("/runs/3/jobs"))).toHaveLength(0);
+    s.events.length = 0;
+    w.runs = [{ id: 9, status: "completed", conclusion: "failure", head_branch: "feat/x", pull_requests: [{ number: 4 }] }, ...w.runs.slice(1)];
+    s.time.t += 10;
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.events).toEqual([{ type: "ci.finished", ts: s.time.t, project: "demo", ok: false, branch: "feat/x", pr: 4 }]);
+  });
+
+  it("ritual: a queued run starts without total and gets progress once its jobs exist", async () => {
+    const { w, routes } = world();
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    w.runs = [{ id: 2, status: "queued", conclusion: null, head_branch: "main", updated_at: new Date(s.time.t + 1).toISOString() }];
+    s.time.t += 10;
+    await s.poller.pollOnce();
+    expect(s.events).toEqual([{ type: "ci.started", ts: s.time.t, project: "demo", branch: "main" }]);
+    expect(s.calls.some((c) => c.url.includes("/jobs"))).toBe(false);
+    s.events.length = 0;
+    w.runs = [{ id: 2, status: "in_progress", conclusion: null, head_branch: "main", updated_at: new Date(s.time.t + 1).toISOString() }];
+    w.jobs = [{ status: "in_progress" }, { status: "queued" }];
+    s.time.t += 10;
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.events).toEqual([{ type: "ci.progress", ts: s.time.t, project: "demo", done: 0, total: 2 }]);
+  });
+
+  it("ritual: a started run that ends cancelled or skipped sends ci.cancelled; a run never announced sends nothing", async () => {
+    for (const conclusion of ["cancelled", "skipped"]) {
+      const { w, routes } = world();
+      const s = setup(routes);
+      await s.poller.start(s.emit);
+      w.runs = [{ id: 4, status: "queued", conclusion: null, head_branch: "main", updated_at: new Date(s.time.t + 1).toISOString() }];
+      s.time.t += 10;
+      await s.poller.pollOnce();
+      s.events.length = 0;
+      w.runs = [{ id: 4, status: "completed", conclusion, head_branch: "main" }];
+      await s.poller.pollOnce();
+      s.poller.stop();
+      expect(s.events).toEqual([{ type: "ci.cancelled", ts: s.time.t, project: "demo" }]);
+    }
+    const { w, routes } = world();
+    w.runs = [{ id: 8, status: "in_progress", conclusion: null, head_branch: "main" }];
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    w.runs = [{ id: 8, status: "completed", conclusion: "cancelled", head_branch: "main" }];
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.events).toEqual([]);
+  });
+
+  it("ritual: jobs of announced runs are asked every cycle even when the run list is unchanged, at most 3 runs", async () => {
+    const { w, routes } = world();
+    const body = () => ({ workflow_runs: w.runs });
+    routes["/repos/o/r/actions/runs?"] = (_p, init) => {
+      const h = (init.headers ?? {}) as Record<string, string>;
+      return h["if-none-match"] === '"e1"' ? { status: 304 } : { body: body(), headers: { etag: '"e1"' } };
+    };
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    const at = new Date(s.time.t + 1).toISOString();
+    w.runs = [1, 2, 3, 4].map((id) => ({ id, status: "in_progress", conclusion: null, head_branch: "main", updated_at: at }));
+    w.jobs = [{ status: "completed" }, { status: "in_progress" }];
+    s.time.t += 10;
+    await s.poller.pollOnce(); // list changed: 4 runs announced
+    expect(s.events.filter((e) => e.type === "ci.started")).toHaveLength(4);
+    s.events.length = 0;
+    s.calls.length = 0;
+    await s.poller.pollOnce(); // list answers 304
+    expect(s.calls.some((c) => c.url.startsWith("/repos/o/r/actions/runs?"))).toBe(true);
+    // nothing changed in the jobs: nothing sent, but the jobs of the newest 3 were asked
+    expect(s.events).toEqual([]);
+    expect(s.calls.filter((c) => c.url.includes("/jobs"))).toHaveLength(3);
+    w.jobs = [{ status: "completed" }, { status: "completed" }];
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.events.filter((e) => e.type === "ci.progress")).toHaveLength(3);
   });
 
   it("omits invalid titles and branches but still emits", async () => {

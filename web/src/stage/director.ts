@@ -21,6 +21,7 @@ const WEIGHT: Partial<Record<StreamEvent["type"], number>> = {
   "agent.spawned": 2,
   "commit.pushed": 2,
   "order.received": 3,
+  "ci.started": 5, // rule 37: the hall with a ritual is worth watching
   "ci.finished": 3,
   "pr.opened": 4,
   "pr.merged": 8,

@@ -34,7 +34,7 @@ export interface ReplyPort {
 
 /** What the responder needs from the guild coins. */
 export interface CoinsView {
-  bet(id: string, login: string, side: Side): "none" | "poor" | { first: boolean; green: number; red: number };
+  bet(id: string, login: string, side: Side): "none" | "poor" | { first: boolean; green: number; red: number; project: string };
   balance(id: string, login: string): number;
   top(n: number): { login: string; coins: number }[];
   safeLogin(login: string): string | null;
@@ -50,6 +50,8 @@ export interface ResponderOptions {
   stats?: ResponderStats;
   /** Guild coins; without them `!bet`, `!coins` and `!top` do nothing. */
   coins?: CoinsView | null;
+  /** A bet landed: counts per side for the project (rule 37). Never names. */
+  tally?: (project: string, green: number, red: number) => void;
   allow: readonly CommandName[];
   herald: ReplyPort;
   isPaused: () => boolean;
@@ -234,6 +236,7 @@ export class Responder {
         say(REPLIES.noTrial);
         return;
       }
+      this.#o.tally?.(r.project, r.green, r.red);
       if (!r.first || now - this.#lastBetReply < BET_REPLY_MS) return;
       this.#lastBetReply = now;
       say(`Bets are in: ${r.green} for green, ${r.red} for red.`);
