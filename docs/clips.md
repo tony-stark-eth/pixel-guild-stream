@@ -50,8 +50,9 @@ Probe 2026-12-02: Ritual News Aggregator (430 s, grün), 40 s, 22,4 MB, rund 75 
 
 ## Offen
 
-- Verlauf vor PR #31 hat kein `run`: dort paart auch der Clip nach Projekt, `ci.progress` anderer
-  Workflows ändert die Runenzahl (Probe: 0/2 springt auf 6/8). Neue Läufe tragen `run`.
+- Verlauf vor PR #31 hat kein `run`, die Stage paart dort nach Projekt. Der Plan lässt deshalb ein
+  `ci.progress` ohne `run` nur durch, wenn seine Jobzahl die des Laufs im Kreis ist (`LegacyRuns`);
+  sonst sprangen die Runen (Probe: 0/2 auf 6/8). Neue Läufe tragen `run`, die Stage paart sie selbst.
 - Der Live-Renderer hat ein Gedächtnis (localStorage: Zähler, Ränge, lebende Dämonen); der Clip
   kennt nur Snapshot und Verlauf.
 - Upload bleibt manuell.

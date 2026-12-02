@@ -187,6 +187,40 @@ export function allowEvent(e: StreamEvent, allowed: ReadonlySet<string>): Stream
   return e;
 }
 
+/**
+ * History from before run ids (PR #31): the stage pairs those CI events by project, so the jobs of
+ * another workflow of the project would move the runes of the circle (0/2 jumps to 6/8). The job
+ * count tells the workflows apart: a progress without a run id counts only when its `total` is the
+ * total of the run on the circle (from `ci.started`, else from its first progress). Events with a
+ * run id always pass; the stage pairs them itself.
+ */
+export class LegacyRuns {
+  readonly #totals = new Map<string, number | null>();
+
+  keep(e: StreamEvent): boolean {
+    switch (e.type) {
+      case "ci.started":
+        if (e.run === undefined) this.#totals.set(e.project, e.total ?? null);
+        return true;
+      case "ci.finished":
+      case "ci.cancelled":
+        if (e.run === undefined) this.#totals.delete(e.project);
+        return true;
+      case "ci.progress": {
+        if (e.run !== undefined || !this.#totals.has(e.project)) return true;
+        const total = this.#totals.get(e.project);
+        if (total === null || total === undefined) {
+          this.#totals.set(e.project, e.total);
+          return true;
+        }
+        return e.total === total;
+      }
+      default:
+        return true;
+    }
+  }
+}
+
 export function planClip(lines: readonly HistoryLine[], o: PlanOptions): ClipPlan {
   if (lines.length === 0) throw new Error("the history is empty");
   const near = findCandidates(lines)
@@ -224,13 +258,14 @@ export function planClip(lines: readonly HistoryLine[], o: PlanOptions): ClipPla
   }
   const events: ClipPlan["events"] = [];
   let label: string | undefined;
+  const legacy = new LegacyRuns();
   for (let i = first; i < lines.length; i++) {
     const line = lines[i]!;
     if (line.at > clipEnd) break;
     // A snapshot in the clip (a reload of the page, a restart) would make the hall jump: the replay keeps its own count.
     if (line.event.type === "snapshot" && i !== first && line.at > clipStart) continue;
     const e = allowEvent(line.event, o.allowed);
-    if (!e) continue;
+    if (!e || !legacy.keep(e)) continue;
     if (e.type === "snapshot" && near?.project) label = e.projects.find((p) => p.id === near.project)?.label ?? label;
     events.push({ at: line.at, event: e });
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowEvent, findCandidates, formatCandidates, planClip, readHistory } from "../../src/clip/plan.ts";
+import { LegacyRuns, allowEvent, findCandidates, formatCandidates, planClip, readHistory } from "../../src/clip/plan.ts";
 import type { StreamEvent } from "../../src/events.ts";
 import { integratedOf, loudnessChain } from "../../src/clip/render.ts";
 
@@ -145,5 +145,26 @@ describe("loudness", () => {
     expect(integratedOf(stderr)).toBe(-18);
     expect(() => integratedOf("nothing")).toThrow(/integrated/);
     expect(loudnessChain(4)).toBe("volume=4.00dB,aresample=192000,alimiter=limit=0.7:attack=1:release=60:level=disabled,aresample=48000");
+  });
+});
+
+describe("LegacyRuns", () => {
+  it("keeps only the progress of the workflow on the circle when there are no run ids", () => {
+    const l = new LegacyRuns();
+    const keep = (e: StreamEvent): boolean => l.keep(e);
+    expect(keep({ type: "ci.progress", ts: 1, project: "news", done: 6, total: 8 })).toBe(true); // no circle yet
+    expect(keep({ type: "ci.started", ts: 1, project: "news", total: 2 })).toBe(true);
+    expect(keep({ type: "ci.progress", ts: 2, project: "news", done: 1, total: 2 })).toBe(true);
+    expect(keep({ type: "ci.progress", ts: 3, project: "news", done: 6, total: 8 })).toBe(false);
+    expect(keep({ type: "ci.progress", ts: 3, project: "news", run: 9, done: 6, total: 8 })).toBe(true);
+    expect(keep({ type: "ci.finished", ts: 4, project: "news", ok: true })).toBe(true);
+    expect(keep({ type: "ci.progress", ts: 5, project: "news", done: 6, total: 8 })).toBe(true);
+  });
+
+  it("takes the first progress as the total when the start did not know it", () => {
+    const l = new LegacyRuns();
+    l.keep({ type: "ci.started", ts: 1, project: "news" });
+    expect(l.keep({ type: "ci.progress", ts: 2, project: "news", done: 0, total: 2 })).toBe(true);
+    expect(l.keep({ type: "ci.progress", ts: 3, project: "news", done: 5, total: 7 })).toBe(false);
   });
 });
