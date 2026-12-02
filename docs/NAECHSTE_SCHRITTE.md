@@ -349,3 +349,5 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Herold-Stimme: ElevenLabs, Key in `.env.voice` (gitignored, nie ausgeben; Kevin soll ihn rotieren, stand im Chat).
   Kevin: Englisch, Favorit "Bill" (pqHfZKP75CvOlQylNhV4), sucht noch selbst. Plan: Sätze als feste Vorlagen
   einmal vorab rendern (eleven_multilingual_v2), als Assets in web/, Voice-ID konfigurierbar. Nach dem Ritual.
+- 07:52 Ritual live (PR #24, Regel 37). Deploy-Reihenfolge bei Vertragsänderungen: erst `deploy-live.sh web`, dann `core`.
+  Läuft: kern2 S3 (Dämon wächst, Tagesraid), Branch m20-raid. Danach Herold-Ansagen (ElevenLabs, Bill).

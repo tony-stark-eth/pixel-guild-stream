@@ -33,6 +33,8 @@ export interface CoinsPort {
 export interface HeraldOptions {
   /** Bet windows on CI results; `null` or missing turns them off. */
   coins?: CoinsPort | null;
+  /** Daily raid (rule 38) for the closing chronicle line; missing when off. */
+  raid?: () => { done: number; goal: number };
   projects: readonly HeraldProject[];
   events: readonly ChatEventName[];
   minGapSeconds: number;
@@ -120,6 +122,7 @@ export class Herald {
   #commits = 0;
   #deeds = new Map<string, number>();
   #chronicleDay = "";
+  readonly #raid: (() => { done: number; goal: number }) | null;
   #lastPr: string | null = null;
   /** Messages the scanner refused. */
   blocked = 0;
@@ -132,6 +135,7 @@ export class Herald {
     this.#gapMs = opts.minGapSeconds * 1000;
     this.#blocklist = opts.blocklist;
     this.#coins = opts.coins ?? null;
+    this.#raid = opts.raid ?? null;
     this.#sendFn = opts.send;
     this.#now = opts.now ?? Date.now;
     this.#setTimer =
@@ -241,7 +245,9 @@ export class Herald {
     }
     if (deeds === 0 && this.#prs === 0 && this.#commits === 0) return;
     this.#chronicleDay = key;
-    const tail = busiest === null ? "" : ` Busiest: ${busiest}.`;
+    let tail = busiest === null ? "" : ` Busiest: ${busiest}.`;
+    const raid = this.#raid?.();
+    if (raid) tail += raid.done >= raid.goal ? " Daily raid: complete!" : ` Daily raid: ${raid.done}/${raid.goal}, not reached.`;
     this.say(`📜 Chronicle of the day: ${plural(this.#prs, "PR")} merged, ${plural(this.#commits, "commit")}, ${plural(deeds, "deed")}.${tail}`);
   }
 

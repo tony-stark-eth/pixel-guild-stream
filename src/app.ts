@@ -31,6 +31,8 @@ import { expandHome } from "./config/load.ts";
 import { SessionRegistry } from "./config/sessions.ts";
 import { TranscriptTailer } from "./adapter/tail.ts";
 import type { LoadedConfig } from "./config/load.ts";
+import { Raid } from "./raid/raid.ts";
+import type { RaidView } from "./raid/raid.ts";
 import { consumeWarmAliases, consumeWarmSnapshot, writeWarmAliases, writeWarmSnapshot } from "./gate/warm-snapshot.ts";
 import type { PauseReason, Snapshot, StreamEvent } from "./events.ts";
 import type { TrackedFiles } from "./ports.ts";
@@ -159,10 +161,25 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
   /** Warm restart: the guild as it was at stop, until the redactor has seen the sessions again. */
   let seed: Snapshot | null = null;
   let handover: NodeJS.Timeout | null = null;
+  // Daily raid (rule 38): counts released merges; the renderer gets the count with every snapshot.
+  let heraldRef: { say(message: string): void } | null = null;
+  const raid =
+    config.raid.enabled && (options.chat || options.warm)
+      ? new Raid({
+          stateDir: gateDir,
+          goal: config.raid.goal_merges,
+          starts: config.raid.starts,
+          label: config.raid.label,
+          now,
+          onComplete: () => heraldRef?.say("🏰 Daily raid complete!"),
+          warn: options.chatDeps?.warn ?? ((l: string) => console.warn(l)),
+        })
+      : null;
+  const raidView = (): { raid: RaidView } | Record<string, never> => (raid ? { raid: raid.view() } : {});
   const snapshot = (): Snapshot => {
     if (seed && gate.paused) seed = null;
-    if (seed) return { ...seed, ts: now(), paused: false, delay };
-    return { ...redactor.snapshot(now(), gate.paused), delay };
+    if (seed) return { ...seed, ts: now(), paused: false, delay, ...raidView() };
+    return { ...redactor.snapshot(now(), gate.paused), delay, ...raidView() };
   };
   const deliver = (event: StreamEvent): void => {
     for (const s of sinks) {
@@ -178,8 +195,10 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     if (event.type === "gate.resumed") deliver(snapshot());
   });
 
+  if (raid) sinks.push(raid.handle);
   const chatParts = options.chat ? createChat() : null;
   const herald = chatParts?.herald ?? null;
+  heraldRef = herald;
   if (herald) sinks.push(herald.handle);
   const title = chatParts?.title ?? null;
   if (title) sinks.push(title.handle);
@@ -216,6 +235,7 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         : null;
     const herald = new Herald({
       coins,
+      ...(raid ? { raid: () => raid.view() } : {}),
       projects: projects.map((p) => ({ id: p.id, label: p.label, repo: p.repo })),
       events: chat.events,
       minGapSeconds: chat.min_gap_seconds,
@@ -337,6 +357,18 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
     gate.push(event);
   };
 
+  /** When the daily window turns over, every client gets a fresh snapshot so the bar starts again at 0. */
+  let raidTimer: NodeJS.Timeout | null = null;
+  function scheduleRaidReset(): void {
+    if (!raid) return;
+    raidTimer = setTimeout(() => {
+      raidTimer = null;
+      if (!gate.paused) deliver(snapshot());
+      scheduleRaidReset();
+    }, Math.min(2 ** 31 - 1, Math.max(1000, raid.next() - now() + 1000)));
+    raidTimer.unref();
+  }
+
   const tick = (): void => pushAll(redactor.tick(now()));
   let ticker: NodeJS.Timeout | null = null;
 
@@ -373,12 +405,15 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
       title?.start();
       ticker = setInterval(tick, 1000);
       ticker.unref();
+      if (raid) scheduleRaidReset();
     },
     async stop() {
       if (ticker) clearInterval(ticker);
       ticker = null;
       if (handover) clearTimeout(handover);
       handover = null;
+      if (raidTimer) clearTimeout(raidTimer);
+      raidTimer = null;
       if (options.warm && !gate.paused) {
         try {
           const snap = redactor.snapshot(now(), false);

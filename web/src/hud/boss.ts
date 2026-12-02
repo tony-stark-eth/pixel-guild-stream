@@ -22,7 +22,7 @@ export function drawBossBars(ctx: Ctx, bosses: readonly BossView[], scale: numbe
   for (const b of bosses) {
     if (b.state === "die") continue;
     const x = Math.round(b.x - BOSS_BAR.w / 2);
-    const y = Math.round(b.y - BOSS_BAR.dy);
+    const y = Math.round(b.y - BOSS_BAR.dy * (b.grow ?? 1));
     ctx.save();
     ctx.globalAlpha = b.state === "arrive" ? 0.7 : 1;
     // label over the bar

@@ -2,7 +2,7 @@
  * Preview of hall, effects and HUD with fixed FrameViews.
  *
  *   hall.html?case=boss-variants[&pose=walk|roar|hit]   three demon looks side by side (rule 33)
- *   hall.html?case=boss-arrive|boss-fight|boss-slain|rank-up|camera-zoom                 (etappe 2, rules 33 to 35)
+ *   hall.html?case=boss-arrive|boss-fight|boss-slain|demon-30|demon-60|demon-180|rank-up|camera-zoom                 (etappe 2, rules 33 to 35)
  *   hall.html?case=crowd-order|ticker-idle|doors-open|chronicle   (etappe 1, rules 30 to 32)
  *   hall.html?case=busy|idle|paused|offline|fanfare|alarm|chest|cart|order|courier|crowd|empty
  *                 |night|residents|critters|card-merged|card-merged-team|card-failed|card-recap
@@ -309,6 +309,16 @@ function bossFight(age: number): FrameView {
   return view;
 }
 
+/** Rule 33, "the demon grows": the same demon after 30, 60 and 180 minutes of red CI. */
+function demonGrown(stage: 1 | 2 | 3): FrameView {
+  const view = busy();
+  view.hud = { ...view.hud, crowd: 0, status: "live" };
+  const demon = bossAt(0);
+  view.bosses = [{ ...demon, state: "fight", age: 30, grow: 1.25, aura: [0, 0.4, 0.7, 1][stage] as number }];
+  if (stage >= 2) view.hall.gloom = { x: demon.x, candles: stage === 2 ? 3 : 5, hearth: stage === 3 ? 0.85 : 0, dim: stage === 3 ? 0.25 : 0 };
+  return view;
+}
+
 /** Rule 33: the demon dies, the guild cheers, the loot card drops, the fanfare plays. */
 function bossSlain(age: number): FrameView {
   const view = withEffect({ kind: "fanfare", age });
@@ -402,6 +412,12 @@ function build(name: string, age: number): FrameView {
       return bossFight(age);
     case "boss-slain":
       return bossSlain(age);
+    case "demon-30":
+      return demonGrown(1);
+    case "demon-60":
+      return demonGrown(2);
+    case "demon-180":
+      return demonGrown(3);
     case "rank-up":
       return rankUp(age);
     case "camera-zoom":

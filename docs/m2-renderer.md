@@ -716,3 +716,41 @@ Anlass: Jeder Push soll spannend sein, solange die CI läuft: Ausgang offen, Gr�
 - **Demo:** Jeder Demo-Push durchläuft das Ritual (`ci.started`, drei `ci.progress`, fünf
   `bet.tally`, dann das Ergebnis); `?source=demo&seed=16&project=demo&at=212` zeigt es laufend,
   `at=475.2` Grün, `at=226.4` Rot mit Dämon.
+
+## Regel 33, Der Dämon wächst (Runde 5)
+
+Je länger die CI eines Projekts rot bleibt, desto stärker der Dämon. Reine Ableitung im Stage aus der
+Bildschirmzeit seit dem roten `ci.finished`, kein neuer Vertrag, deterministisch.
+
+- **30 min:** 1,25-fache Größe (`BossView.grow`) und eine dunkelrote Aura (`aura`); Ticker "The demon grows
+  stronger · <Label>".
+- **60 min:** Er löscht Kerzen (`HallView.gloom.candles`): alle 45 s eine weitere, die nächste zu ihm
+  zuerst (zwei Wandleuchter, Schreibtisch, Tisch, Bodenkerze; Flamme und Licht fallen weg); Ticker "The
+  demon steals the candles · <Label>".
+- **180 min:** Das Feuer im Kamin schrumpft in 20 min zu Glut (`gloom.hearth`, Flamme und Licht kleiner,
+  ein paar atmende Kohlen), die Halle wird leicht dunkler (`gloom.dim` bis 0,3 auf alle Lichter); Ticker
+  "The hearth is dying · <Label>".
+- **Grün:** Alles ist sofort zurück; war der Dämon mindestens auf Stufe 2, läuft eine warme Lichtwelle
+  über die Halle (`HallView.relight` 0..1 in 1,6 s).
+- Mehrere Dämonen: der älteste bestimmt die Stimmung. Bei Pause unsichtbar. Das Alter überlebt einen
+  Reload (`StageMemory.bosses[].age`, optional, Sekunden).
+- Vorschau: `hall.html?case=demon-30|demon-60|demon-180`.
+
+## Regel 38: Der Tagesraid
+
+Ein Ziel pro Tag und Stream: `goal_merges` zusammengeführte PRs seit `starts` (lokale Uhrzeit).
+
+- **Konfiguration:** `raid: {enabled (false), goal_merges (5), starts ("08:00"), label ("Daily raid")}`;
+  der Text der Leiste kommt aus `label`.
+- **Zählung im Kern** (`src/raid/raid.ts`, Senke hinter dem Gate): zählt `pr.merged` des laufenden
+  Fensters, setzt zu `starts` zurück, schreibt `<state_dir>/raid.json` (0600). Reload und Warmstart
+  behalten die Zahl. Das Snapshot trägt `raid {done, goal, label}` (optional); zum Fensterwechsel geht
+  ein frisches Snapshot an alle Clients.
+- **Leiste:** schmale Pergamentleiste unter dem Zielkasten oben links, "<label> 2/5 merges" mit
+  Fortschrittsbalken (voll: Gold, ein Glanzpunkt läuft). Der Director (über allen Hallen) hält die Zahl:
+  Snapshot setzt sie, jedes `pr.merged` danach zählt eins.
+- **Ziel erreicht** (nur beim Übergang durch ein Ereignis, nicht bei einem schon vollen Snapshot): Karte
+  "Daily raid complete / 5 of 5 merges" (7 s), eine Fanfare; im Chat einmal "🏰 Daily raid complete!".
+- **Abschluss (Regel 32):** Die Chronik-Karte nennt "Daily raid: complete" oder "Daily raid: 2 of 5"; die
+  Chat-Zeile der Chronik hängt "Daily raid: complete!" oder "Daily raid: 2/5, not reached." an.
+- **Demo:** Ziel 3; `?source=demo&seed=16&at=300` zeigt 2/3, `at=424` die Karte.

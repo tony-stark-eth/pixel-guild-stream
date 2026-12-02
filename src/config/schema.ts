@@ -103,6 +103,18 @@ export const ChatConfig = z.strictObject({
 });
 export type ChatConfig = z.infer<typeof ChatConfig>;
 
+/** Daily raid (rule 38): merged PRs per day, counted since `starts` (local time). */
+export const RaidConfig = z.strictObject({
+  enabled: z.boolean().default(false),
+  goal_merges: z.number().int().min(1).max(99).default(5),
+  /** Local time of day when the count starts again, `HH:MM`. */
+  starts: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).default("08:00"),
+  /** The name on the HUD bar: "<label> 2/5 merges". Written by Kevin, shown as is. */
+  label: z.string().min(1).max(24).default("Daily raid"),
+});
+export type RaidConfig = z.infer<typeof RaidConfig>;
+const RAID_DEFAULT: RaidConfig = { enabled: false, goal_merges: 5, starts: "08:00", label: "Daily raid" };
+
 /** Event history behind the gate: `<state_dir>/history/YYYY-MM-DD.ndjson`. */
 export const HistoryConfig = z.strictObject({
   enabled: z.boolean().default(true),
@@ -147,6 +159,7 @@ export const StreamConfig = z.strictObject({
     })
     .default({ poll_seconds: 60 }),
   history: HistoryConfig.default(HISTORY_DEFAULT),
+  raid: RaidConfig.default(RAID_DEFAULT),
   chat: ChatConfig.default({
     enabled: false,
     events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],

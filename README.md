@@ -206,3 +206,19 @@ history:
   enabled: true
   keep_days: 7
 ```
+
+### Tagesraid
+
+Mit `raid.enabled` zählt `ccstream run` die zusammengeführten PRs seit `raid.starts` (lokale Uhrzeit,
+Standard 08:00) gegen `raid.goal_merges` (Standard 5). Der Stand liegt in `<state_dir>/raid.json` (0600)
+und kommt mit jedem Snapshot zum Renderer: eine Leiste unter dem Zielkasten ("Daily raid 2/5 merges"),
+bei Erfolg eine Karte, eine Fanfare und im Chat `🏰 Daily raid complete!`. Die Abschluss-Chronik nennt das
+Ergebnis. Zum Fensterwechsel beginnt der Zähler bei 0.
+
+```yaml
+raid:
+  enabled: true
+  goal_merges: 5
+  starts: "08:00"
+  label: Daily raid
+```

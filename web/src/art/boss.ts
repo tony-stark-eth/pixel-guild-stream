@@ -241,6 +241,27 @@ function fillRects(ctx: Ctx, list: readonly R[], facing: -1 | 1, ox: number, oy:
 }
 
 export function drawBoss(ctx: Ctx, boss: BossView, t: number): void {
+  const k = boss.grow ?? 1;
+  const aura = boss.aura ?? 0;
+  if (aura > 0 && boss.state !== "die") {
+    // rule 33, "the demon grows": a dark red aura that deepens with the red hours
+    glow(ctx, boss.x, boss.y - 18 * k, 46 * k, "#8a1030", 0.22 * aura);
+    glow(ctx, boss.x, boss.y - 18 * k, 30 * k, "#c01830", 0.12 * aura);
+  }
+  if (k === 1) {
+    paintBoss(ctx, boss, t);
+    return;
+  }
+  // bigger about the feet, drawn with hard pixels
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  ctx.scale(k, k);
+  ctx.translate(-boss.x, -boss.y);
+  paintBoss(ctx, boss, t);
+  ctx.restore();
+}
+
+function paintBoss(ctx: Ctx, boss: BossView, t: number): void {
   const dying = boss.state === "die";
   const q = dying ? Math.min(1, Math.max(0, boss.age / BOSS_DIE_SECONDS)) : 0;
   const shake = dying ? 1 - q * 0.5 : boss.shake;
