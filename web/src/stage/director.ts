@@ -125,7 +125,7 @@ const createDirectorInner: CreateDirector = (options: DirectorOptions = {}): Dir
       for (const st of stages.values()) st.apply(e);
       return;
     }
-    if (e.type === "gate.resumed" || e.type === "viewer.cheered" || e.type === "viewer.attacked") {
+    if (e.type === "gate.resumed" || e.type === "viewer.cheered" || e.type === "viewer.attacked" || e.type === "viewers.present" || e.type === "viewer.bet") {
       blank.apply(e);
       for (const st of stages.values()) st.apply(e);
       return;

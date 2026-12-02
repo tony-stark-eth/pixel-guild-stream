@@ -250,6 +250,21 @@ export const PAUSE_SIGN = { x: 99, y: 122, w: 72, h: 24 } as const;
  * the free ground in front of the training yard; the others spread to the left.
  * A demon is about twice a figure's size.
  */
+/** Rule 41: where the viewer apprentices stand (feet), left to right along the front edge of the floor. */
+export const APPRENTICE_AT: readonly Point[] = [
+  { x: 66, y: 304 },
+  { x: 110, y: 306 },
+  { x: 156, y: 304 },
+  { x: 252, y: 306 },
+  { x: 300, y: 304 },
+  { x: 352, y: 306 },
+  { x: 404, y: 304 },
+  { x: 452, y: 306 },
+];
+
+/** Rule 40: the quest board on the wall, left of the banner (logical pixels). */
+export const QUEST_BOARD = { x: 40, y: 56, w: 134, h: 40 } as const;
+
 export const BOSS_SPOTS: readonly Point[] = [
   { x: 320, y: 302 },
   { x: 196, y: 302 },

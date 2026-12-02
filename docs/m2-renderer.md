@@ -778,3 +778,49 @@ steht, je Anlass zwei kurze Varianten (höchstens acht Wörter, Fantasy-Ton).
   Zeichen des Gratis-Tiers zu sparen). Der Renderer lädt sie im Hintergrund; fehlt eine, ist es still.
 - **Schalter:** `voice=0` in der URL schaltet die Ansagen ab, alles andere klingt wie zuvor.
 - **Pflicht (Gratis-Tier):** `!about` nennt "Voice: ElevenLabs".
+
+## Regel 40: Das Questbrett
+
+Ein Brett an der Wand (links neben dem Banner, `QUEST_BOARD`) zeigt bis zu 4 offene PRs.
+
+- **Quelle:** der Poller, nur für Projekte mit `repo`, das laut GitHub öffentlich ist. Private Repos und
+  Projekte ohne Repo liefern nichts (also auch kein Titel). Der Titel stammt aus der GitHub-API, wird auf
+  28 Zeichen gekürzt (`…`) und läuft vor dem Senden durch denselben Scanner wie jeder GitHub-Text
+  (Treffer: Quest weg, Gate pausiert).
+- **Vertrag:** `Snapshot.quests?: {project, number, title, commits, ci}[]` (höchstens 4, optional, ein alter
+  Stand bricht nicht) und das Ereignis `quest.commits {project, number, commits}`, wenn sich die
+  Commit-Zahl eines offenen PRs ändert (Detail nur beim Wechsel von `updated_at` abgefragt, höchstens
+  4 Abfragen je Zyklus, nie beim ersten Poll). `ci` ist das Ergebnis des neuesten Laufs des PRs.
+- **Zettel:** je Quest ein Pergamentzettel: Siegel links (grün, rot, bernstein pulsierend während die CI
+  läuft, graues Ringlein unbekannt), der Titel (Textebene), rechts Kerben, eine je Commit bis 8.
+- **Laufend** hält der Stage das Brett aus den Ereignissen aktuell: `pr.opened` legt vorne einen neuen
+  Zettel an (Titel aus dem Ereignis, gekürzt; der älteste fällt bei mehr als vier ab), `quest.commits`
+  setzt die Kerben, `ci.started`/`ci.finished` mit `pr` setzen das Siegel (ohne `pr` ändert sich nichts).
+  Jedes Snapshot setzt die ganze Liste neu.
+- **Merge:** `pr.merged` streicht den Zettel ab: goldener Strich, grüner Haken, nach 0,5 s sackt er ab und
+  verblasst, nach 1,8 s ist er weg (`QUEST_STRIKE_SECONDS`).
+- Im gemeinsamen Saal alle Projekte, im Einzelsaal nur die des Projekts. Bei Pause unsichtbar. Ein ohne
+  Merge geschlossener PR bleibt bis zum nächsten Snapshot (Reload, Fensterwechsel) stehen.
+
+## Regel 41: Die Zuschauer-Lehrlinge
+
+Wer in den letzten 10 Minuten in den Chat geschrieben hat, steht als kleiner Lehrling am vorderen Rand
+der Halle (`APPRENTICE_AT`, links nach rechts), höchstens 8.
+
+- **Kern** (`src/chat/apprentices.ts`, nur im Speicher): jede Chatnachricht (auch ohne Befehl) hält den
+  Zuschauer 10 Minuten gegenwärtig. Er bekommt den niedrigsten freien Platz 0..7 und behält ihn, solange
+  er da ist; sind alle acht belegt, wartet der Neue ohne Platz. Farbe: die Twitch-Namensfarbe
+  (`payload.event.color`), sonst eine aus einer festen Palette von acht, gewählt nach der Nutzer-Id (für
+  den Lauf stabil). Broadcaster und Bot-Konto bekommen keinen.
+- **Vertrag, ohne Namen, Texte, Ids und Hashes:** `viewers.present {apprentices: {slot, color}[]}` (immer
+  die ganze Liste, bei jeder Änderung; direkt, nicht durchs Gate, damit Plätze und Gesten zusammenpassen),
+  dasselbe Feld `Snapshot.apprentices?`, `viewer.attacked` mit optionalem `slot`, und `viewer.bet {slot,
+  side}`. Wer keinen Platz hat, löst keine Geste aus; `!attack` wirkt trotzdem wie bisher.
+- **Figur:** etwa 60 % einer Figur, Spitzhut und Robe in der Farbe des Zuschauers, atmet; beim Auftritt
+  ein Farbwölkchen (0,4 s).
+- **`!attack`:** der Lehrling schlägt mit einem kleinen Schwert (0,55 s) und der Zauberblitz der Regel 33
+  startet bei ihm statt am Fenster.
+- **`!bet`:** er wirft eine Münze im Bogen zur Waage der Regel 37 (0,8 s).
+- Bei Pause unsichtbar; mit Pause oder Reload kommt die Liste aus dem nächsten Snapshot.
+- **Demo:** Brett mit drei Zetteln, Zuschauer kommen und gehen, Schläge und Wetten nach festem Plan:
+  `?source=demo&seed=16&at=140` zeigt beides.

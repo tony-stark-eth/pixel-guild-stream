@@ -5,10 +5,11 @@
 import type { AgentKind, ModelFamily, StreamEvent, ToolKind } from "../../../src/events.ts";
 import { COMMIT_JOKES_SHORT } from "../../../src/fun/commit-jokes.ts";
 import { CYCLE_SECONDS } from "../art/sprites.ts";
-import { BOSS_BOUNDS, BOSS_CLEAR, BOSS_HIT_DY, BOSS_ROAM, BOSS_SPOTS, CRITTERS, FLOOR_BOTTOM, FLOOR_TOP, H, LEAD_HOMES, PROPS, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
+import { APPRENTICE_AT, BOSS_BOUNDS, BOSS_CLEAR, BOSS_HIT_DY, BOSS_ROAM, BOSS_SPOTS, CRITTERS, FLOOR_BOTTOM, FLOOR_TOP, H, LEAD_HOMES, PROPS, REST, STATIONS, W, WALK_SPEED } from "../layout.ts";
 import type { Point } from "../layout.ts";
 import type {
   ActorView,
+  ApprenticeView,
   Bubble,
   BossView,
   CameraView,
@@ -19,13 +20,14 @@ import type {
   ItemId,
   LinkStatus,
   Pose,
+  QuestView,
   RitualView,
   RosterEntry,
   StationId,
   StationView,
   TickerLine,
 } from "../view.ts";
-import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, LOSE_SECONDS, RELIGHT_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
+import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, GESTURE_SECONDS, LOSE_SECONDS, QUEST_STRIKE_SECONDS, RELIGHT_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
 import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
@@ -130,6 +132,9 @@ const LEAP_SECONDS = 0.7;
 const LEAP_HEIGHT = 30;
 /** The demon bursts out of the cracking circle this long after the red result. */
 const LEAP_DELAY = 0.85;
+/** Rule 40: the board holds up to 4 quests, titles cut to 28 characters. Rule 41: apprentices wear off after 10 chat-quiet minutes (the core decides, we only draw). */
+const QUESTS_MAX = 4;
+const QUEST_TITLE_MAX = 28;
 /** Rule 33, "the demon grows": seconds of red CI until each stage. */
 const GROW_AT = [1800, 3600, 10800] as const;
 const GROW_SCALE = 1.25;
@@ -419,6 +424,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   const counts = { deeds: 0, agents: 0, commits: 0, prs: 0 };
   /** Rule 33: demons by project id; rule 35: deeds per agent key. */
   const bosses = new Map<string, Boss>();
+  /** Rule 40: the quest board: open PRs (newest first, at most 4); a merged one is struck off and removed after QUEST_STRIKE_SECONDS. */
+  let quests: { project: string; number: number; title: string; commits: number; seal: "green" | "red" | "running" | "none"; struckAt?: number }[] = [];
+  /** Rule 41: the viewer apprentices by place. */
+  const apprentices = new Map<number, { color: string; bornAt: number; gesture?: { kind: "sword" | "coin"; at: number; toX: number; toY: number } }>();
   const deedsOf = new Map<string, number>();
   let restoreBosses: { project: string; hp: number; age?: number }[] = [];
   /** Rule 33: when a long-standing demon was slain (the relight sweep runs RELIGHT_SECONDS from here); -1 for never. */
@@ -1330,14 +1339,21 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   /** Rule 33: `!attack` hits the weakest demon, or the training dummy when none is up. */
-  function viewerAttack(): void {
+  function viewerAttack(slot?: number): void {
     if (blocked() || t - lastAttack < ATTACK_GAP) return;
     if (effects.filter((f) => f.v.kind === "attack").length >= ATTACK_FX_MAX) return;
     lastAttack = t;
     let target: Boss | null = null;
     for (const b of bosses.values()) if (b.state !== "die" && (!target || b.hp < target.hp)) target = b;
     const window = fx.int(2) === 0;
-    const from = window ? { x: CRITTERS.owl.x, y: CRITTERS.owl.y - 14 } : { x: W + 10, y: 96 + fx.int(60) };
+    let from = window ? { x: CRITTERS.owl.x, y: CRITTERS.owl.y - 14 } : { x: W + 10, y: 96 + fx.int(60) };
+    // rule 41: an apprentice's stroke sends the bolt from the apprentice
+    const hand = slot === undefined ? null : apprenticeHand(slot);
+    if (hand) {
+      const aim = target ?? { x: PROPS.dummy.x, y: PROPS.dummy.y };
+      apprenticeGesture(slot as number, "sword", { x: aim.x, y: aim.y });
+      from = hand;
+    }
     if (target) {
       const boss = target;
       const amount = Math.max(0, Math.min(7 + fx.int(7), boss.hp - BOSS_HP_MIN));
@@ -1620,8 +1636,45 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     a.tagA = show ? Math.min(1, a.tagA + dt / TAG_FADE_IN) : Math.max(0, a.tagA - dt / TAG_FADE_OUT);
   }
 
+  /** Rule 40: cuts a GitHub title to the width of the board. */
+  function questTitle(title: string | undefined, number: number): string {
+    const chars = [...(title ?? `PR #${number}`)];
+    return chars.length > QUEST_TITLE_MAX ? `${chars.slice(0, QUEST_TITLE_MAX - 1).join("").trimEnd()}…` : chars.join("");
+  }
+
+  function setQuests(list: readonly { project: string; number: number; title: string; commits: number; ci: "green" | "red" | "running" | "none" }[]): void {
+    quests = list.slice(0, QUESTS_MAX).map((q) => ({ project: q.project, number: q.number, title: questTitle(q.title, q.number), commits: q.commits, seal: q.ci }));
+  }
+
+  function questOf(project: string, number: number | undefined): (typeof quests)[number] | undefined {
+    return number === undefined ? undefined : quests.find((q) => q.project === project && q.number === number && q.struckAt === undefined);
+  }
+
+  /** Rule 41: replaces the set of apprentices; new places appear with a puff, places that went are gone. */
+  function setApprentices(list: readonly { slot: number; color: string }[]): void {
+    const keep = new Set(list.map((a) => a.slot));
+    for (const s of [...apprentices.keys()]) if (!keep.has(s)) apprentices.delete(s);
+    for (const a of list) {
+      const have = apprentices.get(a.slot);
+      if (have) have.color = a.color;
+      else apprentices.set(a.slot, { color: a.color, bornAt: t });
+    }
+  }
+
+  function apprenticeHand(slot: number): Point | null {
+    const at = APPRENTICE_AT[slot];
+    return apprentices.has(slot) && at ? { x: at.x, y: at.y - 12 } : null;
+  }
+
+  function apprenticeGesture(slot: number, kind: "sword" | "coin", to: Point): void {
+    const a = apprentices.get(slot);
+    if (a && !blocked()) a.gesture = { kind, at: t, toX: to.x, toY: to.y };
+  }
+
   /** Rule 37: ends the played result, drops runs that never got one. */
   function stepRitual(): void {
+    quests = quests.filter((q) => q.struckAt === undefined || t - q.struckAt < QUEST_STRIKE_SECONDS);
+    for (const a of apprentices.values()) if (a.gesture && t - a.gesture.at >= GESTURE_SECONDS[a.gesture.kind]) delete a.gesture;
     if (finishing && t - finishing.at >= (finishing.state === "win" ? WIN_SECONDS : finishing.state === "lose" ? LOSE_SECONDS : CANCEL_SECONDS)) finishing = null;
     for (const [id, r] of runs) if (t - r.startedAt > RITUAL_EXPIRE) runs.delete(id);
   }
@@ -1751,6 +1804,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function applySnapshot(e: Extract<StreamEvent, { type: "snapshot" }>): void {
     delaySeconds = e.delay;
+    // rules 40 and 41: the board and the apprentices are whole lists in every snapshot
+    setQuests(e.quests ?? []);
+    setApprentices(e.apprentices ?? []);
     if (!shared && project === null && e.projects[0]) project = e.projects[0].id;
     seedMemory();
     if (shared) {
@@ -1840,7 +1896,15 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       return;
     }
     if (e.type === "viewer.attacked") {
-      viewerAttack();
+      viewerAttack(e.slot);
+      return;
+    }
+    if (e.type === "viewers.present") {
+      setApprentices(e.apprentices);
+      return;
+    }
+    if (e.type === "viewer.bet") {
+      apprenticeGesture(e.slot, "coin", { x: RITUAL_AT.x - 80, y: RITUAL_AT.y - 8 });
       return;
     }
     if (e.type === "snapshot") {
@@ -2018,8 +2082,20 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       case "pr.opened":
         addEffect({ kind: "cart", age: 0, label: strings.prLabel(e.number) });
         pushTicker(e.ts, strings.prOpened(e.number, e.title), "plain", e.project);
+        // rule 40: a new slip on the board, at the front; the oldest drops off when there are more than four
+        quests = [{ project: e.project, number: e.number, title: questTitle(e.title, e.number), commits: 1, seal: "none" as const }, ...quests.filter((q) => !(q.project === e.project && q.number === e.number))].slice(0, QUESTS_MAX);
         break;
+      case "quest.commits": {
+        const q = questOf(e.project, e.number);
+        if (q) q.commits = e.commits;
+        break;
+      }
       case "pr.merged":
+        {
+          // rule 40: the quest is struck off the board
+          const q = questOf(e.project, e.number);
+          if (q) q.struckAt = t;
+        }
         counts.prs++;
         trophies++;
         addEffect({ kind: "chest", age: 0, label: strings.prLabel(e.number) });
@@ -2029,6 +2105,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         requestCamera(() => null, { x: PROPS.chest.x, y: PROPS.chest.y - 14 }); // rule 34
         break;
       case "ci.started": {
+        const sealed = questOf(e.project, e.pr);
+        if (sealed) sealed.seal = "running"; // rule 40
         // rule 37: the ritual begins; a new run of the same project replaces its old one
         runs.delete(e.project);
         runs.set(e.project, { startedAt: t, total: e.total ?? 0, done: 0 });
@@ -2059,6 +2137,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         tallies.set(e.project, { green: e.green, red: e.red });
         break;
       case "ci.finished": {
+        const sealed = questOf(e.project, e.pr);
+        if (sealed) sealed.seal = e.ok ? "green" : "red"; // rule 40
         // rule 37: resolve the ritual of this run, then the demon (rule 33)
         const run = runs.get(e.project);
         let fromCircle = false;
@@ -2253,6 +2333,29 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       gloom = { x: oldest.x, candles: Math.min(CANDLES_IN_HALL, 1 + Math.floor((age - GROW_AT[1]) / CANDLE_STEP)), hearth: ember, dim: GLOOM_DIM * ember };
     }
     const relight = !blocked() && relightAt >= 0 && t - relightAt < RELIGHT_SECONDS ? (t - relightAt) / RELIGHT_SECONDS : undefined;
+    // rule 40: the quests of this hall (every project in the shared hall); a merged one shows its strike age
+    const boardQuests: QuestView[] = blocked()
+      ? []
+      : quests
+          .filter((q) => shared || q.project === project)
+          .map((q) => ({ title: q.title, notches: Math.min(8, q.commits), seal: q.seal, ...(q.struckAt !== undefined ? { struck: t - q.struckAt } : {}) }));
+    // rule 41: the apprentices at the edge of the hall
+    const apprenticeViews: ApprenticeView[] = blocked()
+      ? []
+      : [...apprentices].sort((a, b) => a[0] - b[0]).map(([slot, a]) => {
+          const at = (APPRENTICE_AT[slot] ?? APPRENTICE_AT[0]) as Point;
+          const g = a.gesture;
+          return {
+            slot,
+            x: at.x,
+            y: at.y,
+            facing: g ? (g.toX < at.x ? -1 : 1) : slot < 4 ? 1 : -1,
+            color: a.color,
+            phase: ((t + slot * 0.37) % 1.4) / 1.4,
+            age: t - a.bornAt,
+            ...(g ? { gesture: { kind: g.kind, age: t - g.at, toX: g.toX, toY: g.toY } } : {}),
+          } as ApprenticeView;
+        });
     const camera = cameraView();
     const pause: HallView["pause"] = !blocked() ? undefined : status() === "offline" ? "away" : closing ? (closeT >= 0 ? "closing" : undefined) : "break";
     return {
@@ -2268,6 +2371,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         ...(pause ? { pause } : {}),
         ...(pause === "closing" ? { dim: Math.min(1, Math.max(0, closeT) / DIM_SECONDS) } : {}),
         ...(gloom ? { gloom } : {}),
+        ...(boardQuests.length > 0 ? { quests: boardQuests } : {}),
         ...(relight !== undefined ? { relight } : {}),
       },
       actors: out,
@@ -2275,6 +2379,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       card: pause === "closing" ? chronicleCard() : cards.view(),
       ...(bossViews.length > 0 ? { bosses: bossViews } : {}),
       ...(ritualView() ? { ritual: ritualView() as RitualView } : {}),
+      ...(apprenticeViews.length > 0 ? { apprentices: apprenticeViews } : {}),
       ...(camera && !blocked() ? { camera } : {}),
       effects: effects.map((f) => ({ ...f.v, age: t - f.start }) as EffectView),
       hud: {

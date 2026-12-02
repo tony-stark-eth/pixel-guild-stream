@@ -258,6 +258,16 @@ export function demoSource(seed: number): EventSource {
     });
   }
 
+  /** Rule 41: viewers come and go and strike or bet, on a fixed schedule (no randomness). */
+  function viewers(): void {
+    const COLORS = ["#e05a4a", "#4a8ae0", "#5fbf5a", "#e0a23a", "#8a6ae0", "#3fb6a8", "#d06ab8", "#d8d04a"];
+    const present = (n: number): void =>
+      send({ type: "viewers.present", ts: ts(), apprentices: COLORS.slice(0, n).map((color, slot) => ({ slot, color })) });
+    for (const [after, n] of [[20, 4], [60, 5], [120, 6], [200, 7], [420, 5], [520, 8]] as const) at(after, () => present(n));
+    for (const [after, slot] of [[70, 1], [95, 3], [140, 0], [215, 2], [230, 4], [260, 1]] as const) at(after, () => send({ type: "viewer.attacked", ts: ts(), slot }));
+    for (const [after, slot, side] of [[185, 2, "green"], [195, 0, "red"], [205, 3, "green"], [440, 1, "green"]] as const) at(after, () => send({ type: "viewer.bet", ts: ts(), slot, side }));
+  }
+
   function github(): void {
     at(90 + rng.next() * 120, () => {
       const number = ++prN;
@@ -273,6 +283,7 @@ export function demoSource(seed: number): EventSource {
         // rule 37: the ritual while CI runs: jobs finish one by one, bets come in (fixed times, no randomness)
         const project = ctx.project;
         at(1, () => send({ type: "ci.started", ts: ts(), project, total: 4, branch: "feature/demo-tree", pr: number }));
+        for (const [after, commits] of [[6, 2], [19, 3]] as const) at(after, () => send({ type: "quest.commits", ts: ts(), project, number, commits }));
         for (const [after, done] of [[8, 1], [15, 2], [23, 3]] as const) {
           at(after, () => send({ type: "ci.progress", ts: ts(), project, done, total: 4 }));
         }
@@ -312,6 +323,17 @@ export function demoSource(seed: number): EventSource {
         ts: ts(),
         paused: false,
         raid: { done: 0, goal: 3, label: "Daily raid" },
+        // rule 40: the quest board and rule 41: the first apprentices are there from the start
+        quests: [
+          { project: PROJECT, number: 98, title: "Add passive tree search", commits: 3, ci: "green" as const },
+          { project: PROJECT, number: 99, title: "Fix ascendancy layout order", commits: 5, ci: "running" as const },
+          { project: "tcg-scanner", number: 12, title: "Speed up graph import", commits: 2, ci: "red" as const },
+        ],
+        apprentices: [
+          { slot: 0, color: "#e05a4a" },
+          { slot: 1, color: "#4a8ae0" },
+          { slot: 2, color: "#5fbf5a" },
+        ],
         projects: [
           {
             id: PROJECT,
@@ -339,6 +361,7 @@ export function demoSource(seed: number): EventSource {
       orders();
       compactions();
       github();
+      viewers();
       for (const c of SIDES) {
         withCtx(c, () => {
           if (c.quietAt !== undefined && c.wakeAt !== undefined) {

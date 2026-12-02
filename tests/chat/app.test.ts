@@ -1,3 +1,4 @@
+import type { StreamEvent } from "../../src/events.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -223,6 +224,28 @@ describe("chat commands in the app", () => {
   const cmds = { enabled: true, commands: { enabled: true, greet: false } };
   const sent = (b: ReturnType<typeof build>) =>
     b.calls.filter((c) => c.url.endsWith("/chat/messages")).map((c) => JSON.parse(c.body).message as string);
+
+  it("viewer apprentices: a chatter gets a place and a colour, the attack carries the place, the snapshot lists places and colours only", async () => {
+    const b = build({ chat: cmds });
+    const events: StreamEvent[] = [];
+    b.app.onEvent((e) => events.push(e));
+    await b.app.start();
+    b.sockets[0]!.onmessage!({ data: JSON.stringify({ metadata: meta("session_welcome"), payload: { session: { id: "s1", keepalive_timeout_seconds: 10 } } }) });
+    await wait(50);
+    b.app.gate.resume();
+    const msg = (text: string, user: string, color: string) =>
+      b.sockets[0]!.onmessage!({ data: JSON.stringify({ metadata: meta("notification"), payload: { event: { chatter_user_id: user, chatter_user_login: user, color, message: { text } } } }) });
+    msg("hello", "viewer-77", "#FF0000");
+    msg("!attack", "viewer-77", "#FF0000");
+    await wait(50);
+    const present = events.filter((e) => e.type === "viewers.present");
+    expect(present.at(-1)).toMatchObject({ apprentices: [{ slot: 0, color: "#ff0000" }] });
+    expect(events.find((e) => e.type === "viewer.attacked")).toMatchObject({ slot: 0 });
+    const snap = b.app.snapshot();
+    expect(snap.apprentices).toEqual([{ slot: 0, color: "#ff0000" }]);
+    expect(JSON.stringify([events, snap])).not.toContain("viewer-77");
+    await b.app.stop();
+  });
 
   it("counts messages and commands anonymously and writes the stats file on stop", async () => {
     const b = build({ chat: { ...cmds, stats: { enabled: true } } });
