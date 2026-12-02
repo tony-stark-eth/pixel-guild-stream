@@ -240,3 +240,12 @@ Quest ab. Private Repos zeigen nichts. Die Zuschauer-Lehrlinge (Regel 41) sind k
 Halle, je eine für alle, die in den letzten 10 Minuten im Chat geschrieben haben (höchstens 8): Farbe aus
 der Twitch-Namensfarbe oder einer festen Palette, sonst nichts: keine Namen, Texte oder Hashes im Snapshot.
 `!attack` lässt ihren Lehrling zuschlagen, `!bet` eine Münze zur Waage werfen.
+
+### Seltene Ereignisse
+
+Drei Dinge, auf die man wartet (Regel 42): ein **legendärer Fund** (gemergter PR mit mehr als 1000 geänderten
+Zeilen: goldene Truhe mitten in der Halle, Münzregen, eigene Fanfare, Herold "A legendary treasure is found!"),
+eine **Serie** (5 grüne CI-Läufe in Folge in einem Projekt: Ruhm-Banner für 20 s) und die **Nachtschicht**
+(erster Commit nach 23:00 oder vor 05:00 Ortszeit des Hosts, höchstens einmal pro Nacht: eine Eule landet auf
+dem Fensterbrett, der Mond geht größer auf). Nur öffentliche Projekte, feste Texte. Neue Sprachdateien
+entstehen mit `npm run voice:render` (vorhandene werden übersprungen).

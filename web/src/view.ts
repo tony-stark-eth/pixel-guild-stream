@@ -128,7 +128,11 @@ export type EffectView =
    */
   | { kind: "attack"; age: number; fromX: number; fromY: number; toX: number; toY: number; amount: number; big: boolean }
   /** Rule 35: a short golden burst where an agent ranked up. Lasts 1.4 s. */
-  | { kind: "rankup"; age: number; x: number; y: number };
+  | { kind: "rankup"; age: number; x: number; y: number }
+  /** Rule 42: a legendary find (a merged PR of more than 1000 changed lines): a golden chest opens in the middle of the hall, rays, a rain of coins. Lasts 7 s. */
+  | { kind: "legendary"; age: number }
+  /** Rule 42: night shift (the first commit of a night): an owl lands on the sill and the moon rises larger for a moment. Lasts 8 s. */
+  | { kind: "nightshift"; age: number };
 
 /** Rule 33: seconds a blow is in the air before it lands, small hit and viewer attack. */
 export const ATTACK_FLIGHT = { small: 0.2, big: 0.5 } as const;
@@ -144,7 +148,15 @@ export const EFFECT_SECONDS: Record<EffectView["kind"], number> = {
   doors: 2.5,
   attack: 1.3,
   rankup: 1.4,
+  legendary: 7,
+  nightshift: 8,
 };
+
+/** Rule 42: more changed lines than this make a merged PR a legendary find. */
+export const LEGENDARY_LINES = 1000;
+/** Rule 42: how many green CI runs in a row make a streak, and how long its banner hangs (seconds). */
+export const STREAK_RUNS = 5;
+export const STREAK_SECONDS = 20;
 
 export interface StationView {
   /** Figures working at the station right now (drawn ones). */
@@ -180,6 +192,8 @@ export interface HallView {
    * embers, `dim` 0..1 how much darker the hall is. Absent while no demon is old enough.
    */
   gloom?: { x: number; candles: number; hearth: number; dim: number };
+  /** Rule 42: the glory banner of a streak of green CI runs: the project label from the config, the number of runs, seconds since it rose. Absent when none hangs. */
+  streak?: { label: string; count: number; age: number };
   /** Rule 40: the quest board on the wall, up to 4 open PRs (a struck one stays for QUEST_STRIKE_SECONDS). Absent when there are none. */
   quests?: QuestView[];
   /** Rule 33: 0..1 progress of the relight sweep after a long-standing demon was slain. Absent otherwise. */

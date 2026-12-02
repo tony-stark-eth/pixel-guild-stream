@@ -222,6 +222,134 @@ export function chestCard(age: number): { x: number; y: number; w: number; h: nu
   return { x: c.x - 26, y: Math.round(c.y - 22 - rise * 44) + bob, w: 52, h: 16, alpha };
 }
 
+/** Rule 42: a golden chest opens in the middle of the hall; rays, a coin rain, sparkles. Lasts EFFECT_SECONDS.legendary. */
+function paintLegendary(ctx: Ctx, age: number): void {
+  const dur = EFFECT_SECONDS.legendary;
+  const cx = 320;
+  const cy = 250;
+  const fade = clamp01(1 - easeIn((age - (dur - 0.9)) / 0.9));
+  const pop = easeOut(age / 0.45);
+  const open = easeOut((age - 0.45) / 0.5);
+  ctx.save();
+  ctx.globalAlpha = fade;
+  // the flash when it appears
+  if (age < 0.7) glow(ctx, cx, cy - 30, 200, "#ffe9a0", 0.3 * (1 - age / 0.7));
+  const lift = Math.round((1 - pop) * 14);
+  // chest body: dark gold frame with bands; drawn at twice the size, with hard pixels, about its feet
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(2, 2);
+  ctx.translate(-cx, -cy);
+  const y = cy + lift;
+  px(ctx, cx - 15, y - 14, 30, 14, C.goldDark);
+  px(ctx, cx - 14, y - 13, 28, 12, "#7a4a1a");
+  for (let k = 0; k < 4; k++) px(ctx, cx - 11 + k * 8, y - 13, 2, 12, C.gold);
+  px(ctx, cx - 14, y - 13, 28, 1, "#c08a3a");
+  px(ctx, cx - 2, y - 9, 5, 5, C.gold); // the lock
+  px(ctx, cx - 1, y - 8, 3, 3, C.goldDark);
+  if (open > 0.05) {
+    const up = Math.round(open * 11);
+    // the glowing heap inside, then the lid thrown back
+    px(ctx, cx - 13, y - 16, 26, 3, C.gold);
+    px(ctx, cx - 11, y - 18, 22, 3, C.glow);
+    px(ctx, cx - 15, y - 17 - up, 30, 4, "#7a4a1a");
+    px(ctx, cx - 15, y - 17 - up, 30, 1, "#c08a3a");
+    for (let k = 0; k < 4; k++) px(ctx, cx - 11 + k * 8, y - 17 - up, 2, 4, C.gold);
+    // rays fan upwards
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let k = -5; k <= 5; k++) {
+      const len = (70 + (Math.floor(age * 5 + k * 2) % 3) * 8) * open;
+      ctx.globalAlpha = 0.22 * fade * (1 - Math.abs(k) / 7);
+      for (let j = 4; j < len; j += 2) px(ctx, cx + k * (1 + j * 0.26), y - 18 - j, 2, 2, "#fff0b0");
+    }
+    ctx.restore();
+    glow(ctx, cx, y - 18, 42 + Math.sin(age * 6) * 3, C.gold, 0.22 * open * fade);
+  }
+  ctx.restore();
+  // the rain of coins: they fall from above, land, bounce a little and lie there until the end
+  for (let i = 0; i < 70; i++) {
+    const start = 0.7 + hash(i * 5.1) * 3.8;
+    if (age < start) continue;
+    const x = cx + (hash(i * 3.7) - 0.5) * 190;
+    const floorY = 250 + hash(i * 9.3) * 44;
+    const fall = (age - start) * 130;
+    const y0 = -6 + fall;
+    const landed = y0 >= floorY;
+    const bounce = landed ? Math.max(0, 5 - (age - start - (floorY + 6) / 130) * 14) : 0;
+    const yy = landed ? floorY - Math.abs(Math.sin((age - start) * 9)) * bounce : y0;
+    const w = landed ? 3 : 1 + (Math.floor(age * 12 + i) % 3);
+    px(ctx, x - 1, yy, w + 1, 4, C.gold);
+    px(ctx, x - 1, yy, w + 1, 1, "#fff0a0");
+    if (!landed && i % 3 === 0) px(ctx, x, yy - 4, 1, 3, "#fff0a0");
+  }
+  // sparkles around the chest
+  for (let k = 0; k < 10; k++) {
+    const p = frac(age * 0.8 + hash(k * 3.1));
+    const sx = cx + (hash(k * 5.7) - 0.5) * 60;
+    const sy = y - 14 - p * 56;
+    if (Math.floor(age * 8 + k) % 3 === 0) continue;
+    px(ctx, sx, sy, 1, 1, X.white);
+    if (p < 0.5) {
+      px(ctx, sx - 1, sy, 3, 1, C.glow);
+      px(ctx, sx, sy - 1, 1, 3, C.glow);
+    }
+  }
+  ctx.restore();
+}
+
+/** Rule 42: night shift: the moon rises larger for a moment and an owl lands on the sill. Lasts EFFECT_SECONDS.nightshift. */
+function paintNightShift(ctx: Ctx, age: number): void {
+  const dur = EFFECT_SECONDS.nightshift;
+  const bump = Math.sin(Math.PI * clamp01(age / dur)) ** 0.6;
+  const mx = 557;
+  const my = 108;
+  ctx.save();
+  glow(ctx, mx, my, 40 + 18 * bump, "#8aa0f0", 0.28 * bump);
+  // the moon: a disc that swells, with a few craters
+  const r = Math.round(5 + 6 * bump);
+  for (let dy = -r; dy <= r; dy++) {
+    const half = Math.floor(Math.sqrt(r * r - dy * dy) + 0.5);
+    px(ctx, mx - half, my + dy, half * 2 + 1, 1, "#eef2ff");
+  }
+  px(ctx, mx - Math.round(r * 0.4), my - Math.round(r * 0.3), 2, 2, "#c6cff0");
+  px(ctx, mx + Math.round(r * 0.2), my + Math.round(r * 0.3), 3, 2, "#c6cff0");
+  // the owl: swoops in from the left, lands on the sill, blinks, stays until the end
+  const sill = { x: 552, y: 144 };
+  const flight = clamp01(age / 2.2);
+  const settle = easeOut(flight);
+  const ox = 380 + (sill.x - 380) * settle;
+  const arc = Math.sin(flight * Math.PI) * 34;
+  const oy = 96 + (sill.y - 96) * settle - arc;
+  const flying = flight < 1;
+  const flap = Math.floor(age * 10) % 2 === 0;
+  const fadeOut = clamp01(1 - easeIn((age - (dur - 0.8)) / 0.8));
+  ctx.globalAlpha = fadeOut;
+  const bx = Math.round(ox);
+  const by = Math.round(oy);
+  px(ctx, bx - 3, by - 8, 7, 8, "#5a4630"); // body
+  px(ctx, bx - 2, by - 6, 5, 5, "#d8c8a0"); // chest
+  px(ctx, bx - 3, by - 10, 2, 3, "#5a4630"); // ear tufts
+  px(ctx, bx + 2, by - 10, 2, 3, "#5a4630");
+  const blink = !flying && Math.floor(age * 1.3) % 4 === 0 && frac(age * 1.3) < 0.18;
+  px(ctx, bx - 2, by - 8, 2, 2, blink ? "#5a4630" : "#ffd040");
+  px(ctx, bx + 1, by - 8, 2, 2, blink ? "#5a4630" : "#ffd040");
+  if (flying) {
+    // wings out, beating
+    const wy = flap ? by - 11 : by - 4;
+    px(ctx, bx - 11, wy, 8, 3, "#4a3826");
+    px(ctx, bx + 4, wy, 8, 3, "#4a3826");
+    px(ctx, bx - 13, wy + (flap ? 2 : -1), 3, 2, "#4a3826");
+    px(ctx, bx + 11, wy + (flap ? 2 : -1), 3, 2, "#4a3826");
+  } else {
+    px(ctx, bx - 4, by - 6, 2, 5, "#4a3826"); // folded wings
+    px(ctx, bx + 3, by - 6, 2, 5, "#4a3826");
+    px(ctx, bx - 2, by, 2, 1, "#c08a3a"); // feet
+    px(ctx, bx + 1, by, 2, 1, "#c08a3a");
+  }
+  ctx.restore();
+}
+
 function paintChest(ctx: Ctx, age: number): void {
   const c = PROPS.chest;
   const dur = EFFECT_SECONDS.chest;
@@ -596,6 +724,12 @@ export const drawEffects: DrawEffects = (ctx, effects, _hall, _t) => {
         break;
       case "rankup":
         paintRankUp(ctx, e);
+        break;
+      case "legendary":
+        paintLegendary(ctx, e.age);
+        break;
+      case "nightshift":
+        paintNightShift(ctx, e.age);
         break;
       case "cart":
         break;

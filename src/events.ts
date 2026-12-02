@@ -154,6 +154,8 @@ export const CommitPushed = z.strictObject({
   ...fromGithub,
   count: z.number().int().min(1).max(999),
   branch: BranchLabel.optional(),
+  /** Rule 42: the first commit of a night (23:00 to 05:00 local time of the host), at most once per night. Absent otherwise. */
+  night: z.literal(true).optional(),
 });
 
 export const PrOpened = z.strictObject({

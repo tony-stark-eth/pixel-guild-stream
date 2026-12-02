@@ -25,7 +25,7 @@ const ids = (a: Announcement | null): string | null => (a ? a.id : null);
 
 describe("rule 39: the herald's lines", () => {
   it("has two short fixed lines for each occasion and a file name per variant", () => {
-    expect(HERALD_IDS).toHaveLength(8);
+    expect(HERALD_IDS).toHaveLength(9);
     for (const id of HERALD_IDS) {
       expect(LINES[id]).toHaveLength(2);
       for (const text of LINES[id]) {

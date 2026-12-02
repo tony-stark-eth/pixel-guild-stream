@@ -115,6 +115,10 @@ export const strings = {
   /** Result cards (rules 20, 21). The recap reuses `counters` for its labels. */
   card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far", chronicle: "Chronicle of the day", loot: "Bug demon slain", raid: "Daily raid complete" },
   /** Rule 33: ticker lines for the demon (the label comes from the config) and the pop over a viewer's blow. */
+  /** Rule 42: rare events (fixed templates; the label comes from the config). */
+  legendary: (label: string): string => `A legendary find · ${label}`,
+  streak: (count: number, label: string): string => `${count} green runs in a row · ${label}`,
+  nightShift: (label: string): string => `Night shift · ${label}`,
   /** Rule 37: the ritual (the label comes from the config). */
   ritualBegins: (label: string): string => `Ritual begins · ${label}`,
   /** Rule 33, "the demon grows": ticker lines at 30 min, 60 min and 180 min of red CI (label from the config). */

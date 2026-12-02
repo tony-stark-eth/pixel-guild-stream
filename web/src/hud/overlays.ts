@@ -3,7 +3,8 @@
  * name tags and speech bubbles. Pure in its arguments.
  */
 import { C } from "../art/palette.ts";
-import { PAUSE_SIGN, STATIONS, TOP_BAND, W } from "../layout.ts";
+import { PAUSE_SIGN, STATIONS, STREAK_BANNER, TOP_BAND, W } from "../layout.ts";
+import { STREAK_SECONDS } from "../view.ts";
 import type { ActorView, Ctx, DrawOverlays, StationId } from "../view.ts";
 import { X } from "../hall/colors.ts";
 import { FONT_PIXEL } from "./fonts.ts";
@@ -259,11 +260,33 @@ function drawLeader(ctx: Ctx, s: number, a: ActorView, p: TagPlacement): void {
   ctx.globalAlpha = a.alpha;
 }
 
+/** Rule 42: the number of green runs and the project label on the glory banner. */
+function drawStreakText(ctx: Ctx, s: number, streak: NonNullable<Parameters<DrawOverlays>[2]["streak"]>): void {
+  const b = STREAK_BANNER;
+  const rise = Math.min(1, streak.age / 0.8);
+  if (rise < 0.7) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, Math.max(0, (STREAK_SECONDS - streak.age) / 1.2));
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${Math.round(15 * s)}px ${FONT_PIXEL}`;
+  ctx.fillStyle = "#1a0a10";
+  ctx.fillText(String(streak.count), b.x * s + 1, (b.y + 22) * s + 1);
+  ctx.fillStyle = "#ffe9a0";
+  ctx.fillText(String(streak.count), b.x * s, (b.y + 22) * s);
+  ctx.font = `700 ${Math.round(5.6 * s)}px ${FONT_PIXEL}`;
+  const label = fitText(ctx, streak.label, (b.w - 4) * s);
+  ctx.fillStyle = "#f6dfb0";
+  ctx.fillText(label, b.x * s, (b.y + 38) * s);
+  ctx.restore();
+}
+
 export const drawOverlays: DrawOverlays = (ctx, actors, hall, scale) => {
   const s = scale;
   ctx.save();
   for (const id of Object.keys(STATIONS) as StationId[]) drawSign(ctx, s, id, hall.stations[id]?.overflow ?? 0);
   if (hall.pause) drawPauseText(ctx, s, hall.pause);
+  if (hall.streak) drawStreakText(ctx, s, hall.streak);
 
   // back to front, left to right; leads first; a tag that would cover another moves up
   // rule 30: a faded tag takes no room; a figure with a bubble always keeps its tag

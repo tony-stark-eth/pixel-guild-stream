@@ -27,7 +27,7 @@ import type {
   StationView,
   TickerLine,
 } from "../view.ts";
-import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, GESTURE_SECONDS, LOSE_SECONDS, QUEST_STRIKE_SECONDS, RELIGHT_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
+import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, GESTURE_SECONDS, LEGENDARY_LINES, LOSE_SECONDS, QUEST_STRIKE_SECONDS, RELIGHT_SECONDS, STREAK_RUNS, STREAK_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
 import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
@@ -132,6 +132,8 @@ const LEAP_SECONDS = 0.7;
 const LEAP_HEIGHT = 30;
 /** The demon bursts out of the cracking circle this long after the red result. */
 const LEAP_DELAY = 0.85;
+/** Rule 42: seconds the merge card of a legendary find waits for the chest. */
+const LEGENDARY_CARD_DELAY = 4.5;
 /** Rule 40: the board holds up to 4 quests, titles cut to 28 characters. Rule 41: apprentices wear off after 10 chat-quiet minutes (the core decides, we only draw). */
 const QUESTS_MAX = 4;
 const QUEST_TITLE_MAX = 28;
@@ -427,6 +429,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   const bosses = new Map<string, Boss>();
   /** Rule 40: the quest board: open PRs (newest first, at most 4); a merged one is struck off and removed after QUEST_STRIKE_SECONDS. */
   let quests: { project: string; number: number; title: string; commits: number; seal: "green" | "red" | "running" | "none"; struckAt?: number; closedAt?: number }[] = [];
+  /** Rule 42: green CI runs in a row per project (red resets; cancelled runs change nothing), and the banner that hangs after every fifth. */
+  const greenRun = new Map<string, number>();
+  let streak: { label: string; count: number; at: number } | null = null;
   /** Rule 41: the viewer apprentices by place. */
   const apprentices = new Map<number, { color: string; bornAt: number; gesture?: { kind: "sword" | "coin"; at: number; toX: number; toY: number } }>();
   const deedsOf = new Map<string, number>();
@@ -2076,6 +2081,11 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       }
       case "commit.pushed":
         counts.commits += e.count;
+        if (e.night) {
+          // rule 42: night shift: the owl lands, the moon rises larger
+          addEffect({ kind: "nightshift", age: 0 });
+          pushTicker(e.ts, strings.nightShift(bossLabel(e.project)), "plain", e.project);
+        }
         addEffect({ kind: "cart", age: 0, label: strings.cartCommits(e.count) });
         pushTicker(e.ts, strings.pushed(e.count, e.branch), "plain", e.project);
         commitJoke(e.project);
@@ -2105,11 +2115,24 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         }
         counts.prs++;
         trophies++;
-        addEffect({ kind: "chest", age: 0, label: strings.prLabel(e.number) });
-        cards.merged({ number: e.number, title: e.title, additions: e.additions, deletions: e.deletions, files: e.files }, who(e.project));
+        if ((e.additions ?? 0) + (e.deletions ?? 0) > LEGENDARY_LINES) {
+          // rule 42: a legendary find: a golden chest opens in the middle of the hall (instead of the plain chest at the gate)
+          addEffect({ kind: "legendary", age: 0 });
+          pushTicker(e.ts, strings.legendary(bossLabel(e.project)), "good", e.project);
+          requestCamera(() => null, { x: 320, y: 232 }, 2);
+        } else {
+          addEffect({ kind: "chest", age: 0, label: strings.prLabel(e.number) });
+          requestCamera(() => null, { x: PROPS.chest.x, y: PROPS.chest.y - 14 }); // rule 34
+        }
+        {
+          const info = { number: e.number, title: e.title, additions: e.additions, deletions: e.deletions, files: e.files };
+          const who_ = who(e.project);
+          // rule 42: the result card waits until the chest has had its moment
+          if ((e.additions ?? 0) + (e.deletions ?? 0) > LEGENDARY_LINES) later.push({ at: t + LEGENDARY_CARD_DELAY, run: () => cards.merged(info, who_) });
+          else cards.merged(info, who_);
+        }
         pushTicker(e.ts, strings.prMerged(e.number, e.title), "good", e.project);
         cheerAll(e.project);
-        requestCamera(() => null, { x: PROPS.chest.x, y: PROPS.chest.y - 14 }); // rule 34
         break;
       case "ci.started": {
         const sealed = questOf(e.project, e.pr);
@@ -2146,6 +2169,15 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       case "ci.finished": {
         const sealed = questOf(e.project, e.pr);
         if (sealed) sealed.seal = e.ok ? "green" : "red"; // rule 40
+        // rule 42: five green runs in a row in one project, no red between, hang a glory banner
+        if (e.ok) {
+          const n = (greenRun.get(e.project) ?? 0) + 1;
+          greenRun.set(e.project, n);
+          if (n % STREAK_RUNS === 0) {
+            streak = { label: bossLabel(e.project), count: n, at: t };
+            pushTicker(e.ts, strings.streak(n, bossLabel(e.project)), "good", e.project);
+          }
+        } else greenRun.set(e.project, 0);
         // rule 37: resolve the ritual of this run, then the demon (rule 33)
         const run = runs.get(e.project);
         let fromCircle = false;
@@ -2380,6 +2412,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         ...(pause === "closing" ? { dim: Math.min(1, Math.max(0, closeT) / DIM_SECONDS) } : {}),
         ...(gloom ? { gloom } : {}),
         ...(boardQuests.length > 0 ? { quests: boardQuests } : {}),
+        ...(streak && !blocked() && t - streak.at < STREAK_SECONDS ? { streak: { label: streak.label, count: streak.count, age: t - streak.at } } : {}),
         ...(relight !== undefined ? { relight } : {}),
       },
       actors: out,

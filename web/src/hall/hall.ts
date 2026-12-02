@@ -12,7 +12,8 @@
  * pure in (hall, t).
  */
 import { C } from "../art/palette.ts";
-import { CRITTERS, FLOOR_BOTTOM, FLOOR_TOP, H, PAUSE_SIGN, PROPS, STATIONS, TOP_BAND, W } from "../layout.ts";
+import { CRITTERS, FLOOR_BOTTOM, STREAK_BANNER, FLOOR_TOP, H, PAUSE_SIGN, PROPS, STATIONS, TOP_BAND, W } from "../layout.ts";
+import { STREAK_SECONDS } from "../view.ts";
 import type { Ctx, DrawHall } from "../view.ts";
 import { X } from "./colors.ts";
 
@@ -2271,6 +2272,35 @@ function paintFloorCandle(ctx: Ctx, t: number, out: ReadonlySet<number>): void {
   if (!out.has(4)) flames(ctx, c.x, c.y - 1, 2, 4, t, 171);
 }
 
+/** Rule 42: the glory banner of a streak of green CI runs. The number and the label are text (hud/overlays.ts). */
+function paintStreakBanner(ctx: Ctx, hall: Parameters<DrawHall>[1], t: number): void {
+  const s = hall.streak;
+  if (!s) return;
+  const b = STREAK_BANNER;
+  const rise = clamp01(s.age / 0.8);
+  const fadeOut = clamp01((STREAK_SECONDS - s.age) / 1.2);
+  const len = Math.round(b.h * rise * rise * (3 - 2 * rise));
+  if (len < 3) return;
+  const sway = Math.round(Math.sin(t * 1.6) * 1);
+  const x0 = b.x - b.w / 2 + sway;
+  ctx.save();
+  ctx.globalAlpha = fadeOut;
+  px(ctx, b.x - b.w / 2 - 3, b.y, b.w + 6, 2, "#6a4a22"); // the rod
+  px(ctx, x0, b.y + 2, b.w, len, "#a82838");
+  px(ctx, x0, b.y + 2, 2, len, "#6a1424");
+  px(ctx, x0 + b.w - 2, b.y + 2, 2, len, "#6a1424");
+  px(ctx, x0 + 3, b.y + 4, b.w - 6, 1, "#f0c040");
+  if (len > 20) px(ctx, x0 + 3, b.y + len - 6, b.w - 6, 1, "#f0c040");
+  // the swallow-tail end
+  for (let k = 0; k < 6; k++) px(ctx, x0 + (k < 3 ? k : b.w - 1 - (k - 3)), b.y + 2 + len - 1 - (k % 3), 1, 1, "#6a1424");
+  px(ctx, b.x - 1 + sway, b.y + 2 + len - 7, 3, 3, "#1a0a10");
+  // a gold glint runs down it
+  const g = frac(t * 0.6) * len;
+  px(ctx, x0 + 3, b.y + 2 + g, b.w - 6, 1, "#ffe9a0");
+  ctx.restore();
+  glow(ctx, b.x, b.y + 30, 40, "#f0c040", 0.12 * rise * fadeOut);
+}
+
 /** Rule 33: a warm band of light sweeps across the hall when a long-standing demon is slain. */
 function paintRelight(ctx: Ctx, p: number): void {
   const centre = -60 + (W + 120) * clamp01(p);
@@ -2293,6 +2323,7 @@ export const drawHallFront: DrawHall = (ctx, hall, t) => {
   paintFloorCandle(ctx, t, candlesOut(hall));
   paintLight(ctx, hall, t);
   if (hall.relight !== undefined) paintRelight(ctx, hall.relight);
+  paintStreakBanner(ctx, hall, t);
   paintDust(ctx, t, hall.idle, night);
   paintFlyers(ctx, t, night);
   if (frameShine.length > 0) {
