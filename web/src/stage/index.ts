@@ -440,8 +440,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let relightAt = -1;
   /** Blows in the air: they land (and take HP) at `at`. Cleared with the hall. */
   let later: { at: number; run: () => void }[] = [];
-  /** Rule 37: workflow runs that began (oldest first; the newest is shown), bets per project, and the result being played. */
-  const runs = new Map<string, { startedAt: number; total: number; done: number }>();
+  /** Rule 37: workflow runs that began (oldest first; the first one started is shown, the others wait), bets per project, and the result being played. */
+  const runs = new Map<string, { project: string; startedAt: number; total: number; done: number }>();
+  /** Rule 37: runs are paired by run id (`project#run`); an event without one falls back to the project, as before. */
+  const runKey = (project: string, run?: number): string => (run === undefined ? project : `${project}#${run}`);
   const tallies = new Map<string, { green: number; red: number }>();
   let finishing: { state: "win" | "lose" | "cancel"; at: number; elapsed: number; done: number; total: number; green: number; red: number } | null = null;
   let lastAgentFx = -Infinity;
@@ -1695,7 +1697,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     ]);
   }
 
-  /** The ritual the frame shows: the result being played, else the newest run. */
+  /** The ritual the frame shows: the result being played, else the run that started first. */
   function ritualView(): RitualView | undefined {
     if (blocked()) return undefined;
     const base = { x: RITUAL_AT.x, y: RITUAL_AT.y };
@@ -1703,10 +1705,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       return { ...base, state: finishing.state, age: t - finishing.at, elapsed: finishing.elapsed, done: finishing.done, total: finishing.total, green: finishing.green, red: finishing.red, queued: runs.size };
     }
     const ids = [...runs.keys()];
-    const id = ids[ids.length - 1];
+    const id = ids[0]; // the first started run is shown; the others wait as marks
     if (id === undefined) return undefined;
-    const r = runs.get(id) as { startedAt: number; total: number; done: number };
-    const tally = tallies.get(id) ?? { green: 0, red: 0 };
+    const r = runs.get(id) as { project: string; startedAt: number; total: number; done: number };
+    const tally = tallies.get(r.project) ?? { green: 0, red: 0 };
     return { ...base, state: "run", age: t - r.startedAt, elapsed: t - r.startedAt, done: r.done, total: r.total, green: tally.green, red: tally.red, queued: ids.length - 1 };
   }
 
@@ -2137,29 +2139,33 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       case "ci.started": {
         const sealed = questOf(e.project, e.pr);
         if (sealed) sealed.seal = "running"; // rule 40
-        // rule 37: the ritual begins; a new run of the same project replaces its old one
-        runs.delete(e.project);
-        runs.set(e.project, { startedAt: t, total: e.total ?? 0, done: 0 });
+        // rule 37: the ritual begins; a repeated start of the same run only starts it over
+        const key = runKey(e.project, e.run);
+        runs.delete(key);
+        runs.set(key, { project: e.project, startedAt: t, total: e.total ?? 0, done: 0 });
         pushTicker(e.ts, strings.ritualBegins(bossLabel(e.project)), "plain", e.project);
         summon(e.project);
         break;
       }
       case "ci.progress": {
-        const r = runs.get(e.project) ?? { startedAt: t, total: 0, done: 0 };
+        // only the run it belongs to moves its runes (another workflow of the project leaves this circle alone)
+        const key = runKey(e.project, e.run);
+        const r = runs.get(key) ?? { project: e.project, startedAt: t, total: 0, done: 0 };
         r.total = e.total;
         r.done = Math.min(e.done, e.total);
-        if (!runs.has(e.project)) runs.set(e.project, r);
+        if (!runs.has(key)) runs.set(key, r);
         break;
       }
       case "ci.cancelled": {
         // rule 37: the run ended without a result; the circle goes out quietly (no demon, no cheer, no ticker)
-        const run = runs.get(e.project);
+        const key = runKey(e.project, e.run);
+        const run = runs.get(key);
         if (!run) break;
         const ids = [...runs.keys()];
-        const shown = ids[ids.length - 1] === e.project && !finishing;
+        const shown = ids[0] === key && !finishing;
         const tally = tallies.get(e.project) ?? { green: 0, red: 0 };
-        runs.delete(e.project);
-        tallies.delete(e.project);
+        runs.delete(key);
+        if (![...runs.values()].some((o) => o.project === e.project)) tallies.delete(e.project);
         if (shown) finishing = { state: "cancel", at: t, elapsed: t - run.startedAt, done: run.done, total: run.total, green: tally.green, red: tally.red };
         break;
       }
@@ -2179,14 +2185,16 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
           }
         } else greenRun.set(e.project, 0);
         // rule 37: resolve the ritual of this run, then the demon (rule 33)
-        const run = runs.get(e.project);
+        // a result ends only the circle of its own run: a green run of another branch or workflow does not
+        const key = runKey(e.project, e.run);
+        const run = runs.get(key);
         let fromCircle = false;
         if (run) {
           const ids = [...runs.keys()];
-          const shown = ids[ids.length - 1] === e.project && !finishing;
+          const shown = ids[0] === key && !finishing;
           const tally = tallies.get(e.project) ?? { green: 0, red: 0 };
-          runs.delete(e.project);
-          tallies.delete(e.project);
+          runs.delete(key);
+          if (![...runs.values()].some((o) => o.project === e.project)) tallies.delete(e.project);
           if (shown) {
             finishing = { state: e.ok ? "win" : "lose", at: t, elapsed: t - run.startedAt, done: e.ok ? run.total : run.done, total: run.total, green: tally.green, red: tally.red };
             fromCircle = !e.ok;

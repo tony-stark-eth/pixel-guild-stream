@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { StreamEvent } from "../../src/events.ts";
-import { History, countHistory, formatHistory, localDay } from "../../src/history/history.ts";
+import { History, countHistory, formatHistory, localDay, parseHistoryLine } from "../../src/history/history.ts";
 import { StreamConfig } from "../../src/config/schema.ts";
 import { tmp } from "../config/helpers.ts";
 
@@ -43,7 +43,7 @@ describe("History", () => {
     expect(h.rejected).toBe(5);
     const l = lines("2026-12-02");
     expect(l).toHaveLength(1);
-    for (const x of l) expect(StreamEvent.safeParse(JSON.parse(x)).success).toBe(true);
+    for (const x of l) expect(parseHistoryLine(x)).not.toBeNull(); // valid once `shown` is taken off
     expect(fs.readFileSync(path.join(hdir(), "2026-12-02.ndjson"), "utf8")).not.toContain("SECRET");
   });
   it("starts a new file at local midnight", () => {
@@ -70,6 +70,32 @@ describe("History", () => {
     expect(fs.existsSync(hdir())).toBe(false);
     h.stop();
     expect(lines("2026-12-02")).toHaveLength(1);
+  });
+});
+
+describe("History screen time", () => {
+  it("every line carries `shown`, the time the gate gave the event to the sinks, which is not the event's own ts", () => {
+    const h = make();
+    t.now = new Date(2026, 11, 2, 10, 0, 5).getTime();
+    h.handle({ type: "viewer.cheered", ts: 1 }); // happened long before, shown now
+    t.now += 30_000;
+    h.handle({ type: "viewer.attacked", ts: 1 });
+    h.stop();
+    const rows = lines("2026-12-02").map((x) => JSON.parse(x));
+    expect(rows[0]).toMatchObject({ type: "viewer.cheered", ts: 1, shown: new Date(2026, 11, 2, 10, 0, 5).getTime() });
+    expect(rows[1].shown - rows[0].shown).toBe(30_000);
+    expect(rows[0].shown).not.toBe(rows[0].ts);
+  });
+
+  it("parseHistoryLine gives the event exactly as the renderer got it plus the screen time; old lines without it still read", () => {
+    const e = { type: "pr.merged", ts: 5, project: "demo", number: 3 };
+    expect(parseHistoryLine(JSON.stringify({ ...e, shown: 99 }))).toEqual({ event: e, shown: 99 });
+    expect(parseHistoryLine(JSON.stringify(e))).toEqual({ event: e });
+    expect(StreamEvent.safeParse(parseHistoryLine(JSON.stringify({ ...e, shown: 99 }))?.event).success).toBe(true);
+    expect(parseHistoryLine(JSON.stringify({ ...e, shown: "later" }))).toEqual({ event: e });
+    for (const bad of ["not json", "[]", "null", JSON.stringify({ type: "nonsense", ts: 1 }), JSON.stringify({ ...e, extra: 1, shown: 1 })]) {
+      expect(parseHistoryLine(bad), bad).toBeNull();
+    }
   });
 });
 

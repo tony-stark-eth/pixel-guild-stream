@@ -198,7 +198,9 @@ chat:
 Client gesendeten Snapshot als eine JSON-Zeile nach `<state_dir>/history/YYYY-MM-DD.ndjson`
 (lokales Datum; Ordner 0700, Dateien 0600). Gespeichert wird genau das, was der Renderer
 bekommt, und nur, was gegen das `StreamEvent`-Schema gültig ist. Zeilen werden höchstens eine
-Sekunde gepuffert und beim sauberen Stopp geschrieben. Dateien älter als `history.keep_days`
+Sekunde gepuffert und beim sauberen Stopp geschrieben. Jede Zeile trägt zusätzlich `shown`, die Bildschirmzeit
+(Epoch-Millisekunden, zu denen das Gate das Ereignis an die Senken gab; nicht `ts`); `parseHistoryLine` liest
+Ereignis und `shown` getrennt. Dateien älter als `history.keep_days`
 (Standard 7) werden gelöscht. `ccstream history [YYYY-MM-DD]` zählt die Ereignisse je Typ.
 
 ```yaml

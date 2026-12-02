@@ -109,7 +109,7 @@ describe("GithubPoller", () => {
       { type: "pr.merged", ts: s.time.t, project: "demo", number: 1, title: "old", additions: 10, deletions: 2, files: 3 },
       { type: "pr.opened", ts: s.time.t, project: "demo", number: 2, title: "New thing" },
       { type: "commit.pushed", ts: s.time.t, project: "demo", count: 2, branch: "main" },
-      { type: "ci.finished", ts: s.time.t, project: "demo", ok: false, branch: "feat/x", pr: 2 },
+      { type: "ci.finished", ts: s.time.t, project: "demo", run: 9, ok: false, branch: "feat/x", pr: 2 },
     ]);
     expect([...s.poller.get("demo")!]).toEqual(["new.ts"]);
   });
@@ -133,7 +133,7 @@ describe("GithubPoller", () => {
     w.runs = [{ id: 7, status: "completed", conclusion: "success", head_branch: "main" }];
     await s.poller.pollOnce();
     s.poller.stop();
-    expect(s.events).toEqual([{ type: "ci.finished", ts: s.time.t, project: "demo", ok: true, branch: "main" }]);
+    expect(s.events).toEqual([{ type: "ci.finished", ts: s.time.t, project: "demo", run: 7, ok: true, branch: "main" }]);
   });
 
   it("ritual: ci.started for a new run, ci.progress only when done changes, never on the first poll", async () => {
@@ -149,8 +149,8 @@ describe("GithubPoller", () => {
     s.time.t += 10;
     await s.poller.pollOnce();
     expect(s.events).toEqual([
-      { type: "ci.started", ts: s.time.t, project: "demo", total: 3, branch: "feat/x", pr: 4 },
-      { type: "ci.progress", ts: s.time.t, project: "demo", done: 1, total: 3 },
+      { type: "ci.started", ts: s.time.t, project: "demo", run: 9, total: 3, branch: "feat/x", pr: 4 },
+      { type: "ci.progress", ts: s.time.t, project: "demo", run: 9, done: 1, total: 3 },
     ]);
     // same count: nothing; one more finished: progress
     s.events.length = 0;
@@ -161,7 +161,7 @@ describe("GithubPoller", () => {
     w.jobs = [{ status: "completed" }, { status: "completed" }, { status: "queued" }];
     s.time.t += 10;
     await s.poller.pollOnce();
-    expect(s.events).toEqual([{ type: "ci.progress", ts: s.time.t, project: "demo", done: 2, total: 3 }]);
+    expect(s.events).toEqual([{ type: "ci.progress", ts: s.time.t, project: "demo", run: 9, done: 2, total: 3 }]);
     // the baseline run never produced progress, and it asks the jobs of the new run only
     expect(s.calls.filter((c) => c.url.includes("/runs/3/jobs"))).toHaveLength(0);
     s.events.length = 0;
@@ -169,7 +169,7 @@ describe("GithubPoller", () => {
     s.time.t += 10;
     await s.poller.pollOnce();
     s.poller.stop();
-    expect(s.events).toEqual([{ type: "ci.finished", ts: s.time.t, project: "demo", ok: false, branch: "feat/x", pr: 4 }]);
+    expect(s.events).toEqual([{ type: "ci.finished", ts: s.time.t, project: "demo", run: 9, ok: false, branch: "feat/x", pr: 4 }]);
   });
 
   it("ritual: a queued run starts without total and gets progress once its jobs exist", async () => {
@@ -179,7 +179,7 @@ describe("GithubPoller", () => {
     w.runs = [{ id: 2, status: "queued", conclusion: null, head_branch: "main", updated_at: new Date(s.time.t + 1).toISOString() }];
     s.time.t += 10;
     await s.poller.pollOnce();
-    expect(s.events).toEqual([{ type: "ci.started", ts: s.time.t, project: "demo", branch: "main" }]);
+    expect(s.events).toEqual([{ type: "ci.started", ts: s.time.t, project: "demo", run: 2, branch: "main" }]);
     expect(s.calls.some((c) => c.url.includes("/jobs"))).toBe(false);
     s.events.length = 0;
     w.runs = [{ id: 2, status: "in_progress", conclusion: null, head_branch: "main", updated_at: new Date(s.time.t + 1).toISOString() }];
@@ -187,7 +187,7 @@ describe("GithubPoller", () => {
     s.time.t += 10;
     await s.poller.pollOnce();
     s.poller.stop();
-    expect(s.events).toEqual([{ type: "ci.progress", ts: s.time.t, project: "demo", done: 0, total: 2 }]);
+    expect(s.events).toEqual([{ type: "ci.progress", ts: s.time.t, project: "demo", run: 2, done: 0, total: 2 }]);
   });
 
   it("ritual: a started run that ends cancelled or skipped sends ci.cancelled; a run never announced sends nothing", async () => {
@@ -202,7 +202,7 @@ describe("GithubPoller", () => {
       w.runs = [{ id: 4, status: "completed", conclusion, head_branch: "main" }];
       await s.poller.pollOnce();
       s.poller.stop();
-      expect(s.events).toEqual([{ type: "ci.cancelled", ts: s.time.t, project: "demo" }]);
+      expect(s.events).toEqual([{ type: "ci.cancelled", ts: s.time.t, project: "demo", run: 4 }]);
     }
     const { w, routes } = world();
     w.runs = [{ id: 8, status: "in_progress", conclusion: null, head_branch: "main" }];
@@ -365,7 +365,7 @@ describe("GithubPoller", () => {
     s.poller.stop();
     expect(s.events).toEqual([
       { type: "pr.opened", ts: s.time.t, project: "demo", number: 3 },
-      { type: "ci.finished", ts: s.time.t, project: "demo", ok: true },
+      { type: "ci.finished", ts: s.time.t, project: "demo", run: 1, ok: true },
     ]);
   });
 

@@ -126,16 +126,85 @@ describe("rule 37: the CI ritual", () => {
     expect(st.view().ritual).toBeUndefined();
   });
 
-  it("several runs: one circle for the newest, the others are marks", () => {
+  it("several runs of different projects: one circle for the one that started first, the others wait as marks", () => {
     const st = createStage({ shared: true });
     st.setLink("live");
     st.apply({ type: "snapshot", ts: T0, paused: false, projects: ["a", "b"].map((id) => ({ id, label: id.toUpperCase(), theme: "forge", goals: [] })), sessions: [] });
     st.apply({ type: "ci.started", ts: T0, project: "a", total: 3 });
     run(st, 1);
     st.apply({ type: "ci.started", ts: T0, project: "b", total: 5 });
-    expect(st.view().ritual).toMatchObject({ total: 5, queued: 1 });
-    st.apply({ type: "ci.finished", ts: T0, project: "a", ok: true }); // the queued one resolves quietly
-    expect(st.view().ritual).toMatchObject({ state: "run", total: 5, queued: 0 });
+    expect(st.view().ritual).toMatchObject({ total: 3, queued: 1 });
+    st.apply({ type: "ci.finished", ts: T0, project: "b", ok: true }); // the waiting one resolves quietly
+    expect(st.view().ritual).toMatchObject({ state: "run", total: 3, queued: 0 });
+  });
+
+  describe("runs are paired by run id, not by project", () => {
+    const startedRun = (r: number, total?: number): StreamEvent => ({ type: "ci.started", ts: T0, project: P, run: r, ...(total ? { total } : {}) }) as StreamEvent;
+    const progressRun = (r: number, done: number, total: number): StreamEvent => ({ type: "ci.progress", ts: T0, project: P, run: r, done, total });
+    const finishedRun = (r: number, ok: boolean): StreamEvent => ({ type: "ci.finished", ts: T0, project: P, run: r, ok });
+    const cancelledRun = (r: number): StreamEvent => ({ type: "ci.cancelled", ts: T0, project: P, run: r });
+
+    it("a green run of another branch does not end the circle of a running one", () => {
+      const st = mk();
+      st.apply(startedRun(101, 2)); // a branch
+      run(st, 1);
+      st.apply(finishedRun(555, true)); // main finished green: no circle of its own
+      expect(st.view().ritual).toMatchObject({ state: "run", total: 2 });
+      st.apply(finishedRun(101, true));
+      expect(st.view().ritual).toMatchObject({ state: "win" });
+    });
+
+    it("progress of another workflow does not move the runes of this circle", () => {
+      const st = mk();
+      st.apply(startedRun(101, 2));
+      st.apply(progressRun(101, 1, 2));
+      st.apply(progressRun(202, 6, 8)); // another workflow of the same project, never announced
+      const r = st.view().ritual;
+      expect(r).toMatchObject({ done: 1, total: 2 });
+    });
+
+    it("two runs at once: the first started is shown, the second waits; when the first ends the second takes over", () => {
+      const st = mk();
+      st.apply(startedRun(101, 2));
+      run(st, 2);
+      st.apply(startedRun(202, 5));
+      st.apply(progressRun(202, 3, 5));
+      expect(st.view().ritual).toMatchObject({ state: "run", total: 2, done: 0, queued: 1 });
+      st.apply(finishedRun(202, true)); // the waiting run ends first: quietly
+      expect(st.view().ritual).toMatchObject({ state: "run", total: 2, queued: 0 });
+      st.apply(startedRun(303, 4));
+      st.apply(finishedRun(101, false)); // the shown one breaks: the circle cracks, the demon comes
+      expect(st.view().ritual).toMatchObject({ state: "lose" });
+      run(st, LOSE_SECONDS + 0.1);
+      expect(st.view().ritual).toMatchObject({ state: "run", total: 4 }); // the third run takes over
+    });
+
+    it("a cancelled run ends only its own circle", () => {
+      const st = mk();
+      st.apply(startedRun(101, 2));
+      st.apply(startedRun(202, 3));
+      st.apply(cancelledRun(202));
+      expect(st.view().ritual).toMatchObject({ state: "run", total: 2, queued: 0 });
+      st.apply(cancelledRun(101));
+      expect(st.view().ritual).toMatchObject({ state: "cancel" });
+    });
+
+    it("the result of a run without a circle still brings or slays the demon of the project (rule 33)", () => {
+      const st = mk();
+      st.apply(startedRun(101, 2));
+      st.apply(finishedRun(555, false));
+      expect(st.view().bosses?.[0]?.state).toBe("arrive");
+      expect(st.view().ritual).toMatchObject({ state: "run" }); // and the circle is still there
+    });
+
+    it("events without a run id still pair by project, as before", () => {
+      const st = mk();
+      st.apply(started({ total: 2 }));
+      st.apply(progress(1, 2));
+      expect(st.view().ritual).toMatchObject({ done: 1, total: 2 });
+      st.apply(finished(true));
+      expect(st.view().ritual).toMatchObject({ state: "win" });
+    });
   });
 
   it("is hidden while the hall is paused, and a run that never ends is dropped", () => {
@@ -160,6 +229,24 @@ describe("rule 37: the CI ritual", () => {
       return JSON.stringify(st.view());
     };
     expect(frames()).toBe(frames());
+  });
+});
+
+describe("rule 37: the run id in the contract", () => {
+  it("the four CI events take an optional positive run id, and still parse without one", () => {
+    const base = { ts: 1, project: "demo" };
+    const evs = [
+      { type: "ci.started", ...base },
+      { type: "ci.progress", ...base, done: 1, total: 2 },
+      { type: "ci.finished", ...base, ok: true },
+      { type: "ci.cancelled", ...base },
+    ];
+    for (const e of evs) {
+      expect(StreamEvent.safeParse(e).success, e.type).toBe(true);
+      expect(StreamEvent.safeParse({ ...e, run: 28_913_450_321 }).success, e.type).toBe(true);
+      expect(StreamEvent.safeParse({ ...e, run: 0 }).success, e.type).toBe(false);
+      expect(StreamEvent.safeParse({ ...e, run: "7" }).success, e.type).toBe(false);
+    }
   });
 });
 

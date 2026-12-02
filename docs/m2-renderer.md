@@ -691,8 +691,14 @@ Anlass: Jeder Push soll spannend sein, solange die CI läuft: Ausgang offen, Gr�
 - **Waage:** Links neben dem Kreis (etwa 1,5 mal so groß wie zuerst) stehen zwei Schalen mit Münzstapeln (grün links, rot rechts, bis
   zu fünf Münzen) und kleinen Ziffern (die Zahlen aus `bet.tally`); der Balken neigt sich zur
   schwereren Seite. Wetten, die vor `ci.started` eintreffen, zählen mit.
-- **Mehrere Läufe:** Ein Kreis zeigt den neuesten Lauf; andere warten als kleine Runenmarken
-  (höchstens fünf) unter dem Kreis. Das Ergebnis eines wartenden Laufs löst nur still auf.
+- **Paarung nach Lauf:** `ci.started`, `ci.progress`, `ci.finished` und `ci.cancelled` tragen optional `run`
+  (die GitHub-Run-Id; der Poller setzt sie immer). Der Stage paart nach `<Projekt>#<run>`: das Ergebnis eines
+  Laufs beendet nur seinen eigenen Kreis (ein grünes main beendet nicht den Kreis eines Branches), und
+  `ci.progress` eines anderen Workflows bewegt die Runen nicht. Ereignisse ohne `run` paaren wie früher
+  nach Projekt. Der Dämon der Regel 33 und die Serie der Regel 42 bleiben Sache des Projekts.
+- **Mehrere Läufe:** Ein Kreis zeigt den Lauf, der zuerst gestartet ist; andere warten als kleine Runenmarken
+  (höchstens fünf) unter dem Kreis. Das Ergebnis eines wartenden Laufs löst nur still auf; endet der erste,
+  übernimmt der nächste.
 - **Grün:** Lichtsäule (steigt in 0,35 s, hält, dünnt aus), goldener Schein, aufsteigende
   Funken, der Kreis verblasst (2,4 s, `WIN_SECONDS`); dazu wie bisher Jubel und Fanfare, bei
   einem Dämon Regel 33.

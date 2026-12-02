@@ -294,17 +294,17 @@ export function demoSource(seed: number): EventSource {
         send({ type: "pr.opened", ts: ts(), project: ctx.project, number, title: rng.pick(TITLES) });
         // rule 37: the ritual while CI runs: jobs finish one by one, bets come in (fixed times, no randomness)
         const project = ctx.project;
-        at(1, () => send({ type: "ci.started", ts: ts(), project, total: 4, branch: "feature/demo-tree", pr: number }));
+        at(1, () => send({ type: "ci.started", ts: ts(), project, run: number, total: 4, branch: "feature/demo-tree", pr: number }));
         for (const [after, commits] of [[6, 2], [19, 3]] as const) at(after, () => send({ type: "quest.commits", ts: ts(), project, number, commits }));
         for (const [after, done] of [[8, 1], [15, 2], [23, 3]] as const) {
-          at(after, () => send({ type: "ci.progress", ts: ts(), project, done, total: 4 }));
+          at(after, () => send({ type: "ci.progress", ts: ts(), project, run: number, done, total: 4 }));
         }
         for (const [after, green, red] of [[3, 2, 0], [6, 3, 1], [11, 5, 1], [17, 7, 2], [22, 8, 3]] as const) {
           at(after, () => send({ type: "bet.tally", ts: ts(), project, green, red }));
         }
         at(30, () => {
           const ok = rng.chance(0.85);
-          send({ type: "ci.finished", ts: ts(), project: ctx.project, ok, branch: "feature/demo-tree", pr: number });
+          send({ type: "ci.finished", ts: ts(), project: ctx.project, run: number, ok, branch: "feature/demo-tree", pr: number });
           if (ok) {
             at(25, () => {
               send({ type: "pr.merged", ts: ts(), project: ctx.project, number, title: rng.pick(TITLES) });
