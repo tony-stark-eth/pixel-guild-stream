@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { NO_LIGATURE_SPACING, noLigatures } from "../../web/src/hud/fonts.ts";
+import { NO_LIGATURE_SPACING, noLigatures } from "../../web/src/hud/ligatures.ts";
 
 describe("no ligatures in canvas text", () => {
   it("noLigatures sets a letter spacing other than zero and the speed text rendering, and returns the same context", () => {
