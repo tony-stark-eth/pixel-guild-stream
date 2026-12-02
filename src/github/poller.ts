@@ -17,6 +17,15 @@ type Json = Record<string, unknown>;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const API = "https://api.github.com";
 
+/** Per workflow run: finished already, the ritual was announced, the last `done` count sent. */
+interface RunState {
+  done: boolean;
+  started: boolean;
+  sent: number | null;
+  /** Last status seen in the run list. */
+  status: string;
+}
+
 interface Tracked {
   id: string;
   repo: string;
@@ -28,7 +37,7 @@ interface Tracked {
   prsReady: boolean;
   lastSha: string | null;
   commitsReady: boolean;
-  runs: Map<number, boolean>;
+    runs: Map<number, RunState>;
   runsReady: boolean;
   baseline: number;
 }
@@ -270,20 +279,59 @@ export class GithubPoller implements TrackedFiles {
     await this.#refreshFiles(p);
   }
 
+  /** Job counts of a run in progress, or null. Only asked when the run list changed (an unchanged list returns earlier). */
+  async #jobs(p: Tracked, id: number): Promise<{ done: number; total: number } | null> {
+    const r = await this.#request(`/repos/${p.repo}/actions/runs/${id}/jobs?per_page=100`, false);
+    if (r === null || r === "unchanged" || r.status !== 200) return null;
+    const jobs = arr(obj(r.body)?.jobs);
+    const total = Math.min(50, jobs.length);
+    if (total < 1) return null;
+    return { total, done: Math.min(total, jobs.filter((j) => j.status === "completed").length) };
+  }
+
   async #actions(p: Tracked): Promise<void> {
     const r = await this.#request(`/repos/${p.repo}/actions/runs?per_page=20`);
-    if (r === null || r === "unchanged" || r.status !== 200) return;
+    if (r === null || r === "unchanged") {
+      // The list did not change, but the jobs of a running workflow can: ask them anyway (rule 37).
+      if (r === "unchanged") await this.#progress(p);
+      return;
+    }
+    if (r.status !== 200) return;
     const first = !p.runsReady;
     p.runsReady = true;
     for (const run of arr(obj(r.body)?.workflow_runs).reverse()) {
       const id = posInt(run.id);
       if (id === undefined) continue;
       const done = run.status === "completed";
-      const prevDone = p.runs.get(id);
-      p.runs.set(id, done || prevDone === true);
+      const prev = p.runs.get(id);
+      const prevDone = prev?.done;
+      const state: RunState = { done: done || prevDone === true, started: prev?.started ?? false, sent: prev?.sent ?? null, status: str(run.status) ?? "" };
+      p.runs.set(id, state);
+      if (!first && !done && !state.done && prev === undefined && Date.parse(str(run.updated_at) ?? "") > p.baseline) {
+        // a new run after the baseline: the ritual begins (rule 37)
+        state.started = true;
+        const jobs = run.status === "in_progress" ? await this.#jobs(p, id) : null;
+        const branch = BranchLabel.safeParse(run.head_branch);
+        const pr = posInt(arr(run.pull_requests)[0]?.number);
+        this.#out({
+          type: "ci.started",
+          ts: this.#now(),
+          project: p.id,
+          ...(jobs ? { total: jobs.total } : {}),
+          ...(branch.success ? { branch: branch.data } : {}),
+          ...(pr ? { pr } : {}),
+        });
+        if (jobs && jobs.done > 0) {
+          state.sent = jobs.done;
+          this.#out({ type: "ci.progress", ts: this.#now(), project: p.id, done: jobs.done, total: jobs.total });
+        }
+      }
       if (first || !done || prevDone === true) continue;
       if (prevDone === undefined && !(Date.parse(str(run.updated_at) ?? "") > p.baseline)) continue;
-      if (run.conclusion === "cancelled" || run.conclusion === "skipped") continue;
+      if (run.conclusion === "cancelled" || run.conclusion === "skipped") {
+        if (state.started) this.#out({ type: "ci.cancelled", ts: this.#now(), project: p.id });
+        continue;
+      }
       const branch = BranchLabel.safeParse(run.head_branch);
       const pr = posInt(arr(run.pull_requests)[0]?.number);
       this.#out({
@@ -294,6 +342,19 @@ export class GithubPoller implements TrackedFiles {
         ...(branch.success ? { branch: branch.data } : {}),
         ...(pr ? { pr } : {}),
       });
+    }
+    await this.#progress(p);
+  }
+
+  /** Jobs of announced, unfinished runs in progress, every cycle, at most 3 runs (the newest) per project. */
+  async #progress(p: Tracked): Promise<void> {
+    const open = [...p.runs].filter(([, s]) => s.started && !s.done && s.status === "in_progress").slice(-3);
+    for (const [id, state] of open) {
+      const jobs = await this.#jobs(p, id);
+      if (jobs && jobs.done !== state.sent) {
+        state.sent = jobs.done;
+        this.#out({ type: "ci.progress", ts: this.#now(), project: p.id, done: jobs.done, total: jobs.total });
+      }
     }
   }
 }

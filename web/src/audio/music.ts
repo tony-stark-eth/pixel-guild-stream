@@ -99,6 +99,8 @@ export function createMusicBed(ctx: Ctx, out: AudioNode, seed: number): MusicBed
   fluteBus.connect(filter("lowpass", 3200)).connect(mix);
   const drumBus = gain(0.8, mix);
   const stingBus = gain(1.2, out);
+  // Rule 37: the heartbeat of a running ritual sits under the bed (it is ducked with it).
+  const tensionBus = gain(0.9, mix);
 
   // ── voices ────────────────────────────────────────────────────────────────
 
@@ -227,6 +229,7 @@ export function createMusicBed(ctx: Ctx, out: AudioNode, seed: number): MusicBed
   // ── scheduling ────────────────────────────────────────────────────────────
 
   let until = -1;
+  let beatAt = -1;
   let appliedLevel = -1;
   let appliedFade = -1;
 
@@ -239,7 +242,21 @@ export function createMusicBed(ctx: Ctx, out: AudioNode, seed: number): MusicBed
     }
     if (d.variant === null) {
       until = -1;
+      beatAt = -1;
       return;
+    }
+    // Rule 37: a double thump whose gap shrinks and whose weight grows with the tension.
+    const tension = d.tension ?? 0;
+    if (tension <= 0) beatAt = -1;
+    else {
+      if (beatAt < 0) beatAt = now + 0.1;
+      if (beatAt < now) beatAt = now + 0.05;
+      while (beatAt < now + AHEAD) {
+        const w = 0.18 + 0.4 * tension;
+        sine(beatAt, 95, 48, w, 0.22, tensionBus);
+        sine(beatAt + 0.17, 85, 44, w * 0.7, 0.2, tensionBus);
+        beatAt += 1.15 - 0.6 * tension;
+      }
     }
     if (until < 0) until = now + 0.15;
     if (until < now) until = now + 0.05;

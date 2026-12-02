@@ -188,7 +188,7 @@ export class Coins {
    * `ok`: the bet was taken (or changed); `first`: it is this viewer's first
    * bet in that window; `none`: no window takes bets; `poor`: not enough coins.
    */
-  bet(id: string, login: string, side: Side): "none" | "poor" | { first: boolean; green: number; red: number } {
+  bet(id: string, login: string, side: Side): "none" | "poor" | { first: boolean; green: number; red: number; project: string } {
     const w = this.#bettable();
     if (!w) return "none";
     const first = !w.bets.has(id);
@@ -197,7 +197,7 @@ export class Coins {
     this.#account(id, login);
     let green = 0;
     for (const s of w.bets.values()) if (s === "green") green++;
-    return { first, green, red: w.bets.size - green };
+    return { first, green, red: w.bets.size - green, project: w.project };
   }
 
   /** Balance minus the stakes held in open windows. */

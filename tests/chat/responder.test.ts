@@ -332,3 +332,33 @@ describe("present chatters", () => {
     expect(s.said).toEqual([]);
   });
 });
+
+describe("Responder bet.tally hook", () => {
+  it("reports counts and the project for every bet that lands, never a name", () => {
+    const tallies: unknown[][] = [];
+    const said: string[] = [];
+    let result: "none" | "poor" | { first: boolean; green: number; red: number; project: string } = { first: true, green: 1, red: 0, project: "demo" };
+    const t = { now: 1_000_000 };
+    const r = new Responder({
+      allow: ["bet"],
+      herald: { say: (m) => void said.push(m), currentProject: null, lastPrLine: null },
+      isPaused: () => false,
+      cheer: () => {},
+      attack: () => {},
+      feedback: new FeedbackStore("/s", { countLines: () => 0, append: () => {} }),
+      coins: { bet: () => result, balance: () => 0, top: () => [], safeLogin: (l) => l },
+      tally: (...a) => void tallies.push(a),
+      now: () => t.now,
+    });
+    const bet = (id: string) => r.handle({ name: "bet", arg: "green", user: { id, login: `login_${id}` } });
+    bet("a");
+    result = { first: false, green: 2, red: 0, project: "demo" };
+    bet("b");
+    result = "none";
+    bet("c");
+    result = "poor";
+    bet("d");
+    expect(tallies).toEqual([["demo", 1, 0], ["demo", 2, 0]]);
+    expect(JSON.stringify(tallies)).not.toContain("login_");
+  });
+});

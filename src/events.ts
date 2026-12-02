@@ -173,6 +173,37 @@ export const PrMerged = z.strictObject({
   files: z.number().int().nonnegative().optional(),
 });
 
+/**
+ * A workflow run of the project began (rule 37, the ritual). Only for runs first
+ * seen after the baseline, never on the first poll. `total` is the job count when known.
+ */
+export const CiStarted = z.strictObject({
+  type: z.literal("ci.started"),
+  ...fromGithub,
+  total: z.number().int().min(1).max(50).optional(),
+  branch: BranchLabel.optional(),
+  pr: z.number().int().positive().optional(),
+});
+
+/** A run that began (`ci.started`) ended cancelled or skipped: the ritual fades quietly. No boss, no cheer. */
+export const CiCancelled = z.strictObject({ type: z.literal("ci.cancelled"), ...fromGithub });
+
+/** `done` of `total` jobs of a running workflow have finished. Sent only when `done` changes. */
+export const CiProgress = z.strictObject({
+  type: z.literal("ci.progress"),
+  ...fromGithub,
+  done: z.number().int().min(0).max(50),
+  total: z.number().int().min(1).max(50),
+});
+
+/** How many viewers bet on each side of the project's next CI run. Counts only, never names. */
+export const BetTally = z.strictObject({
+  type: z.literal("bet.tally"),
+  ...fromGithub,
+  green: z.number().int().min(0).max(100000),
+  red: z.number().int().min(0).max(100000),
+});
+
 export const CiFinished = z.strictObject({
   type: z.literal("ci.finished"),
   ...fromGithub,
@@ -258,6 +289,10 @@ export const StreamEvent = z.discriminatedUnion("type", [
   CommitPushed,
   PrOpened,
   PrMerged,
+  CiStarted,
+  CiProgress,
+  CiCancelled,
+  BetTally,
   CiFinished,
   GatePaused,
   GateResumed,

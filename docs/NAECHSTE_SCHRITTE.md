@@ -346,3 +346,6 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   der Prüfungen, Runenkreis, Waage für !bet, Spannungsmusik) → Kevin schaut live → S3 Dämon wächst + Tagesraid
   → S4 Questbrett + Zuschauer-Lehrlinge (nur Farbe) → S5 gerenderte Kurzclips.
   Offen bei Kevin: Herold-Stimme synthetisch oder seine; ob er selbst auftaucht.
+- Herold-Stimme: ElevenLabs, Key in `.env.voice` (gitignored, nie ausgeben; Kevin soll ihn rotieren, stand im Chat).
+  Kevin: Englisch, Favorit "Bill" (pqHfZKP75CvOlQylNhV4), sucht noch selbst. Plan: Sätze als feste Vorlagen
+  einmal vorab rendern (eleven_multilingual_v2), als Assets in web/, Voice-ID konfigurierbar. Nach dem Ritual.

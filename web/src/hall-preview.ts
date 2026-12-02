@@ -27,6 +27,7 @@ import type { ActorView, BossView, CardView, CritterPose, CritterView, Ctx, Draw
 import { drawCard } from "./hud/cards.ts";
 import { drawEffectLabels, drawEffects } from "./hall/effects.ts";
 import { drawHallBack, drawHallFront } from "./hall/hall.ts";
+import { drawRitualBack, drawRitualFront } from "./hall/ritual.ts";
 import { fontsReady } from "./hud/fonts.ts";
 import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawHud } from "./hud/hud.ts";
@@ -622,6 +623,7 @@ async function main(): Promise<void> {
     const zoomed = zoomer.render(view.camera, (ctx) => {
       ctx.clearRect(0, 0, W, H);
       drawHallBack(ctx, view.hall, view.t);
+      if (view.ritual) drawRitualBack(ctx, view.ritual, view.t);
       const sorted = [
         ...(showFigures ? view.actors.map((a) => ({ y: a.y, actor: a, critter: null, boss: null })) : []),
         ...view.critters.map((c) => ({ y: c.y, actor: null, critter: c, boss: null })),
@@ -633,6 +635,7 @@ async function main(): Promise<void> {
         else if (e.boss) drawBoss(ctx, e.boss, view.t);
       }
       drawHallFront(ctx, view.hall, view.t);
+      if (view.ritual) drawRitualFront(ctx, view.ritual, view.t);
       drawEffects(ctx, view.effects, view.hall, view.t);
     });
 

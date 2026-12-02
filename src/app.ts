@@ -266,6 +266,8 @@ export function createApp(loaded: LoadedConfig, options: AppOptions = {}): App {
         ignoreIds: [creds.credentials.broadcasterId, creds.credentials.chatUserId],
         herald,
         coins,
+        // through the gate, like the CI events the bets are about
+        tally: (project, green, red) => gate.push({ type: "bet.tally", ts: now(), project, green, red }),
         ...(stats ? { stats } : {}),
         isPaused: () => gate.paused,
         cheer: () => deliver({ type: "viewer.cheered", ts: now() }),

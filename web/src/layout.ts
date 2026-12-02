@@ -217,8 +217,8 @@ export const PROPS = {
  * names are the contract; the art side may tune the values.
  */
 export const CRITTERS = {
-  /** Where the cat naps while the hall is busy. No figure slot is here. */
-  catNap: { x: 328, y: 272 },
+  /** Where the cat naps while the hall is busy, at the rim of the hearth rug (rule 37: the ritual circle takes the middle). No figure slot is here. */
+  catNap: { x: 308, y: 281 },
   /** Where the cat wanders to while the hall is idle. */
   catSpots: [
     { x: 150, y: 286 },

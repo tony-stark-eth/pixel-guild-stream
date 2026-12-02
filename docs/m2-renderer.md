@@ -671,3 +671,48 @@ Alles wird mit WebAudio gebaut, keine Datei, keine bekannte Melodie.
 - **Vorschau:** `sound.html` hat Abspielen/Stopp, `break`, `boss` und
   "victory sting"; `?render=music&variant=normal|break|boss`.
 - Tests: `tests/web/music.test.ts`.
+
+## Regel 37: Das Ritual (CI als Cliffhanger)
+
+Anlass: Jeder Push soll spannend sein, solange die CI läuft: Ausgang offen, Grün oder Rot löst auf.
+
+- **Ereignisse (Vertrag):** `ci.started {project, total?, branch?, pr?}` (der Poller sieht
+  einen neuen Workflow-Lauf nach der Baseline; nie beim ersten Poll), `ci.progress {project,
+  done, total}` (Jobs eines laufenden Laufs, nur wenn sich `done` ändert; nur abgefragt, wenn sich
+  die Lauf-Liste geändert hat) und `bet.tally {project, green, red}` (Zahl der Wettenden je
+  Seite, nie Namen; vom Chat bei jeder Wette). Alle gehen wie jedes Ereignis durchs Gate
+  (Bildschirmzeit).
+- **Kreis:** In der Hallenmitte, auf dem blauen Kaminteppich (350/271, Ring 46 mal 15 px), leuchtet
+  ein goldener Ring auf, mit einem Funken, der umläuft. Die ferne Hälfte liegt hinter den Figuren,
+  die nahe davor: nichts verdeckt den Ring. Die Katze schläft am Rand des Teppichs (`catNap`). Eine Rune je Job (`total`, höchstens 12;
+  unbekannt: sechs, eine pulsiert), hell, wenn der Job fertig ist (`done` von `total`). Der Lead
+  des Projekts geht in die Kreismitte und meditiert (Errand-Leg, 30 s). Eine Sanduhr rechts davon
+  zeigt die vergangene Zeit (240 s bis leer).
+- **Waage:** Links neben dem Kreis (etwa 1,5 mal so groß wie zuerst) stehen zwei Schalen mit Münzstapeln (grün links, rot rechts, bis
+  zu fünf Münzen) und kleinen Ziffern (die Zahlen aus `bet.tally`); der Balken neigt sich zur
+  schwereren Seite. Wetten, die vor `ci.started` eintreffen, zählen mit.
+- **Mehrere Läufe:** Ein Kreis zeigt den neuesten Lauf; andere warten als kleine Runenmarken
+  (höchstens fünf) unter dem Kreis. Das Ergebnis eines wartenden Laufs löst nur still auf.
+- **Grün:** Lichtsäule (steigt in 0,35 s, hält, dünnt aus), goldener Schein, aufsteigende
+  Funken, der Kreis verblasst (2,4 s, `WIN_SECONDS`); dazu wie bisher Jubel und Fanfare, bei
+  einem Dämon Regel 33.
+- **Rot:** Der Kreis reißt (Risse wachsen in 0,8 s, roter Schein), nach 0,85 s springt der Dämon
+  (Regel 33) aus dem Kreis auf seinen Platz (Sprung 0,7 s, 30 px hoch, Kamera auf den Kreis),
+  der Kreis ist nach 1,5 s weg (`LOSE_SECONDS`). Ohne Ritual kommt der Dämon wie bisher durch die
+  Tür.
+- **Abbruch:** `ci.cancelled {project}` (ein angekündigter Lauf endet abgebrochen oder übersprungen):
+  der Kreis erlischt in 1,2 s (graue Wölkchen), kein Dämon, kein Jubel, keine Tickerzeile. Wetten
+  bleiben unausgezahlt und verfallen wie bisher.
+- **Jobs:** Der Poller fragt die Jobs angekündigter, unfertiger Läufe in jedem Zyklus (höchstens
+  die neuesten 3 je Projekt), auch wenn die Lauf-Liste unverändert ist (304).
+- **Ticker:** feste Vorlage `Ritual begins · <Label>`; sonst nur die Zeilen der Regeln 20/33.
+- **Musik (Regel 36):** `MusicDirective.tension` 0..1, solange ein Ritual läuft: 0,3 plus
+  0,7 mal (fertige Jobs / alle Jobs), ohne Jobzahl langsam mit der Zeit bis 0,5. Ein Herzschlag
+  (Doppelschlag, Abstand 1,15 s sinkt auf 0,55 s, Gewicht steigt) liegt unter dem Bett und wird
+  mit ihm geduckt. Weg mit dem Ergebnis.
+- **Ausfälle:** Ein Lauf ohne Ergebnis (abgebrochen) fällt nach 30 Minuten weg. Bei Pause ist das
+  Ritual unsichtbar, bei Offline/Neustart weg.
+- **Regie (Rundgang):** `ci.started` zählt 5 für den Hallenwechsel.
+- **Demo:** Jeder Demo-Push durchläuft das Ritual (`ci.started`, drei `ci.progress`, fünf
+  `bet.tally`, dann das Ergebnis); `?source=demo&seed=16&project=demo&at=212` zeigt es laufend,
+  `at=475.2` Grün, `at=226.4` Rot mit Dämon.

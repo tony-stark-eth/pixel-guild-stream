@@ -19,12 +19,13 @@ import type {
   ItemId,
   LinkStatus,
   Pose,
+  RitualView,
   RosterEntry,
   StationId,
   StationView,
   TickerLine,
 } from "../view.ts";
-import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
+import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, LOSE_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
 import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
@@ -81,6 +82,7 @@ const ACTIVITY_WEIGHT: Partial<Record<StreamEvent["type"], number>> = {
   "agent.spawned": 2,
   "commit.pushed": 2,
   "order.received": 3,
+  "ci.started": 2,
   "ci.finished": 3,
   "pr.opened": 4,
   "pr.merged": 8,
@@ -120,6 +122,14 @@ const AGENT_FX_GAP = 0.4;
 const ATTACK_GAP = 0.35;
 const ATTACK_FX_MAX = 8;
 const NO_HIT = 99;
+/** Rule 37: the ritual circle lies on the hearth rug in the centre of the hall; a run that never ends is dropped after this. */
+const RITUAL_AT: Point = { x: 350, y: 271 };
+const RITUAL_HOLD = 30;
+const RITUAL_EXPIRE = 1800;
+const LEAP_SECONDS = 0.7;
+const LEAP_HEIGHT = 30;
+/** The demon bursts out of the cracking circle this long after the red result. */
+const LEAP_DELAY = 0.85;
 /** Rule 34: camera direction. */
 const CAM_IN = 0.8;
 const CAM_HOLD = 3;
@@ -159,6 +169,8 @@ interface Boss {
   roarUntil: number;
   knock: number;
   nextScare: number;
+  /** Rule 37: when it leapt out of the ritual circle (the arc lasts LEAP_SECONDS). */
+  leapAt?: number;
 }
 
 /** Rule 34 priorities: boss kill 3, boss arrival 2, merge and rank-up 1. */
@@ -399,6 +411,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   let restoreBosses: { project: string; hp: number }[] = [];
   /** Blows in the air: they land (and take HP) at `at`. Cleared with the hall. */
   let later: { at: number; run: () => void }[] = [];
+  /** Rule 37: workflow runs that began (oldest first; the newest is shown), bets per project, and the result being played. */
+  const runs = new Map<string, { startedAt: number; total: number; done: number }>();
+  const tallies = new Map<string, { green: number; red: number }>();
+  let finishing: { state: "win" | "lose" | "cancel"; at: number; elapsed: number; done: number; total: number; green: number; red: number } | null = null;
   let lastAgentFx = -Infinity;
   let lastAttack = -Infinity;
   const fx = createRng((seed ^ 0xb055) >>> 0);
@@ -537,6 +553,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     cards.clear();
     critters.clear();
     idleSecs = 0;
+    runs.clear(); // rule 37
+    tallies.clear();
+    finishing = null;
     later = []; // rule 33: blows in the air are gone; the demons keep their HP
     cam = null; // rule 34: no zoom while the hall is paused
     camPending = null;
@@ -1113,7 +1132,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   /** Rule 33: every red CI sends a demon through the door; `restoreHp` stands one up again after a reload. */
-  function spawnBoss(id: string, restoreHp?: number): void {
+  function spawnBoss(id: string, restoreHp?: number, from?: Point): void {
     const cur = bosses.get(id);
     if (cur && cur.state !== "die") return;
     bosses.delete(id);
@@ -1141,7 +1160,14 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       knock: 0,
       nextScare: t + fx.range(6, 10),
     };
-    if (!restored) {
+    if (!restored && from) {
+      // rule 37: it leaps out of the cracked circle
+      b.x = from.x;
+      b.y = from.y;
+      b.facing = at.x < from.x ? -1 : 1;
+      b.leapAt = t;
+      requestCamera(() => (bosses.get(id) ? { x: (bosses.get(id) as Boss).x, y: (bosses.get(id) as Boss).y - 32 } : null), { x: from.x, y: from.y - 26 }, 2);
+    } else if (!restored) {
       b.y = door.y + 20;
       b.facing = 1;
       requestCamera(() => (bosses.get(id) ? { x: (bosses.get(id) as Boss).x, y: (bosses.get(id) as Boss).y - 32 } : null), { x: door.x, y: door.y - 26 }, 2);
@@ -1566,8 +1592,40 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     a.tagA = show ? Math.min(1, a.tagA + dt / TAG_FADE_IN) : Math.max(0, a.tagA - dt / TAG_FADE_OUT);
   }
 
+  /** Rule 37: ends the played result, drops runs that never got one. */
+  function stepRitual(): void {
+    if (finishing && t - finishing.at >= (finishing.state === "win" ? WIN_SECONDS : finishing.state === "lose" ? LOSE_SECONDS : CANCEL_SECONDS)) finishing = null;
+    for (const [id, r] of runs) if (t - r.startedAt > RITUAL_EXPIRE) runs.delete(id);
+  }
+
+  /** Rule 37: the newest run's lead walks to the circle and meditates. */
+  function summon(project: string): void {
+    const lead = [...actors.values()].find((a) => a.project === project && a.lead && !a.leaving);
+    if (!lead) return;
+    errand(lead, [
+      makeLeg({ kind: "errand", station: "table", x: RITUAL_AT.x, y: RITUAL_AT.y, hold: RITUAL_HOLD, pose: "meditate" }),
+      homeLeg(lead),
+    ]);
+  }
+
+  /** The ritual the frame shows: the result being played, else the newest run. */
+  function ritualView(): RitualView | undefined {
+    if (blocked()) return undefined;
+    const base = { x: RITUAL_AT.x, y: RITUAL_AT.y };
+    if (finishing) {
+      return { ...base, state: finishing.state, age: t - finishing.at, elapsed: finishing.elapsed, done: finishing.done, total: finishing.total, green: finishing.green, red: finishing.red, queued: runs.size };
+    }
+    const ids = [...runs.keys()];
+    const id = ids[ids.length - 1];
+    if (id === undefined) return undefined;
+    const r = runs.get(id) as { startedAt: number; total: number; done: number };
+    const tally = tallies.get(id) ?? { green: 0, red: 0 };
+    return { ...base, state: "run", age: t - r.startedAt, elapsed: t - r.startedAt, done: r.done, total: r.total, green: tally.green, red: tally.red, queued: ids.length - 1 };
+  }
+
   function step(dt: number): void {
     t += dt;
+    stepRitual();
     // rule 32: the dimming and the chronicle start once the last figure has left
     closeT = isClosing() && actors.size === 0 ? (closeT < 0 ? 0 : closeT + dt) : -1;
     if (walkout.length > 0 && t >= nextWalk) {
@@ -1942,7 +2000,51 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         cheerAll(e.project);
         requestCamera(() => null, { x: PROPS.chest.x, y: PROPS.chest.y - 14 }); // rule 34
         break;
+      case "ci.started": {
+        // rule 37: the ritual begins; a new run of the same project replaces its old one
+        runs.delete(e.project);
+        runs.set(e.project, { startedAt: t, total: e.total ?? 0, done: 0 });
+        pushTicker(e.ts, strings.ritualBegins(bossLabel(e.project)), "plain", e.project);
+        summon(e.project);
+        break;
+      }
+      case "ci.progress": {
+        const r = runs.get(e.project) ?? { startedAt: t, total: 0, done: 0 };
+        r.total = e.total;
+        r.done = Math.min(e.done, e.total);
+        if (!runs.has(e.project)) runs.set(e.project, r);
+        break;
+      }
+      case "ci.cancelled": {
+        // rule 37: the run ended without a result; the circle goes out quietly (no demon, no cheer, no ticker)
+        const run = runs.get(e.project);
+        if (!run) break;
+        const ids = [...runs.keys()];
+        const shown = ids[ids.length - 1] === e.project && !finishing;
+        const tally = tallies.get(e.project) ?? { green: 0, red: 0 };
+        runs.delete(e.project);
+        tallies.delete(e.project);
+        if (shown) finishing = { state: "cancel", at: t, elapsed: t - run.startedAt, done: run.done, total: run.total, green: tally.green, red: tally.red };
+        break;
+      }
+      case "bet.tally":
+        tallies.set(e.project, { green: e.green, red: e.red });
+        break;
       case "ci.finished": {
+        // rule 37: resolve the ritual of this run, then the demon (rule 33)
+        const run = runs.get(e.project);
+        let fromCircle = false;
+        if (run) {
+          const ids = [...runs.keys()];
+          const shown = ids[ids.length - 1] === e.project && !finishing;
+          const tally = tallies.get(e.project) ?? { green: 0, red: 0 };
+          runs.delete(e.project);
+          tallies.delete(e.project);
+          if (shown) {
+            finishing = { state: e.ok ? "win" : "lose", at: t, elapsed: t - run.startedAt, done: e.ok ? run.total : run.done, total: run.total, green: tally.green, red: tally.red };
+            fromCircle = !e.ok;
+          }
+        }
         // rule 33: the ticker tells of the demon instead of the bare CI result
         let line: string;
         let icon: TickerLine["icon"];
@@ -1955,7 +2057,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         } else {
           addEffect({ kind: "alarm", age: 0 });
           cards.ciFailed(e.pr, who(e.project));
-          spawnBoss(e.project);
+          if (fromCircle) later.push({ at: t + LEAP_DELAY, run: () => spawnBoss(e.project, undefined, RITUAL_AT) });
+          else spawnBoss(e.project);
           line = strings.bossArrived(bossLabel(e.project));
           icon = "demon";
         }
@@ -2098,7 +2201,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
           ...(b.team !== undefined ? { team: b.team } : {}),
           label: bossLabel(b.id),
           x: b.x,
-          y: b.y,
+          y: b.y - (b.leapAt !== undefined && t - b.leapAt < LEAP_SECONDS ? Math.sin(((t - b.leapAt) / LEAP_SECONDS) * Math.PI) * LEAP_HEIGHT : 0),
           facing: b.facing,
           state: b.state,
           age: t - b.stateAt,
@@ -2130,6 +2233,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       critters: critters.view(night, blocked()),
       card: pause === "closing" ? chronicleCard() : cards.view(),
       ...(bossViews.length > 0 ? { bosses: bossViews } : {}),
+      ...(ritualView() ? { ritual: ritualView() as RitualView } : {}),
       ...(camera && !blocked() ? { camera } : {}),
       effects: effects.map((f) => ({ ...f.v, age: t - f.start }) as EffectView),
       hud: {
