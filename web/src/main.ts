@@ -25,6 +25,7 @@
  *                    "ccstream.memory", {version: 2, halls}) even with at= or source=demo; they
  *                    are on by default otherwise
  */
+import { setFigureStyle, styleFromSearch } from "./art/style.ts";
 import { drawBoss, setDefaultBossVariant } from "./art/boss.ts";
 import { createZoomRender } from "./camera.ts";
 import { drawCritter } from "./art/critters.ts";
@@ -96,6 +97,7 @@ async function main(): Promise<void> {
   const tctx = ctx2d(text);
   wctx.imageSmoothingEnabled = false;
 
+  setFigureStyle(styleFromSearch(location.search)); // ?style=anime: a trial look for the guild master
   const bossLook = params.get("boss");
   if (bossLook === "imp" || bossLook === "bug" || bossLook === "golem") setDefaultBossVariant(bossLook);
   const seed = num("seed") ?? 1;
