@@ -35,6 +35,8 @@ export interface AudioOptions {
   voice?: boolean;
   /** Where the herald's mp3 files are, a directory URL ending in a slash. Default: `voice/` next to the page. */
   voiceBase?: string;
+  /** How the herald's files are fetched (offline rendering hands them over from memory). Default: `fetch`. */
+  voiceFetch?: typeof fetch;
 }
 
 export interface Volume {
@@ -53,12 +55,15 @@ export interface SceneAudio {
   rebase(): void;
   /** Browsers start an AudioContext suspended until the first gesture. */
   resume(): void;
-  setVolume(volume: Volume): void;
+  /** `when` is only for offline rendering: the time on the context's clock. */
+  setVolume(volume: Volume, when?: number): void;
   /** For recording and measuring: the context and the final node. */
   readonly context: BaseAudioContext;
   readonly output: AudioNode;
   /** Plays one sound now, for the sound sheet. */
   play(cue: Cue, when?: number): void;
+  /** Settles when the herald's lines are loaded (or failed); at once without a voice. */
+  readonly ready: Promise<void>;
   /** Sets the levels of the beds directly, for the sound sheet. */
   ambience(levels: Ambience, when?: number): void;
   /** Sets the music directly, for the sound sheet: a variant, or null for silence. Keep calling it, the bars are scheduled ahead. */
@@ -160,6 +165,7 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
   const voice = useVoice
     ? createVoicePlayer(ctx, voiceBus, {
         base: options.voiceBase ?? (typeof location !== "undefined" ? new URL("voice/", location.href).href : "voice/"),
+        ...(options.voiceFetch ? { fetchFn: options.voiceFetch } : {}),
         onStart: (when, seconds) => {
           bed.duck(when, 0.4, seconds + 0.25);
           for (const op of voiceDuckOps(when, seconds)) {
@@ -282,8 +288,8 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
     resume: () => {
       if (live && ctx.state === "suspended") void (ctx as AudioContext).resume();
     },
-    setVolume: (v) => {
-      const now = ctx.currentTime;
+    setVolume: (v, when) => {
+      const now = when ?? ctx.currentTime;
       if (v.master !== undefined) master.gain.setTargetAtTime(v.master * MIX.master, now, 0.05);
       if (v.music !== undefined) musicVolume.gain.setTargetAtTime(v.music, now, 0.05);
       if (v.sfx !== undefined) {
@@ -293,6 +299,7 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
     },
     context: ctx,
     output: clip,
+    ready: voice ? voice.ready : Promise.resolve(),
     play: (cue, when) => {
       const now = when ?? ctx.currentTime + 0.03;
       playCue(kit, WORK.has(cue.sound) ? workBus : eventBus, cue, now);

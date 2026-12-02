@@ -10,6 +10,8 @@ export interface VoicePlayer {
   busy(now: number): boolean;
   /** Plays the announcement at `when`. A priority one cuts the line before it. Nothing happens if its file is not loaded. */
   play(a: Announcement, when: number): void;
+  /** Settles when every line has loaded or failed (offline rendering waits for it). */
+  readonly ready: Promise<void>;
 }
 
 export interface VoiceOptions {
@@ -24,19 +26,22 @@ export interface VoiceOptions {
 export function createVoicePlayer(ctx: BaseAudioContext, out: AudioNode, o: VoiceOptions): VoicePlayer {
   const buffers = new Map<string, AudioBuffer>();
   const doFetch = o.fetchFn ?? (typeof fetch === "function" ? fetch : undefined);
+  const loads: Promise<void>[] = [];
   if (doFetch) {
     for (const id of HERALD_IDS) {
       for (const n of [0, 1]) {
         const file = fileOf(id, n);
-        void (async () => {
-          try {
-            const res = await doFetch(o.base + file);
-            if (!res.ok) return;
-            buffers.set(file, await ctx.decodeAudioData(await res.arrayBuffer()));
-          } catch {
-            // no file, no voice: silently
-          }
-        })();
+        loads.push(
+          (async () => {
+            try {
+              const res = await doFetch(o.base + file);
+              if (!res.ok) return;
+              buffers.set(file, await ctx.decodeAudioData(await res.arrayBuffer()));
+            } catch {
+              // no file, no voice: silently
+            }
+          })(),
+        );
       }
     }
   }
@@ -44,6 +49,7 @@ export function createVoicePlayer(ctx: BaseAudioContext, out: AudioNode, o: Voic
   let current: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   return {
+    ready: Promise.all(loads).then(() => undefined),
     busy: (now) => now < until,
     play(a, when) {
       const buffer = buffers.get(a.file);
