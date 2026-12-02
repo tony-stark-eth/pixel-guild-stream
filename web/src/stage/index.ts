@@ -25,7 +25,7 @@ import type {
   StationView,
   TickerLine,
 } from "../view.ts";
-import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, LOSE_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
+import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, LOSE_SECONDS, RELIGHT_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
 import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
@@ -130,6 +130,15 @@ const LEAP_SECONDS = 0.7;
 const LEAP_HEIGHT = 30;
 /** The demon bursts out of the cracking circle this long after the red result. */
 const LEAP_DELAY = 0.85;
+/** Rule 33, "the demon grows": seconds of red CI until each stage. */
+const GROW_AT = [1800, 3600, 10800] as const;
+const GROW_SCALE = 1.25;
+/** One more candle goes out this often once the demon steals them; the hearth shrinks over EMBER_RAMP seconds. */
+const CANDLE_STEP = 45;
+const EMBER_RAMP = 1200;
+const GLOOM_DIM = 0.3;
+const CANDLES_IN_HALL = 5;
+const BOSS_AGE_MAX = 864000;
 /** Rule 34: camera direction. */
 const CAM_IN = 0.8;
 const CAM_HOLD = 3;
@@ -171,6 +180,9 @@ interface Boss {
   nextScare: number;
   /** Rule 37: when it leapt out of the ritual circle (the arc lasts LEAP_SECONDS). */
   leapAt?: number;
+  /** Rule 33, "the demon grows": stage time when the CI went red (restored from the memory after a reload), and the stage last announced. */
+  redAt: number;
+  grown: number;
 }
 
 /** Rule 34 priorities: boss kill 3, boss arrival 2, merge and rank-up 1. */
@@ -307,7 +319,7 @@ interface Fx {
 function validMemory(m: StageMemory | undefined): m is StageMemory {
   if (!m || typeof m !== "object" || m.version !== 1 || typeof m.project !== "string") return false;
   const whole = (n: unknown, max = Infinity): boolean => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;
-  const bossesOk = m.bosses === undefined || (Array.isArray(m.bosses) && m.bosses.length <= 8 && m.bosses.every((b) => !!b && typeof b.project === "string" && whole(b.hp, BOSS_HP) && b.hp >= 1));
+  const bossesOk = m.bosses === undefined || (Array.isArray(m.bosses) && m.bosses.length <= 8 && m.bosses.every((b) => !!b && typeof b.project === "string" && whole(b.hp, BOSS_HP) && b.hp >= 1 && (b.age === undefined || whole(b.age, BOSS_AGE_MAX))));
   const deedsOk =
     m.deeds === undefined ||
     (Array.isArray(m.deeds) && m.deeds.length <= DEEDS_KEEP && m.deeds.every((d) => Array.isArray(d) && d.length === 2 && typeof d[0] === "string" && whole(d[1])));
@@ -408,7 +420,9 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   /** Rule 33: demons by project id; rule 35: deeds per agent key. */
   const bosses = new Map<string, Boss>();
   const deedsOf = new Map<string, number>();
-  let restoreBosses: { project: string; hp: number }[] = [];
+  let restoreBosses: { project: string; hp: number; age?: number }[] = [];
+  /** Rule 33: when a long-standing demon was slain (the relight sweep runs RELIGHT_SECONDS from here); -1 for never. */
+  let relightAt = -1;
   /** Blows in the air: they land (and take HP) at `at`. Cleared with the hall. */
   let later: { at: number; run: () => void }[] = [];
   /** Rule 37: workflow runs that began (oldest first; the newest is shown), bets per project, and the result being played. */
@@ -1132,7 +1146,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   /** Rule 33: every red CI sends a demon through the door; `restoreHp` stands one up again after a reload. */
-  function spawnBoss(id: string, restoreHp?: number, from?: Point): void {
+  function spawnBoss(id: string, restoreHp?: number, from?: Point, age = 0): void {
     const cur = bosses.get(id);
     if (cur && cur.state !== "die") return;
     bosses.delete(id);
@@ -1159,6 +1173,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       roarUntil: 0,
       knock: 0,
       nextScare: t + fx.range(6, 10),
+      redAt: t - age,
+      grown: growStage(age),
     };
     if (!restored && from) {
       // rule 37: it leaps out of the cracked circle
@@ -1232,6 +1248,12 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function stepBosses(dt: number): void {
     for (const b of bosses.values()) {
+      const stage = b.state === "die" ? b.grown : growStage(t - b.redAt);
+      if (stage > b.grown) {
+        b.grown = stage;
+        const line = [strings.demonGrows, strings.demonCandles, strings.demonDark][stage - 1] as (label: string) => string;
+        pushTicker(lastTs, line(bossLabel(b.id)), "bad", b.id, "demon");
+      }
       if (b.state === "arrive") {
         const at = BOSS_SPOTS[b.spot] as Point;
         const dx = at.x - b.x;
@@ -1328,10 +1350,16 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     later.push({ at: t + ATTACK_FLIGHT.big, run: () => addEffect({ kind: "poof", age: 0, x: d.x, y: d.y }) });
   }
 
+  /** Rule 33, "the demon grows": 0 up to 30 minutes of red CI, then 1, 2 (candles), 3 (the hearth). */
+  function growStage(age: number): number {
+    return age >= GROW_AT[2] ? 3 : age >= GROW_AT[1] ? 2 : age >= GROW_AT[0] ? 1 : 0;
+  }
+
   /** Rule 33: green CI slays the demon of that project. */
   function slayBoss(project: string): boolean {
     const b = bosses.get(project);
     if (!b || b.state === "die") return false;
+    if (growStage(t - b.redAt) >= 2) relightAt = t; // the dark hall is lit again with a sweep of light
     b.state = "die";
     b.stateAt = t;
     cards.loot(10 + fx.int(90), who(project));
@@ -1344,7 +1372,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (restoreBosses.length === 0) return;
     const list = restoreBosses;
     restoreBosses = [];
-    for (const r of list) if (shared ? projects.has(r.project) : r.project === project) spawnBoss(r.project, r.hp);
+    for (const r of list) if (shared ? projects.has(r.project) : r.project === project) spawnBoss(r.project, r.hp, undefined, r.age ?? 0);
   }
 
   /** Rule 35: counts a deed of a non-lead agent; on a new rank a burst, a bubble and a zoom. */
@@ -2211,9 +2239,20 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
           phase: ((t - b.bornAt) / (b.state === "arrive" || b.moving ? 0.6 : 1.2)) % 1,
           ...(b.moving ? { walking: true } : {}),
           ...(b.roarUntil > t && b.state === "fight" ? { roaring: true } : {}),
+          ...(growStage(t - b.redAt) >= 1 ? { grow: GROW_SCALE, aura: [0, 0.4, 0.7, 1][growStage(t - b.redAt)] as number } : {}),
         });
       }
     }
+    // rule 33, "the demon grows": the oldest live demon sets the mood of the hall
+    let gloom: HallView["gloom"];
+    let oldest: Boss | null = null;
+    if (!blocked()) for (const b of bosses.values()) if (b.state !== "die" && (!oldest || b.redAt < oldest.redAt)) oldest = b;
+    if (oldest && t - oldest.redAt >= GROW_AT[1]) {
+      const age = t - oldest.redAt;
+      const ember = age >= GROW_AT[2] ? Math.min(1, (age - GROW_AT[2]) / EMBER_RAMP) : 0;
+      gloom = { x: oldest.x, candles: Math.min(CANDLES_IN_HALL, 1 + Math.floor((age - GROW_AT[1]) / CANDLE_STEP)), hearth: ember, dim: GLOOM_DIM * ember };
+    }
+    const relight = !blocked() && relightAt >= 0 && t - relightAt < RELIGHT_SECONDS ? (t - relightAt) / RELIGHT_SECONDS : undefined;
     const camera = cameraView();
     const pause: HallView["pause"] = !blocked() ? undefined : status() === "offline" ? "away" : closing ? (closeT >= 0 ? "closing" : undefined) : "break";
     return {
@@ -2228,6 +2267,8 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         night,
         ...(pause ? { pause } : {}),
         ...(pause === "closing" ? { dim: Math.min(1, Math.max(0, closeT) / DIM_SECONDS) } : {}),
+        ...(gloom ? { gloom } : {}),
+        ...(relight !== undefined ? { relight } : {}),
       },
       actors: out,
       critters: critters.view(night, blocked()),
@@ -2251,7 +2292,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   function memory(): StageMemory | null {
     if (shared ? projects.size === 0 : project === null) return null;
-    const live = [...bosses.values()].filter((b) => b.state !== "die").map((b) => ({ project: b.id, hp: Math.min(BOSS_HP, Math.max(1, Math.round(b.hp))) }));
+    const live: { project: string; hp: number; age?: number }[] = [...bosses.values()].filter((b) => b.state !== "die").map((b) => ({ project: b.id, hp: Math.min(BOSS_HP, Math.max(1, Math.round(b.hp))), age: Math.min(BOSS_AGE_MAX, Math.max(0, Math.round(t - b.redAt))) }));
     // a demon still waiting for its snapshot after a reload must not be lost on the next save
     for (const r of restoreBosses) if (!live.some((l) => l.project === r.project)) live.push({ ...r });
     const top = [...deedsOf.entries()].sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, DEEDS_KEEP);

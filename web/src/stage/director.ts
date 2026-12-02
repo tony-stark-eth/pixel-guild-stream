@@ -4,9 +4,11 @@
  * is already up to date. Pure logic, no DOM; time only from `step(dt)`.
  */
 import type { StreamEvent } from "../../../src/events.ts";
+import { EFFECT_SECONDS } from "../view.ts";
 import type { FrameView, LinkStatus } from "../view.ts";
 import type { CreateDirector, Director, DirectorOptions, Stage, StageMemory } from "./api.ts";
 import { createStage } from "./index.ts";
+import { strings } from "./strings.ts";
 
 const HALF_LIFE = 45;
 const MIN_DWELL = 60;
@@ -62,7 +64,7 @@ function createSharedDirector(options: DirectorOptions): Director {
   };
 }
 
-export const createDirector: CreateDirector = (options: DirectorOptions = {}): Director => {
+const createDirectorInner: CreateDirector = (options: DirectorOptions = {}): Director => {
   if (options.project === undefined && (options.mode ?? "shared") === "shared") return createSharedDirector(options);
   const pace = options.pace !== undefined && options.pace > 0 ? options.pace : 1;
   const seed = options.seed ?? 1;
@@ -244,3 +246,52 @@ export const createDirector: CreateDirector = (options: DirectorOptions = {}): D
 
   return { apply, setLink, step, view, current: () => current, memories };
 };
+
+const RAID_CARD_SECONDS = 7;
+
+/**
+ * Rule 38: the daily raid. The count comes from the snapshot (core keeps it across reloads and restarts);
+ * every `pr.merged` since adds one. Reaching the goal raises a card and one fanfare. It sits above the
+ * halls, because the raid belongs to the whole stream, not to one project.
+ */
+function withRaid(inner: Director): Director {
+  let raid: { label: string; goal: number; done: number } | null = null;
+  let clock = 0;
+  let doneAt = -1;
+  return {
+    ...inner,
+    apply(e) {
+      if (e.type === "snapshot") {
+        raid = e.raid ? { ...e.raid } : null;
+        doneAt = -1;
+      } else if (e.type === "pr.merged" && raid) {
+        raid.done++;
+        if (raid.done === raid.goal) doneAt = clock;
+      }
+      inner.apply(e);
+    },
+    step(dt) {
+      clock += dt;
+      inner.step(dt);
+    },
+    view() {
+      const v = inner.view();
+      if (!raid) return v;
+      const hud = { ...v.hud, raid: { label: raid.label, done: Math.min(raid.done, raid.goal), goal: raid.goal } };
+      let card = v.card;
+      let effects = v.effects;
+      const age = clock - doneAt;
+      if (doneAt >= 0 && age < RAID_CARD_SECONDS && !v.hall.pause) {
+        card = { kind: "merged", age, seconds: RAID_CARD_SECONDS, heading: strings.card.raid, title: strings.raid.cardTitle(raid.goal), stats: [] };
+        if (age < EFFECT_SECONDS.fanfare) effects = [...effects, { kind: "fanfare", age }];
+      } else if (card?.kind === "chronicle") {
+        // rule 32: the closing chronicle says how the raid went
+        const line = raid.done >= raid.goal ? strings.raid.won : strings.raid.missed(raid.done, raid.goal);
+        card = { ...card, lines: [line, ...(card.lines ?? [])].slice(0, 2) };
+      }
+      return { ...v, hud, card, effects };
+    },
+  };
+}
+
+export const createDirector: CreateDirector = (options: DirectorOptions = {}): Director => withRaid(createDirectorInner(options));

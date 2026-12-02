@@ -1717,12 +1717,25 @@ function paintMouse(ctx: Ctx, t: number): void {
   px(ctx, x + 3 - leg, y, 1, 1, X.mouse);
 }
 
-function paintCandleFlames(ctx: Ctx, t: number): void {
+/** The candles of the hall, in a fixed order: two sconces, desk, table, floor. Rule 33: the grown demon puts them out. */
+const CANDLE_XS = [SCONCE_X[0], SCONCE_X[1], 233, STATIONS.table.x0 + 44, FLOOR_CANDLE.x] as const;
+
+/** Indexes (into CANDLE_XS) of the candles that are out: the nearest to the demon first. */
+function candlesOut(hall: Parameters<DrawHall>[1]): ReadonlySet<number> {
+  const g = hall.gloom;
+  if (!g || g.candles <= 0) return new Set();
+  const order = CANDLE_XS.map((x, i) => ({ i, d: Math.abs(x - g.x) })).sort((a, b) => a.d - b.d || a.i - b.i);
+  return new Set(order.slice(0, Math.min(CANDLE_XS.length, Math.floor(g.candles))).map((o) => o.i));
+}
+
+function paintCandleFlames(ctx: Ctx, t: number, out: ReadonlySet<number> = new Set()): void {
   // sconces
-  SCONCE_X.forEach((x, i) => flames(ctx, x - 1, SCONCE_Y - 5, 2, 5, t, 201 + i * 13));
+  SCONCE_X.forEach((x, i) => {
+    if (!out.has(i)) flames(ctx, x - 1, SCONCE_Y - 5, 2, 5, t, 201 + i * 13);
+  });
   // desk and table
-  flames(ctx, 233, 213, 2, 5, t, 131);
-  flames(ctx, STATIONS.table.x0 + 44, 215, 2, 5, t, 151);
+  if (!out.has(2)) flames(ctx, 233, 213, 2, 5, t, 131);
+  if (!out.has(3)) flames(ctx, STATIONS.table.x0 + 44, 215, 2, 5, t, 151);
   // wax runs down the desk candle
   const drip = frac(t * 0.17);
   if (drip < 0.5) px(ctx, 232, 214 + Math.floor(drip * 12), 1, 2, C.parchmentLight);
@@ -1822,7 +1835,8 @@ export const drawHallBack: DrawHall = (ctx, hall, t) => {
   });
 
   // hearth: at night it is the main light, so it burns higher
-  const fire = hall.pause ? 11 : (s.forge.active > 0 ? 26 : hall.idle ? 22 : 18) + night * 6;
+  const hearth = clamp01(hall.gloom?.hearth ?? 0); // rule 33: the grown demon lets the fire die down
+  const fire = (hall.pause ? 11 : (s.forge.active > 0 ? 26 : hall.idle ? 22 : 18) + night * 6) * (1 - 0.8 * hearth);
   flames(ctx, 341, 211, 22, fire * 0.45, t, 77, 2);
   flames(ctx, 343, 211, 10, fire * 0.8, t, 78, 1);
   flames(ctx, 351, 211, 10, fire, t, 79, 1);
@@ -1830,7 +1844,15 @@ export const drawHallBack: DrawHall = (ctx, hall, t) => {
   px(ctx, 343, 210, 8, 1, C.fireDeep);
   px(ctx, 353, 210, 8, 1, C.fireDeep);
 
-  if ((hall.dim ?? 0) < 0.6) paintCandleFlames(ctx, t);
+  if (hearth > 0.5) {
+    // embers: a few coals that breathe
+    const beat = Math.floor(t * 3);
+    for (let k = 0; k < 6; k++) {
+      const hot = hash(beat * 2.3 + k) > 0.45;
+      px(ctx, 343 + k * 3, 209, 2, 1, hot ? X.emberHot : X.emberGlow);
+    }
+  }
+  if ((hall.dim ?? 0) < 0.6) paintCandleFlames(ctx, t, candlesOut(hall));
   paintCauldron(ctx, t, s.kitchen.active > 0);
   paintCrystal(ctx, t, s.tower.active > 0);
   paintDummy(ctx, t, s.yard.active > 0);
@@ -2037,12 +2059,16 @@ function collectLights(hall: Parameters<DrawHall>[1], t: number): Light[] {
     lights.push({ x, y: TORCH_Y - 4, r: r + (night < 0.5 ? big(i * 9.7) : 0), rgb: WARM, a: torch * flick(i * 3.1) });
     lights.push({ x, y: 252, r: 60, rgb: WARM, a: dim(hall.idle ? 0.25 : 0.5, 0) * flick(i * 3.1) }); // pool on the floor
   });
-  SCONCE_X.forEach((x, i) => lights.push({ x, y: SCONCE_Y - 4, r: 40, rgb: CANDLE, a: dim(hall.idle ? 0.5 : 0.8, 0.3) * flick(40 + i * 5) }));
+  const out = candlesOut(hall);
+  const hearth = clamp01(hall.gloom?.hearth ?? 0);
+  SCONCE_X.forEach((x, i) => {
+    if (!out.has(i)) lights.push({ x, y: SCONCE_Y - 4, r: 40, rgb: CANDLE, a: dim(hall.idle ? 0.5 : 0.8, 0.3) * flick(40 + i * 5) });
+  });
   // the hearth: at night the main light, with a long warm reach over the floor
   const forge = s.forge.active > 0;
   const reach = Math.round((night * 56) / 4) * 4;
-  lights.push({ x: 352, y: 206, r: (forge ? 104 : 88) + reach + big(77), rgb: FIRE, a: (forge ? 1 : 0.9) * flick(55) });
-  lights.push({ x: 352, y: 244, r: 68 + reach, rgb: FIRE, a: dim(0.6, 0.85) * flick(56) }); // pool on the floor
+  lights.push({ x: 352, y: 206, r: Math.round(((forge ? 104 : 88) * (1 - 0.55 * hearth)) / 4) * 4 + reach + big(77), rgb: FIRE, a: (forge ? 1 : 0.9) * flick(55) * (1 - 0.6 * hearth) });
+  lights.push({ x: 352, y: 244, r: Math.round((68 * (1 - 0.5 * hearth)) / 4) * 4 + reach, rgb: FIRE, a: dim(0.6, 0.85) * flick(56) * (1 - 0.6 * hearth) }); // pool on the floor
   if (night > 0) {
     const wave = 0.9 + 0.1 * hash(Math.floor(t * 5) * 2.1);
     lights.push({ x: 352, y: 252, r: 208, rgb: FIRE, a: night * 0.5 * wave });
@@ -2056,9 +2082,9 @@ function collectLights(hall: Parameters<DrawHall>[1], t: number): Light[] {
   if (tower) lights.push({ x: CIRCLE.x, y: CIRCLE.y, r: 36, rgb: CYAN, a: 0.55 * pulse });
   lights.push({ x: TABLE_LANTERN.x, y: TABLE_LANTERN.y + 6, r: 64, rgb: WARM, a: dim(0.85, 0.5) * flick(3) });
   lights.push({ x: GATE_LANTERN.x, y: GATE_LANTERN.y + 6, r: 56, rgb: WARM, a: dim(0.8, 0.5) * flick(7) });
-  lights.push({ x: 234, y: 212, r: 36, rgb: CANDLE, a: dim(0.7, 0.45) * flick(131) });
-  lights.push({ x: STATIONS.table.x0 + 45, y: 214, r: 32, rgb: CANDLE, a: dim(0.6, 0.4) * flick(151) });
-  lights.push({ x: FLOOR_CANDLE.x + 1, y: FLOOR_CANDLE.y - 4, r: 32, rgb: CANDLE, a: 0.7 * flick(171) });
+  if (!out.has(2)) lights.push({ x: 234, y: 212, r: 36, rgb: CANDLE, a: dim(0.7, 0.45) * flick(131) });
+  if (!out.has(3)) lights.push({ x: STATIONS.table.x0 + 45, y: 214, r: 32, rgb: CANDLE, a: dim(0.6, 0.4) * flick(151) });
+  if (!out.has(4)) lights.push({ x: FLOOR_CANDLE.x + 1, y: FLOOR_CANDLE.y - 4, r: 32, rgb: CANDLE, a: 0.7 * flick(171) });
   // the crest is lit from below so the banner always reads
   lights.push({ x: PROPS.banner.x, y: PROPS.banner.y + 34, r: 60, rgb: CANDLE, a: dim(hall.idle ? 0.5 : 0.85, 0.4) });
   // moonlight through the window and the gate, a hint of the next hall
@@ -2066,7 +2092,9 @@ function collectLights(hall: Parameters<DrawHall>[1], t: number): Light[] {
   lights.push({ x: 614, y: 180, r: night > 0.5 ? 64 : 48, rgb: MOON, a: dim(0.5, 0.9) });
   lights.push({ x: 24, y: 196, r: 36, rgb: FIRE, a: 0.3 });
   for (const l of frameLights) lights.push(l);
-  return lights;
+  // rule 33: the hall gets darker while a demon has stood for hours
+  const gloom = clamp01(hall.gloom?.dim ?? 0);
+  return gloom > 0 ? lights.map((l) => ({ ...l, a: l.a * (1 - gloom) })) : lights;
 }
 
 /**
@@ -2238,9 +2266,22 @@ function paintFlyers(ctx: Ctx, t: number, night: number): void {
 }
 
 /** The candle stub at the front edge: flame and running wax. */
-function paintFloorCandle(ctx: Ctx, t: number): void {
+function paintFloorCandle(ctx: Ctx, t: number, out: ReadonlySet<number>): void {
   const c = FLOOR_CANDLE;
-  flames(ctx, c.x, c.y - 1, 2, 4, t, 171);
+  if (!out.has(4)) flames(ctx, c.x, c.y - 1, 2, 4, t, 171);
+}
+
+/** Rule 33: a warm band of light sweeps across the hall when a long-standing demon is slain. */
+function paintRelight(ctx: Ctx, p: number): void {
+  const centre = -60 + (W + 120) * clamp01(p);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let k = -3; k <= 3; k++) {
+    ctx.globalAlpha = 0.16 * (1 - Math.abs(k) / 4) * Math.sin(Math.PI * clamp01(p));
+    ctx.fillStyle = "#ffd48a";
+    ctx.fillRect(Math.round(centre + k * 14), TOP_BAND, 14, H - TOP_BAND);
+  }
+  ctx.restore();
 }
 
 export const drawHallFront: DrawHall = (ctx, hall, t) => {
@@ -2249,8 +2290,9 @@ export const drawHallFront: DrawHall = (ctx, hall, t) => {
   if (s.forge.active > 0) paintSparks(ctx, t);
   paintSteam(ctx, t, s.kitchen.active > 0);
   paintForeground(ctx);
-  paintFloorCandle(ctx, t);
+  paintFloorCandle(ctx, t, candlesOut(hall));
   paintLight(ctx, hall, t);
+  if (hall.relight !== undefined) paintRelight(ctx, hall.relight);
   paintDust(ctx, t, hall.idle, night);
   paintFlyers(ctx, t, night);
   if (frameShine.length > 0) {

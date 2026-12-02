@@ -175,6 +175,14 @@ export interface HallView {
    */
   pause?: "break" | "away" | "closing";
   /**
+   * Rule 33, "the demon grows": a project's CI has been red for a long time. `candles` is how many candles
+   * the demon has put out so far (nearest to `x` first), `hearth` 0..1 how far the fire has shrunk to
+   * embers, `dim` 0..1 how much darker the hall is. Absent while no demon is old enough.
+   */
+  gloom?: { x: number; candles: number; hearth: number; dim: number };
+  /** Rule 33: 0..1 progress of the relight sweep after a long-standing demon was slain. Absent otherwise. */
+  relight?: number;
+  /**
    * Rule 32: 0..1, how far the candles are snuffed after a "closing" pause began.
    * 0 (or absent) is the break lighting of rule 29; 1 is nearly dark.
    */
@@ -272,6 +280,10 @@ export interface BossView {
   walking?: boolean;
   /** It roars (mouth wide, claws up) for a moment between hops. */
   roaring?: boolean;
+  /** Rule 33, "the demon grows": 1 normally, 1.25 after 30 minutes of red CI. Absent means 1. */
+  grow?: number;
+  /** 0..1, a dark red aura around the demon that deepens with the red hours. Absent means none. */
+  aura?: number;
 }
 
 /** Rule 34: where the camera looks. Absent means the full view. */
@@ -333,6 +345,8 @@ export interface HudView {
   crowd: number;
   /** Shared hall (rule 26): every project, in team order. Absent in a single-project hall. */
   roster?: RosterEntry[];
+  /** Rule 38: the daily raid bar under the goal box ("<label> 2/5 merges"). Absent when the raid is off. */
+  raid?: { label: string; done: number; goal: number };
 }
 
 export interface FrameView {
@@ -364,6 +378,8 @@ export const WIN_SECONDS = 2.4;
 export const LOSE_SECONDS = 1.5;
 /** Rule 37: a cancelled run's circle goes out this slowly. */
 export const CANCEL_SECONDS = 1.2;
+/** Rule 33: the sweep of light after a grown demon is slain. */
+export const RELIGHT_SECONDS = 1.6;
 
 /**
  * Rule 37: the CI ritual. While a workflow runs, a rune circle glows on the floor, one rune per

@@ -88,3 +88,11 @@ chat:
 history:
   enabled: true
   keep_days: 7
+
+# Daily raid: merged PRs per day. A bar under the goal box, a card and a chat line when the goal is met,
+# and the closing chronicle names the result. The count restarts at `starts` (local time).
+raid:
+  enabled: false
+  goal_merges: 5
+  starts: "08:00"
+  label: Daily raid      # the text on the bar: "<label> 2/5 merges"

@@ -9,6 +9,7 @@ import { C } from "../art/palette.ts";
 import { FLOOR_BOTTOM, H, TOP_BAND, W } from "../layout.ts";
 import type { Ctx, DrawHud, HudView, LinkStatus } from "../view.ts";
 import { X } from "../hall/colors.ts";
+import { strings } from "../stage/strings.ts";
 import { FONT_PIXEL, FONT_SERIF } from "./fonts.ts";
 import { ROSTER, layoutRoster } from "./roster.ts";
 import { STATUS_TEXT, statusText } from "./status-text.ts";
@@ -141,6 +142,27 @@ function drawTitle(ctx: Ctx, hud: HudView, t: number, s: number, maxW = 330): nu
     ctx.fillText(fitText(ctx, goalText, (w - 32) * s), (x + 20) * s, (y + 26.5) * s);
   }
   return x + w;
+}
+
+// ── daily raid bar (rule 38) ────────────────────────────────────────────────
+
+/** A slim plate under the goal box: "<label> 2/5 merges" and a progress bar. */
+function drawRaid(ctx: Ctx, raid: NonNullable<HudView["raid"]>, s: number, y: number, t: number): void {
+  const x = 8;
+  const w = 168;
+  const done = raid.done >= raid.goal;
+  parchment(ctx, s, x, y, w, 15, 2);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `700 ${fpx(12, s)}px ${FONT_PIXEL}`;
+  ctx.fillStyle = done ? "#7a4e08" : C.text;
+  ctx.fillText(fitText(ctx, `${raid.label} ${raid.done}/${raid.goal} ${strings.raid.merges}`, (w - 14) * s), (x + 7) * s, (y + 8.5) * s);
+  const bx = x + 7;
+  const bw = w - 14;
+  box(ctx, s, bx, y + 10.5, bw, 2.5, C.parchmentDark);
+  const fill = Math.round(bw * Math.min(1, raid.done / Math.max(1, raid.goal)));
+  box(ctx, s, bx, y + 10.5, fill, 2.5, done ? C.gold : C.red);
+  if (done) box(ctx, s, bx + ((Math.floor(t * 6) * 9) % bw), y + 10.5, 2, 2.5, "#fff2b0"); // a glint runs along the full bar
 }
 
 // ── status seal ─────────────────────────────────────────────────────────────
@@ -456,6 +478,7 @@ export const drawHud: DrawHud = (ctx, hud, t, scale) => {
   if (!resting) drawCrowd(ctx, hud.crowd, scale);
   const shared = hud.roster !== undefined && hud.roster.length > 0;
   const titleRight = drawTitle(ctx, hud, t, scale, shared ? 250 : 330);
+  if (hud.raid) drawRaid(ctx, hud.raid, scale, 4 + (hud.goals[0] ? 31 : 21) + 3, t);
   const statusLeft = drawStatus(ctx, hud.status, hud.delaySeconds, t, scale);
   if (shared) drawRoster(ctx, hud, scale, titleRight, statusLeft);
   drawTicker(ctx, hud, scale);

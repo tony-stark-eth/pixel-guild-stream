@@ -113,10 +113,15 @@ export const strings = {
   cartCommits: (count: number): string => `${count} ${count === 1 ? "commit" : "commits"}`,
   prLabel: (number: number): string => `PR #${number}`,
   /** Result cards (rules 20, 21). The recap reuses `counters` for its labels. */
-  card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far", chronicle: "Chronicle of the day", loot: "Bug demon slain" },
+  card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far", chronicle: "Chronicle of the day", loot: "Bug demon slain", raid: "Daily raid complete" },
   /** Rule 33: ticker lines for the demon (the label comes from the config) and the pop over a viewer's blow. */
   /** Rule 37: the ritual (the label comes from the config). */
   ritualBegins: (label: string): string => `Ritual begins · ${label}`,
+  /** Rule 33, "the demon grows": ticker lines at 30 min, 60 min and 180 min of red CI (label from the config). */
+  demonGrows: (label: string): string => `The demon grows stronger · ${label}`,
+  demonCandles: (label: string): string => `The demon steals the candles · ${label}`,
+  demonDark: (label: string): string => `The hearth is dying · ${label}`,
+  demonRelit: (label: string): string => `The hall is bright again · ${label}`,
   bossArrived: (label: string): string => `Bug demon in ${label}'s hall! !attack to help`,
   bossSlain: (label: string): string => `Bug demon slain in ${label}'s hall`,
   attackPop: "!attack",
@@ -127,6 +132,13 @@ export const strings = {
   rankUp: (rank: string): string => `Rank up: ${rank}`,
   /** Rule 32: the doors, and the chronicle while the guild is away. */
   doorsOpen: "The doors swing open",
+  /** Rule 38: the daily raid. */
+  raid: {
+    merges: "merges",
+    cardTitle: (goal: number): string => `${goal} of ${goal} merges`,
+    won: "Daily raid: complete",
+    missed: (done: number, goal: number): string => `Daily raid: ${done} of ${goal}`,
+  },
   chronicle: {
     prs: "PRs merged",
     deeds: "Deeds",

@@ -268,6 +268,8 @@ export const Snapshot = z.strictObject({
   sessions: z.array(SessionState).max(50),
   /** Seconds the gate holds every event back. Absent when unknown. */
   delay: z.number().int().min(0).max(600).optional(),
+  /** Daily raid (rule 38): merges counted since the window began, the goal and the label from the config. Absent when off. */
+  raid: z.strictObject({ done: z.number().int().min(0).max(9999), goal: z.number().int().min(1).max(99), label: z.string().min(1).max(24) }).optional(),
 });
 export type Snapshot = z.infer<typeof Snapshot>;
 

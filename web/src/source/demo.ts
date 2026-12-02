@@ -311,6 +311,7 @@ export function demoSource(seed: number): EventSource {
         type: "snapshot",
         ts: ts(),
         paused: false,
+        raid: { done: 0, goal: 3, label: "Daily raid" },
         projects: [
           {
             id: PROJECT,
