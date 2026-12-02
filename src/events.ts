@@ -185,18 +185,21 @@ export const PrClosed = z.strictObject({ type: z.literal("pr.closed"), ts: Ts, p
 export const CiStarted = z.strictObject({
   type: z.literal("ci.started"),
   ...fromGithub,
+  /** The GitHub run id: pairs started, progress, finished and cancelled of one workflow run. Optional; without it the stage pairs by project. */
+  run: z.number().int().positive().optional(),
   total: z.number().int().min(1).max(50).optional(),
   branch: BranchLabel.optional(),
   pr: z.number().int().positive().optional(),
 });
 
 /** A run that began (`ci.started`) ended cancelled or skipped: the ritual fades quietly. No boss, no cheer. */
-export const CiCancelled = z.strictObject({ type: z.literal("ci.cancelled"), ...fromGithub });
+export const CiCancelled = z.strictObject({ type: z.literal("ci.cancelled"), ...fromGithub, run: z.number().int().positive().optional() });
 
 /** `done` of `total` jobs of a running workflow have finished. Sent only when `done` changes. */
 export const CiProgress = z.strictObject({
   type: z.literal("ci.progress"),
   ...fromGithub,
+  run: z.number().int().positive().optional(),
   done: z.number().int().min(0).max(50),
   total: z.number().int().min(1).max(50),
 });
@@ -212,6 +215,7 @@ export const BetTally = z.strictObject({
 export const CiFinished = z.strictObject({
   type: z.literal("ci.finished"),
   ...fromGithub,
+  run: z.number().int().positive().optional(),
   ok: z.boolean(),
   branch: BranchLabel.optional(),
   pr: z.number().int().positive().optional(),

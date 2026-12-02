@@ -4,7 +4,7 @@
  * line, to `<state_dir>/history/YYYY-MM-DD.ndjson` (local date). Events are
  * already validated and redacted upstream; this file re-checks each one against
  * the `StreamEvent` schema and drops anything that does not parse, so nothing
- * but renderer-valid objects is ever stored. Dir mode 0700, files 0600. Lines
+ * but renderer-valid objects is ever stored. Each line also carries `shown`, the screen time (see `parseHistoryLine`). Dir mode 0700, files 0600. Lines
  * are buffered for a second and flushed on a timer and on a clean stop.
  */
 import fs from "node:fs";
@@ -68,7 +68,9 @@ export class History {
       this.rejected++;
       return;
     }
-    this.#buf.push({ day: localDay(this.#now()), line: JSON.stringify(parsed.data) });
+    // `shown` is the screen time: when the gate gave the event to the sinks (not `ts`, which is when it happened)
+    const shown = this.#now();
+    this.#buf.push({ day: localDay(shown), line: JSON.stringify({ ...parsed.data, shown }) });
     if (this.#timer === null) {
       this.#timer = this.#setTimer(() => {
         this.#timer = null;
@@ -127,6 +129,25 @@ export class History {
     this.#timer = null;
     this.flush();
   }
+}
+
+/**
+ * One line of a day file: the event exactly as the renderer got it, and `shown`, the epoch milliseconds
+ * at which the gate gave it to the sinks (screen time; absent in lines from before it was recorded).
+ * Returns null for a line that is not a valid event.
+ */
+export function parseHistoryLine(line: string): { event: StreamEvent; shown?: number } | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const { shown, ...rest } = raw as Record<string, unknown>;
+  const parsed = StreamEvent.safeParse(rest);
+  if (!parsed.success) return null;
+  return typeof shown === "number" && Number.isFinite(shown) ? { event: parsed.data, shown } : { event: parsed.data };
 }
 
 /** Counts per event type for one day (`YYYY-MM-DD`), sorted by count then name. Unreadable lines are skipped. */

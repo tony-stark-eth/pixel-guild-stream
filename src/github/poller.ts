@@ -402,19 +402,20 @@ export class GithubPoller implements TrackedFiles {
           type: "ci.started",
           ts: this.#now(),
           project: p.id,
+          run: id,
           ...(jobs ? { total: jobs.total } : {}),
           ...(branch.success ? { branch: branch.data } : {}),
           ...(pr ? { pr } : {}),
         });
         if (jobs && jobs.done > 0) {
           state.sent = jobs.done;
-          this.#out({ type: "ci.progress", ts: this.#now(), project: p.id, done: jobs.done, total: jobs.total });
+          this.#out({ type: "ci.progress", ts: this.#now(), project: p.id, run: id, done: jobs.done, total: jobs.total });
         }
       }
       if (first || !done || prevDone === true) continue;
       if (prevDone === undefined && !(Date.parse(str(run.updated_at) ?? "") > p.baseline)) continue;
       if (run.conclusion === "cancelled" || run.conclusion === "skipped") {
-        if (state.started) this.#out({ type: "ci.cancelled", ts: this.#now(), project: p.id });
+        if (state.started) this.#out({ type: "ci.cancelled", ts: this.#now(), project: p.id, run: id });
         continue;
       }
       const branch = BranchLabel.safeParse(run.head_branch);
@@ -423,6 +424,7 @@ export class GithubPoller implements TrackedFiles {
         type: "ci.finished",
         ts: this.#now(),
         project: p.id,
+        run: id,
         ok: run.conclusion === "success",
         ...(branch.success ? { branch: branch.data } : {}),
         ...(pr ? { pr } : {}),
@@ -438,7 +440,7 @@ export class GithubPoller implements TrackedFiles {
       const jobs = await this.#jobs(p, id);
       if (jobs && jobs.done !== state.sent) {
         state.sent = jobs.done;
-        this.#out({ type: "ci.progress", ts: this.#now(), project: p.id, done: jobs.done, total: jobs.total });
+        this.#out({ type: "ci.progress", ts: this.#now(), project: p.id, run: id, done: jobs.done, total: jobs.total });
       }
     }
   }
