@@ -754,3 +754,27 @@ Ein Ziel pro Tag und Stream: `goal_merges` zusammengeführte PRs seit `starts` (
 - **Abschluss (Regel 32):** Die Chronik-Karte nennt "Daily raid: complete" oder "Daily raid: 2 of 5"; die
   Chat-Zeile der Chronik hängt "Daily raid: complete!" oder "Daily raid: 2/5, not reached." an.
 - **Demo:** Ziel 3; `?source=demo&seed=16&at=300` zeigt 2/3, `at=424` die Karte.
+
+## Regel 39: Der Herold
+
+Bei großen Momenten spricht ein Herold einen festen englischen Satz (Stimme "Bill" von ElevenLabs).
+Keine freien Texte, keine Namen, keine Dateinamen: gesprochen wird nur, was in `web/src/audio/lines.ts`
+steht, je Anlass zwei kurze Varianten (höchstens acht Wörter, Fantasy-Ton).
+
+- **Anlässe** (aus dem FrameView, im Vergleich zum Bild davor; das erste Bild ist nur Basis):
+  `ritual.start` (der Kreis erscheint), `ritual.green` (Gewinn), `ritual.broken` (Kreis bricht),
+  `demon.slain` (ein Dämon stirbt), `pr.merged` (Karte "Quest complete"), `raid.complete` (Karte
+  "Daily raid complete"), `doors.close` (Pause `closing`) und `doors.open` (Wiederaufnahme nach einer
+  Pause; ein bloßer Reconnect aus "offline" zählt nicht).
+- **Abstand und Vorrang:** höchstens eine Ansage zugleich, mindestens 20 s Abstand (`MIN_GAP`); was in
+  den Abstand fällt, entfällt, es wird nichts nachgeholt. `ritual.broken` und `demon.slain` setzen sich
+  immer durch: ohne Abstand, und sie schneiden eine laufende Ansage kurz ab. Mehrere Anlässe im selben
+  Bild: der erste der Reihenfolge broken, slain, raid, green, merged, start, close, open.
+- **Variante:** je Anlass abwechselnd, der Start aus Seed und Anlass; gleicher Seed, gleiche Folge.
+- **Ducken (wie Regel 36):** Musik und Geräusche gehen für die ganze Ansage zurück (auf 0,4, schneller
+  Abstieg, gehalten für Länge plus 0,25 s, dann in 0,5 s zurück; `voiceDuckOps` im Conductor, rein).
+- **Dateien:** `web/public/voice/<id>-<n>.mp3`, einmal erzeugt mit `scripts/voice-render.ts` (liest
+  `ELEVENLABS_API_KEY` aus `.env.voice`, nie ausgegeben; vorhandene Dateien werden übersprungen, um
+  Zeichen des Gratis-Tiers zu sparen). Der Renderer lädt sie im Hintergrund; fehlt eine, ist es still.
+- **Schalter:** `voice=0` in der URL schaltet die Ansagen ab, alles andere klingt wie zuvor.
+- **Pflicht (Gratis-Tier):** `!about` nennt "Voice: ElevenLabs".

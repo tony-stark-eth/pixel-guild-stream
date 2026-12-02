@@ -351,3 +351,12 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   einmal vorab rendern (eleven_multilingual_v2), als Assets in web/, Voice-ID konfigurierbar. Nach dem Ritual.
 - 07:52 Ritual live (PR #24, Regel 37). Deploy-Reihenfolge bei Vertragsänderungen: erst `deploy-live.sh web`, dann `core`.
   Läuft: kern2 S3 (Dämon wächst, Tagesraid), Branch m20-raid. Danach Herold-Ansagen (ElevenLabs, Bill).
+- 08:00 S3 live (PR #25): Dämon wächst (30/60/180 min), Tagesraid lokal an (Ziel 3 Merges ab 08:00).
+  Kevin: Herold bleibt Bill (pqHfZKP75CvOlQylNhV4), Englisch; weibliche Standardstimmen gefielen nicht,
+  Bibliotheksstimmen brauchen Bezahl-Abo. Gratis-Tier: "Voice: ElevenLabs" in !about nennen.
+  Nächster Schritt S3b: Herold-Ansagen. Skript erzeugt feste Sätze einmal (eleven_multilingual_v2,
+  stability 0.35/style 0.45 testen) nach web/public/voice/*.mp3; Renderer spielt sie bei Ritual-Start,
+  Kreis bricht, Dämon besiegt, Merge, Raid geschafft, Türen auf/zu; Ducking wie Regel 36. Key aus .env.voice.
+  Danach S4 Questbrett + Zuschauer-Lehrlinge, dann S5 gerenderte Clips.
+- 08:10 S3b Herold (Branch m21-herold, Regel 39): 8 Anlässe × 2 Sätze mit Bill als mp3 in web/public/voice,
+  `npm run voice:render` erzeugt fehlende. 20 s Abstand, Musik duckt auf 0.4, `voice=0` schaltet ab.

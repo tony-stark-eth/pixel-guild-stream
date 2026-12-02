@@ -15,6 +15,7 @@
  *                    document.title = "ready" (for screenshots)
  *   run              with at: keep running from there
  *   sound=off        no audio at all
+ *   voice=0          no herald announcements (rule 39); everything else sounds as before
  *   music=<0..1>     music volume, 0 switches it off
  *   sfx=<0..1>       volume of fire, work and event sounds
  *   (rule 34) the camera zoom renders the world at an integer multiple of the output
@@ -109,7 +110,7 @@ async function main(): Promise<void> {
   const music = num("music");
   const sfx = num("sfx");
   const audio: SceneAudio | null =
-    params.get("sound") === "off" ? null : createAudio({ seed, ...(music !== undefined ? { music } : {}), ...(sfx !== undefined ? { sfx } : {}) });
+    params.get("sound") === "off" ? null : createAudio({ seed, ...(music !== undefined ? { music } : {}), ...(sfx !== undefined ? { sfx } : {}), voice: params.get("voice") !== "0" });
   if (audio) {
     // A browser keeps audio suspended until the first gesture; OBS does not.
     const wake = (): void => audio.resume();

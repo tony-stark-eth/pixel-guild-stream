@@ -9,11 +9,13 @@
  *   music (music.ts) ─────────── music ────┘
  *   work, events and music also feed a small hall reverb.
  *
- * Everything is synthesised; no audio file is loaded.
+ * Everything is synthesised; the only files loaded are the herald's lines (rule 39, herald.ts), and without them it is silent.
  */
 import { bubbleBuffer, crackleBuffer, hallImpulse, rumbleBuffer } from "./beds.ts";
-import { DUCK, createConductor } from "./conductor.ts";
+import { DUCK, createConductor, voiceDuckOps } from "./conductor.ts";
 import type { MusicDirective } from "./conductor.ts";
+import { createHerald } from "./herald.ts";
+import { createVoicePlayer } from "./voice.ts";
 import { createMusicBed } from "./music.ts";
 import type { Variant } from "./tune.ts";
 import { WORK_SOUNDS, createCues } from "./cues.ts";
@@ -29,6 +31,10 @@ export interface AudioOptions {
   sfx?: number;
   /** For offline rendering. Default: a new AudioContext. */
   context?: BaseAudioContext;
+  /** Rule 39: the herald's voice. Default: on for a live context, off for a given one. `voice=0` in the URL turns it off. */
+  voice?: boolean;
+  /** Where the herald's mp3 files are, a directory URL ending in a slash. Default: `voice/` next to the page. */
+  voiceBase?: string;
 }
 
 export interface Volume {
@@ -121,7 +127,9 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
   // Buses.
   const sfx = gain(options.sfx ?? 1);
   const musicVolume = gain(options.music ?? 1);
-  sfx.connect(master);
+  // Rule 39: the herald ducks the sounds through this stage, the music through its own bed.
+  const sfxDuck = gain(1);
+  sfx.connect(sfxDuck).connect(master);
   musicVolume.connect(master);
 
   const reverb = ctx.createConvolver();
@@ -143,6 +151,24 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
   musicBus.connect(musicVolume);
   musicVolume.connect(gain(MIX.sendMusic)).connect(reverb);
   const bed = createMusicBed(ctx, musicBus, seed);
+
+  // Rule 39: the herald. Its voice goes straight to the master (compressor and soft clip still apply).
+  const useVoice = options.voice ?? live;
+  const herald = createHerald(seed);
+  const voiceBus = gain(1);
+  voiceBus.connect(master);
+  const voice = useVoice
+    ? createVoicePlayer(ctx, voiceBus, {
+        base: options.voiceBase ?? (typeof location !== "undefined" ? new URL("voice/", location.href).href : "voice/"),
+        onStart: (when, seconds) => {
+          bed.duck(when, 0.4, seconds + 0.25);
+          for (const op of voiceDuckOps(when, seconds)) {
+            if (op.kind === "cancel") sfxDuck.gain.cancelScheduledValues(op.t);
+            else sfxDuck.gain.setTargetAtTime(op.value, op.t, op.tc);
+          }
+        },
+      })
+    : null;
 
   // Beds.
   const fireLevel = gain(0);
@@ -227,7 +253,10 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
     // Keep the bookkeeping going even while the context is still suspended,
     // so that nothing piles up and bursts out on resume.
     const derived = cues.derive(view);
-    if (!running()) return;
+    if (!running()) {
+      herald.reset(); // the first running frame is the herald's baseline: nothing from before the resume is announced
+      return;
+    }
     const now = when ?? ctx.currentTime;
     if (!started) startBeds(now);
     setAmbience(derived.ambience, now);
@@ -238,11 +267,18 @@ export function createAudio(options: AudioOptions = {}): SceneAudio {
     // Events first: the deep duck wins over a work sound in the same frame.
     for (const cue of [...heard].sort((a, b) => Number(WORK.has(a.sound)) - Number(WORK.has(b.sound)))) duck(now + 0.03, cue.sound);
     if (directive) conduct(directive, now);
+    if (voice) {
+      const a = herald.next(view, now, voice.busy(now));
+      if (a) voice.play(a, now + 0.05);
+    }
   };
 
   return {
     update,
-    rebase: () => cues.reset(),
+    rebase: () => {
+      cues.reset();
+      herald.reset();
+    },
     resume: () => {
       if (live && ctx.state === "suspended") void (ctx as AudioContext).resume();
     },

@@ -27,7 +27,7 @@ const INVISIBLE = /[\p{Cf}\u034f\u{E0000}-\u{E007F}]/gu;
 export const REPLIES = {
   help: "📯 Commands: !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea> · !bet green|red · !coins · !top",
   about:
-    "🏰 A live view of AI coding agents at work. The wizard is the lead (Claude), the helpers are its sub-agents. Tools become props: books = reading, hammer = writing code, sword = tests. Nothing private is shown.",
+    "🏰 A live view of AI coding agents at work. The wizard is the lead (Claude), the helpers are its sub-agents. Tools become props: books = reading, hammer = writing code, sword = tests. Nothing private is shown. Voice: ElevenLabs",
   greet:
     "👋 Welcome to the guild hall! AI agents (Claude Code) build real software here, live. Each figure is one agent. Try !about · !project · !pr · !commit · !cheer · !attack · !feedback <your idea> · !bet · !coins · !top",
   quiet: "🛠 The hall is quiet right now.",

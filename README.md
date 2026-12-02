@@ -222,3 +222,12 @@ raid:
   starts: "08:00"
   label: Daily raid
 ```
+
+### Herold (Stimme)
+
+Bei großen Momenten spricht ein Herold feste englische Sätze (Ritual beginnt, Kreis hält oder bricht, Dämon
+besiegt, PR gemergt, Tagesraid geschafft, Tore auf und zu; Regel 39 in `docs/m2-renderer.md`). Sprachausgabe
+von [ElevenLabs](https://elevenlabs.io), Stimme "Bill". Die Sätze stehen in `web/src/audio/lines.ts`; die mp3
+unter `web/public/voice/` werden mit `npm run voice:render` einmal erzeugt (Key in `.env.voice` als
+`ELEVENLABS_API_KEY=...`, wird nie ausgegeben; vorhandene Dateien werden übersprungen) und sind im Repo.
+`voice=0` in der Renderer-URL schaltet die Ansagen ab.
