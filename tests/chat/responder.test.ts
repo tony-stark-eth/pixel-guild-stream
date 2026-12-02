@@ -249,6 +249,8 @@ describe("greeting", () => {
     s.say("!about");
     expect(s.said).toEqual([REPLIES.about]);
     expect(REPLIES.about).toContain("Nothing private is shown.");
+    expect(REPLIES.about).toContain("Voice: ElevenLabs");
+    expect(REPLIES.about.length).toBeLessThanOrEqual(300);
   });
 });
 

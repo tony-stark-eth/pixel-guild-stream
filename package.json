@@ -16,7 +16,8 @@
     "test": "vitest run",
     "check": "npm run typecheck && npm test",
     "web": "vite --config web/vite.config.ts",
-    "web:build": "vite build --config web/vite.config.ts"
+    "web:build": "vite build --config web/vite.config.ts",
+    "voice:render": "node --experimental-strip-types scripts/voice-render.ts"
   },
   "dependencies": {
     "ws": "^8.23.1",

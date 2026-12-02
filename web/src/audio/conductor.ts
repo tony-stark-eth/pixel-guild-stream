@@ -97,12 +97,35 @@ export type GainOp = { kind: "cancel"; t: number } | { kind: "target"; t: number
  * from here on, go down fast, come back after `hold`. A second cue inside the
  * hold thus extends the duck instead of cutting it short.
  */
-export function duckOps(t: number, depth: number = DUCK.depth): GainOp[] {
+export function duckOps(t: number, depth: number = DUCK.depth, hold: number = DUCK.hold): GainOp[] {
   return [
     { kind: "cancel", t },
     { kind: "target", t, value: depth, tc: DUCK.attack },
-    { kind: "target", t: t + DUCK.hold, value: 1, tc: DUCK.release },
+    { kind: "target", t: t + hold, value: 1, tc: DUCK.release },
   ];
+}
+
+/**
+ * Rule 39: while the herald speaks, music and sounds give way for the whole line: down within a
+ * moment, held for `seconds` plus a short tail, then back up slowly so the voice is not cut off by a swell.
+ */
+export const VOICE_DUCK = { depth: 0.4, attack: 0.06, tail: 0.25, release: 0.5 } as const;
+
+export function voiceDuckOps(t: number, seconds: number): GainOp[] {
+  return [
+    { kind: "cancel", t },
+    { kind: "target", t, value: VOICE_DUCK.depth, tc: VOICE_DUCK.attack },
+    { kind: "target", t: t + seconds + VOICE_DUCK.tail, value: 1, tc: VOICE_DUCK.release },
+  ];
+}
+
+/** The gain the voice duck gives at `at` for a line that began at `start` and lasts `seconds` (exponential approach). */
+export function voiceDuckGainAt(start: number, seconds: number, at: number): number {
+  if (at < start) return 1;
+  const hold = seconds + VOICE_DUCK.tail;
+  const down = VOICE_DUCK.depth + (1 - VOICE_DUCK.depth) * Math.exp(-Math.min(at - start, hold) / VOICE_DUCK.attack);
+  if (at - start <= hold) return down;
+  return 1 + (down - 1) * Math.exp(-(at - start - hold) / VOICE_DUCK.release);
 }
 
 /** The gain a series of duck triggers gives at `at` (exponential approach, like the ops above). */

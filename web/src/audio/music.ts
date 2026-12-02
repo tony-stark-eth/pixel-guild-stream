@@ -21,7 +21,7 @@ export interface MusicBed {
   /** Call every frame; schedules the bars a little ahead and follows the directive. */
   tick(now: number, directive: MusicDirective): void;
   /** A cue sounds at `t`: the bed gives way to `depth` (a gain) for about 1.5 s. */
-  duck(t: number, depth: number): void;
+  duck(t: number, depth: number, hold?: number): void;
   /** The short victory figure at `t`. */
   sting(t: number): void;
 }
@@ -267,8 +267,8 @@ export function createMusicBed(ctx: Ctx, out: AudioNode, seed: number): MusicBed
     }
   };
 
-  const duck = (t: number, depth: number): void => {
-    for (const op of duckOps(t, depth)) {
+  const duck = (t: number, depth: number, hold?: number): void => {
+    for (const op of duckOps(t, depth, hold)) {
       if (op.kind === "cancel") ducker.gain.cancelScheduledValues(op.t);
       else ducker.gain.setTargetAtTime(op.value, op.t, op.tc);
     }
