@@ -11,6 +11,8 @@ function setup(over: { allow?: CommandName[]; project?: { label: string; repo: s
   const said: string[] = [];
   const fb: { ts: number; user: string; text: string }[] = [];
   let cheers = 0;
+  const cmds: string[] = [];
+  const greets: boolean[] = [];
   let attacks = 0;
   let paused = false;
   const r = new Responder({
@@ -25,6 +27,7 @@ function setup(over: { allow?: CommandName[]; project?: { label: string; repo: s
     ...(over.random ? { random: over.random } : {}),
     ...(over.ignoreIds ? { ignoreIds: over.ignoreIds } : {}),
     isPaused: () => paused,
+    stats: { command: (n) => void cmds.push(n), greeting: (l) => void greets.push(l) },
     cheer: () => void cheers++,
     attack: () => void attacks++,
     feedback: new FeedbackStore("/s", {
@@ -38,8 +41,21 @@ function setup(over: { allow?: CommandName[]; project?: { label: string; repo: s
     const u = { id: user, login: `login-${user}` };
     r.onMessage(u, parseCommand(text, u));
   };
-  return { r, t, said, fb, say, setPaused: (p: boolean) => void (paused = p), cheers: () => cheers, attacks: () => attacks };
+  return { r, t, said, fb, say, setPaused: (p: boolean) => void (paused = p), cheers: () => cheers, cmds, greets, attacks: () => attacks };
 }
+
+describe("Responder stats hooks", () => {
+  it("reports commands by name and greetings, lurkers apart", () => {
+    const s = setup({ greet: true });
+    s.say("!help", "a");
+    s.say("hello", "b");
+    s.r.onPresent(["x"], true);
+    s.t.now += 200_000;
+    s.r.onPresent(["x", "y"], false);
+    expect(s.cmds).toEqual(["help"]);
+    expect(s.greets).toEqual([false, true]);
+  });
+});
 
 describe("Responder !attack", () => {
   it("emits silently, 10 s per user, at most one per second overall", () => {

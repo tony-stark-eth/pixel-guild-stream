@@ -302,3 +302,26 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Kevin fände einen Fantasy-Anime-Look insgesamt cooler als den jetzigen Pixel-Stil.
 - Erst später, und zuerst nur Mockups (Halle, Figuren, Fehlerteufel) zur Auswahl,
   nichts umbauen, bevor er einen Entwurf gewählt hat.
+
+## Idee Kevin 2026-12-02: Cross-Streaming auf TikTok (analysiert)
+
+- Twitch erlaubt Simulcast (Kevin ist kein Affiliate), aber keinen kombinierten Chat im Twitch-Bild.
+- TikTok LIVE per Encoder braucht 18+, etwa 1000 Follower und einen RTMP-Key, den TikTok
+  nicht jedem gibt (Key oft pro Session neu). Live-Kommentare nur über inoffizielle Scraper,
+  also keine Chat-Befehle von TikTok.
+- Format 9:16: eigenes Hochkant-Layout nötig (Halle-Ausschnitt plus HUD gestapelt), zweite Kodierung.
+- Empfehlung: zuerst automatische Hochkant-Clips (Bosskampf, Merge, Chronik, 20–30 s),
+  die Kevin selbst hochlädt. Live-Simulcast erst mit Key, dann Hochkant-Layout und zweiter Ausgang.
+
+## Stand 2026-12-02, 07:00 (main nach PR #20)
+
+- Live seit 2026-12-01 abends, ohne Unterbrechung: Etappe 1+2 (Regeln 30–35),
+  Gildenmünzen (`!bet !coins !top`), Tavernenmusik (Regel 36, Mix −22,4 LUFS),
+  Stream-Titel an, warmer Neustart mit Snapshot/Aliasen. Fehlerteufel = Kobold (Kevin).
+- Kevin: "Du bist der Lead, ich steuer nur Ideen bei und lege notfalls Veto ein."
+- Läuft: Agent `kern2` baut anonyme Statistik (Branch `m16-statistik`):
+  `state/stats.ndjson` pro Stunde, CLI `ccstream stats`. Danach: PR, mergen,
+  `stream/deploy-live.sh core`. Diese Notizen mit in den PR.
+- Danach: Hochkant-Clips (9:16, 20–30 s) für TikTok von Bosskampf, Merge, Chronik.
+  Dann Anime-Mockups als Artifact (nur Entwürfe).
+- Nachts: 1 Zuschauer, 2 im Chat, 24 Follower; Chat-Aktivität war nicht protokolliert.

@@ -33,6 +33,7 @@ oder `npm run ccstream -- <befehl>`.
   und den WebSocket ab. Jede Zeile wird vorab geprüft.
 - `run`: die eigentliche Pipeline mit WebSocket-Server. Sie startet immer
   pausiert; mit `resume` geht es los.
+- `stats [Stunden]`: Tabelle der anonymen Stundenstatistik (Standard 24 h) mit Summen.
 - `status`, `pause`, `closing`, `resume`, `panic`: den Gate-Schalter bedienen. `panic`
   pausiert sofort und verwirft den Puffer. `closing` pausiert wie `pause`, mit dem
   Grund "closing" (Tagesende, Regel 32): Der Herold sendet dazu die Chronik-Zeile.
@@ -169,3 +170,24 @@ ist und `policy` übereinstimmt, sonst beginnt es pausiert
 SHA-256 über `never`, `never_exact`, `blocklist` und je Projekt Pfad, `repo`,
 `detail` und `sessions`. Die Datei wird beim Start immer gelöscht. Bei pausiertem
 Gate, Absturz oder ungültiger Datei bleibt es pausiert.
+
+### Statistik
+
+Mit `chat.enabled` schreibt `ccstream run` je lokaler Stunde eine Zeile nach
+`<state_dir>/stats.ndjson` (Rechte 0600), am Stundenende und beim sauberen Stopp:
+`hour`, `messages`, `commands` (je Befehl), `greetings`, `lurkerGreetings`,
+`uniqueChatters`, `viewersMax`, `viewersAvg`, `chattersMax`, `followers`. Nur Zahlen,
+keine Namen, Ids oder Texte. Die Nachrichten werden nur gezählt; Nutzer-Ids für
+`uniqueChatters` liegen nur im Speicher und werden stündlich geleert. Befehle zählen,
+wenn sie gefragt wurden (auch wenn eine Wartezeit sie dann verwirft). Zuschauer: alle
+`viewer_poll_minutes` Minuten `GET /helix/streams` (0 = offline); Chatter-Summe aus der
+Chatterliste oder `GET /helix/chat/chatters?first=1`; Follower stündlich aus
+`GET /helix/channels/followers` (`moderator:read:followers`), nur das Feld `total`.
+Fehlt ein Wert, bleibt das Feld `null`.
+
+```yaml
+chat:
+  stats:
+    enabled: true            # Standard
+    viewer_poll_minutes: 5
+```
