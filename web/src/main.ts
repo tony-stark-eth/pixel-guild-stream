@@ -16,6 +16,7 @@
  *   run              with at: keep running from there
  *   sound=off        no audio at all
  *   voice=0          no herald announcements (rule 39); everything else sounds as before
+ *   explain=0        no "What am I watching?" card (rule 43)
  *   music=<0..1>     music volume, 0 switches it off
  *   sfx=<0..1>       volume of fire, work and event sounds
  *   (rule 34) the camera zoom renders the world at an integer multiple of the output
@@ -39,6 +40,7 @@ import { drawQuestBoard } from "./hall/quests.ts";
 import { drawQuestTitles } from "./hud/quests.ts";
 import { drawApprentice } from "./art/apprentice.ts";
 import { fontsReady } from "./hud/fonts.ts";
+import { noLigatures } from "./hud/ligatures.ts";
 import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawHud } from "./hud/hud.ts";
 import { drawOverlays } from "./hud/overlays.ts";
@@ -63,7 +65,7 @@ function num(name: string): number | undefined {
 function ctx2d(canvas: HTMLCanvasElement): Ctx {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no 2d context");
-  return ctx;
+  return noLigatures(ctx); // no "fi" ligature: the pixel font draws it wrong
 }
 
 /** `{version: 2, halls}`; an old v1 object is one hall. The stage checks every value. */
@@ -105,7 +107,7 @@ async function main(): Promise<void> {
   const remember = params.get("remember") === "1" || (!params.has("at") && params.get("source") !== "demo");
   const memories = remember ? readMemories() : [];
   const tour = params.get("mode") === "tour";
-  const stage = createDirector({ seed, ...(tour ? { mode: "tour" as const } : {}), ...(memories.length > 0 ? { memories } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}) });
+  const stage = createDirector({ seed, ...(tour ? { mode: "tour" as const } : {}), ...(memories.length > 0 ? { memories } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}), ...(params.get("explain") === "0" ? { explain: false } : {}) });
   const demo = params.get("source") === "demo";
   const source: EventSource = demo ? demoSource(seed) : wsSource(params.get("ws") ?? "ws://127.0.0.1:4780");
 

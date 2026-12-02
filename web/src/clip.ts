@@ -22,6 +22,7 @@ import { drawQuestBoard } from "./hall/quests.ts";
 import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawCard } from "./hud/cards.ts";
 import { FONT_PIXEL, FONT_SERIF, fontsReady } from "./hud/fonts.ts";
+import { noLigatures } from "./hud/ligatures.ts";
 import { drawOverlays } from "./hud/overlays.ts";
 import { drawQuestTitles } from "./hud/quests.ts";
 import { H, W } from "./layout.ts";
@@ -59,7 +60,7 @@ const BAD = "#ff7a66";
 function ctx2d(c: HTMLCanvasElement): Ctx {
   const ctx = c.getContext("2d");
   if (!ctx) throw new Error("no 2d context");
-  return ctx;
+  return noLigatures(ctx); // no "fi" ligature: the pixel font draws it wrong
 }
 
 function paintWorld(ctx: Ctx, view: FrameView): void {
@@ -278,7 +279,7 @@ function setup(): void {
   let speeds: number[] = [];
 
   const fresh = (s: ClipSpec): ReturnType<typeof createReplay> => {
-    const r = createReplay(s, createDirector({ seed: s.seed }));
+    const r = createReplay(s, createDirector({ seed: s.seed, explain: false }));
     r.preroll();
     return r;
   };

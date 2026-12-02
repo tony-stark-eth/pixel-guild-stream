@@ -50,6 +50,7 @@ function createSharedDirector(options: DirectorOptions): Director {
     ...(options.seed !== undefined ? { seed: options.seed } : {}),
     ...(options.pace !== undefined ? { pace: options.pace } : {}),
     ...(memory ? { memory } : {}),
+    ...(options.explain === false ? { explain: false } : {}),
   });
   return {
     apply: (e) => stage.apply(e),
@@ -79,7 +80,8 @@ const createDirectorInner: CreateDirector = (options: DirectorOptions = {}): Dir
   for (const m of options.memories ?? []) if (memoryShape(m)) spare.set(m.project, m);
 
   /** Shown while no project is known; it only learns about links and gates. */
-  const blank = createStage({ seed, pace });
+  const explainOpt = options.explain === false ? { explain: false } : {};
+  const blank = createStage({ seed, pace, ...explainOpt });
   let link: LinkStatus = "live";
   let lastGate: StreamEvent | null = null;
 
@@ -96,7 +98,7 @@ const createDirectorInner: CreateDirector = (options: DirectorOptions = {}): Dir
     if (!st) {
       const memory = spare.get(project);
       spare.delete(project);
-      st = createStage({ project, seed: seedFor(seed, project), pace, ...(memory ? { memory } : {}) });
+      st = createStage({ project, seed: seedFor(seed, project), pace, ...(memory ? { memory } : {}), ...explainOpt });
       if (link !== "live") st.setLink(link);
       if (lastGate) st.apply(lastGate);
       stages.set(project, st);

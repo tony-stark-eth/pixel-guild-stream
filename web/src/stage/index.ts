@@ -27,7 +27,7 @@ import type {
   StationView,
   TickerLine,
 } from "../view.ts";
-import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, GESTURE_SECONDS, LEGENDARY_LINES, LOSE_SECONDS, QUEST_STRIKE_SECONDS, RELIGHT_SECONDS, STREAK_RUNS, STREAK_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
+import { ATTACK_FLIGHT, BOSS_DIE_SECONDS, CANCEL_SECONDS, EXPLAIN_EVERY, EXPLAIN_SECONDS, GESTURE_SECONDS, LEGENDARY_LINES, LOSE_SECONDS, QUEST_STRIKE_SECONDS, RELIGHT_SECONDS, STREAK_RUNS, STREAK_SECONDS, WIN_SECONDS, CAMERA_ZOOM_MAX, EFFECT_SECONDS, ITEM_FOR_TOOL, STATION_FOR_TOOL, TEAM_COLOURS } from "../view.ts";
 import type { CreateStage, Stage, StageMemory, StageOptions } from "./api.ts";
 import { createCards } from "./cards.ts";
 import { createCritters } from "./critters.ts";
@@ -435,6 +435,12 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   const bosses = new Map<string, Boss>();
   /** Rule 40: the quest board: open PRs (newest first, at most 4); a merged one is struck off and removed after QUEST_STRIKE_SECONDS. */
   let quests: { project: string; number: number; title: string; commits: number; seal: "green" | "red" | "running" | "none"; struckAt?: number; closedAt?: number }[] = [];
+  /**
+   * Rule 43: the explainer card. `next` is when it is due (Infinity: not armed), `shown` when the current one began
+   * (-1: none), `variant` which text comes next. It is armed by the first live snapshot and by every resume, and
+   * after each card for EXPLAIN_EVERY seconds; a due card waits until the hall is quiet.
+   */
+  const explain = { on: options.explain !== false, next: Infinity, shown: -1, variant: 0, current: 0, armed: false };
   /** Rule 42: green CI runs in a row per project (red resets; cancelled runs change nothing), and the banner that hangs after every fifth. */
   const greenRun = new Map<string, number>();
   let streak: { label: string; count: number; at: number } | null = null;
@@ -1694,6 +1700,36 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (a && !blocked()) a.gesture = { kind, at: t, toX: to.x, toY: to.y };
   }
 
+  /** Rule 43: nothing big is going on: no ritual or its result, no demon, no chest, no result card, no pause. */
+  function explainClear(): boolean {
+    return !blocked() && runs.size === 0 && !finishing && ![...bosses.values()].some((b) => b.state !== "die") && !effects.some((f) => f.v.kind === "legendary") && cards.view() === null;
+  }
+
+  /** Rule 43: starts the card when it is due and the hall is quiet; withdraws it when something big begins. */
+  function stepExplain(): void {
+    if (!explain.on) return;
+    if (explain.shown >= 0) {
+      if (!explainClear()) {
+        explain.shown = -1;
+        explain.next = t + 20; // try again soon
+      } else if (t - explain.shown >= EXPLAIN_SECONDS) {
+        explain.shown = -1;
+        explain.next = t + EXPLAIN_EVERY - EXPLAIN_SECONDS;
+      }
+      return;
+    }
+    if (t >= explain.next && explainClear()) {
+      explain.shown = t;
+      explain.current = explain.variant++ % strings.explain.variants.length;
+      explain.next = Infinity;
+    }
+  }
+
+  /** Rule 43: due again in `after` seconds (a resume or the first snapshot of a page). */
+  function armExplain(after: number): void {
+    if (explain.on && explain.shown < 0) explain.next = Math.min(explain.next, t + after);
+  }
+
   /** Rule 37: ends the played result, drops runs that never got one. */
   function stepRitual(): void {
     quests = quests.filter((q) => (q.struckAt === undefined || t - q.struckAt < QUEST_STRIKE_SECONDS) && (q.closedAt === undefined || t - q.closedAt < QUEST_STRIKE_SECONDS));
@@ -1730,6 +1766,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   function step(dt: number): void {
     t += dt;
     stepRitual();
+    stepExplain();
     // rule 32: the dimming and the chronicle start once the last figure has left
     closeT = isClosing() && actors.size === 0 ? (closeT < 0 ? 0 : closeT + dt) : -1;
     if (walkout.length > 0 && t >= nextWalk) {
@@ -1857,6 +1894,10 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     gate = false;
     closing = false;
     if (blocked()) return;
+    if (!explain.armed) {
+      explain.armed = true;
+      armExplain(3); // the first live snapshot of this page: tell a new viewer what this is
+    }
     restoreDemons();
 
     const seen = new Set<string>();
@@ -1912,6 +1953,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (e.type === "gate.resumed") {
       closing = false;
       reopen = true; // wait for the snapshot, then open the doors (rule 32)
+      armExplain(8); // a stream start: after the doors
       return;
     }
     if (e.type === "viewer.cheered") {
@@ -2456,6 +2498,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         counters: counters(),
         crowd,
         ...(shared ? { roster: roster() } : {}),
+        ...(explain.shown >= 0 && !blocked() ? { explain: { variant: explain.current, age: t - explain.shown, seconds: EXPLAIN_SECONDS } } : {}),
       },
     };
   }

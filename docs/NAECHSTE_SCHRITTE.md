@@ -370,3 +370,10 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - 09:35 Anime-Look endgültig verworfen (Kevin: "sieht scheiße aus"), Probe #33 zurückgenommen. Pixel-Stil bleibt.
 - 09:40 Kevin: Clips vorerst NICHT automatisch rendern; nur auf Zuruf mit `ccstream clip --at`.
   Nächstes: Feinschliff (Raid-Balken-Text zu klein, Ritual-Waage wird von Figuren verdeckt).
+- 11:30 Zuschauer-Analyse: https://claude.ai/artifact/Kwp3k6PHDFVpmhVwBuPYJS (Quellen im Scratchpad zuschauer/).
+  Stand: 24 Follower, 0–3 Zuschauer, Platz 48/92 in Software and Game Development; Science & Technology: Platz 13 mit 3.
+  Läuft: kern2 Erklärkarte (Regel 43, Branch m31-erklaerkarte). Ziel 4 Wochen: Affiliate (50 Follower, Ø 3 Zuschauer).
+  Offen bei Kevin: Clip-Konten/Freigabe, Vorstellung auf Reddit/HN/X unter seinem Namen, Mikro-Termin, Repo öffentlich.
+  Danach: Kategorie-Test eine Woche (erst nach den Clips, damit trennbar), Kanaltexte/Titel schärfen.
+- 11:35 Kevin: Zuschauer-Maßnahmen erst vorstellen, dann umsetzen. Erklärkarte (m31) NICHT mergen/einspielen, erst Screenshots zeigen und OK abwarten.
+- 11:40 Kevin OK für Erklärkarte + fi-Fix: "mach einfach, aber so dass ich möglichst wenig involviert werden muss". Ab jetzt nur noch fragen, was sein Konto/seinen Namen braucht.
