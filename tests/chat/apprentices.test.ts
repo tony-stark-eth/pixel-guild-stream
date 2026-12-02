@@ -65,6 +65,7 @@ describe("rule 41 and 40 in the contract", () => {
       { type: "viewer.attacked", ts: 1 },
       { type: "viewer.bet", ts: 1, slot: 7, side: "red" },
       { type: "quest.commits", ts: 1, project: "demo", number: 4, commits: 3 },
+      { type: "pr.closed", ts: 1, project: "demo", number: 4 },
     ];
     for (const e of ok) expect(StreamEvent.safeParse(e).success, JSON.stringify(e)).toBe(true);
     const bad = [
@@ -73,6 +74,8 @@ describe("rule 41 and 40 in the contract", () => {
       { type: "viewers.present", ts: 1, apprentices: [{ slot: 0, color: "red" }] },
       { type: "viewer.attacked", ts: 1, slot: 0, user: "x" },
       { type: "viewer.bet", ts: 1, slot: 0, side: "green", login: "x" },
+      { type: "pr.closed", ts: 1, project: "demo", number: 4, title: "x" },
+      { type: "pr.closed", ts: 1, project: "demo", number: 0 },
     ];
     for (const e of bad) expect(StreamEvent.safeParse(e).success, JSON.stringify(e)).toBe(false);
     const base = { type: "snapshot", ts: 1, paused: false, projects: [], sessions: [] };

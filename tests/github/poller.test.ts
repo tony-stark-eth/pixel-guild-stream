@@ -284,6 +284,30 @@ describe("GithubPoller", () => {
     expect(s.events).toHaveLength(1);
   });
 
+  it("pr.closed: a PR closed without a merge is announced once; a merged one, a first-poll one and one never seen open are not", async () => {
+    const { w, routes } = world();
+    w.prs = [
+      { number: 1, state: "open", title: "A", merged_at: null, updated_at: "2026-01-02T10:00:00Z" },
+      { number: 2, state: "open", title: "B", merged_at: null, updated_at: "2026-01-02T09:00:00Z" },
+      { number: 3, state: "closed", title: "C", merged_at: null, updated_at: "2026-01-01T10:00:00Z" },
+    ];
+    const s = setup(routes);
+    await s.poller.start(s.emit);
+    expect(s.events).toEqual([]); // the first poll sends nothing, closed #3 included
+    w.prs = [
+      { number: 1, state: "closed", title: "A", merged_at: null, updated_at: "2026-01-02T11:00:00Z" },
+      { number: 2, state: "closed", title: "B", merged_at: "2026-01-02T11:00:00Z", updated_at: "2026-01-02T11:00:00Z" },
+      { number: 4, state: "closed", title: "D", merged_at: null, updated_at: "2026-01-02T11:00:00Z" },
+      { number: 3, state: "closed", title: "C", merged_at: null, updated_at: "2026-01-01T10:00:00Z" },
+    ];
+    await s.poller.pollOnce();
+    await s.poller.pollOnce();
+    s.poller.stop();
+    expect(s.events.filter((e) => e.type === "pr.closed")).toEqual([{ type: "pr.closed", ts: s.time.t, project: "demo", number: 1 }]);
+    expect(s.events.filter((e) => e.type === "pr.merged")).toHaveLength(1);
+    expect(s.poller.quests()).toEqual([]);
+  });
+
   it("quest board: at most 4 quests; none for a project without repo or a private one", async () => {
     const { w, routes } = world();
     w.prs = [1, 2, 3, 4, 5, 6].map((n) => ({ number: n, state: "open", title: `PR ${n}`, merged_at: null, updated_at: `2026-01-02T1${n}:00:00Z` }));

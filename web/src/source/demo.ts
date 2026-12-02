@@ -263,6 +263,8 @@ export function demoSource(seed: number): EventSource {
     const COLORS = ["#e05a4a", "#4a8ae0", "#5fbf5a", "#e0a23a", "#8a6ae0", "#3fb6a8", "#d06ab8", "#d8d04a"];
     const present = (n: number): void =>
       send({ type: "viewers.present", ts: ts(), apprentices: COLORS.slice(0, n).map((color, slot) => ({ slot, color })) });
+    // rule 40: the red quest of the other project is closed without a merge
+    at(300, () => send({ type: "pr.closed", ts: ts(), project: "tcg-scanner", number: 12 }));
     for (const [after, n] of [[20, 4], [60, 5], [120, 6], [200, 7], [420, 5], [520, 8]] as const) at(after, () => present(n));
     for (const [after, slot] of [[70, 1], [95, 3], [140, 0], [215, 2], [230, 4], [260, 1]] as const) at(after, () => send({ type: "viewer.attacked", ts: ts(), slot }));
     for (const [after, slot, side] of [[185, 2, "green"], [195, 0, "red"], [205, 3, "green"], [440, 1, "green"]] as const) at(after, () => send({ type: "viewer.bet", ts: ts(), slot, side }));

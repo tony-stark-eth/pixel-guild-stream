@@ -154,7 +154,6 @@ async function main(): Promise<void> {
     ctx.clearRect(0, 0, W, H);
     drawHallBack(ctx, view.hall, view.t);
     if (view.ritual) drawRitualBack(ctx, view.ritual, view.t);
-    if (view.hall.quests) drawQuestBoard(ctx, view.hall.quests, view.t);
     // Figures, demons and house residents share one depth order. Must sit between back and front.
     const bodies: { y: number; draw: () => void }[] = [
       ...view.actors.map((a) => ({ y: a.y, draw: () => drawFigure(ctx, a) })),
@@ -165,6 +164,7 @@ async function main(): Promise<void> {
     for (const b of bodies.sort((p, q) => p.y - q.y)) b.draw();
     drawHallFront(ctx, view.hall, view.t);
     if (view.ritual) drawRitualFront(ctx, view.ritual, view.t);
+    if (view.hall.quests) drawQuestBoard(ctx, view.hall.quests, view.t);
     // Runs every frame: it also draws the resting bell and cart.
     drawEffects(ctx, view.effects, view.hall, view.t);
   };

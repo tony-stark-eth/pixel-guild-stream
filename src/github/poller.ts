@@ -260,6 +260,8 @@ export class GithubPoller implements TrackedFiles {
       const title = TitleLabel.safeParse(pr.title);
       const t = title.success ? { title: title.data } : {};
       if (!prev && open) this.#out({ type: "pr.opened", ts: this.#now(), project: p.id, number, ...t });
+      // rule 40: closed without a merge: its quest leaves the board (only PRs that were seen open)
+      if (prev?.open && !open && !merged) this.#out({ type: "pr.closed", ts: this.#now(), project: p.id, number });
       const fresh = prev ? !prev.merged : Date.parse(mergedAt ?? "") > p.baseline;
       if (merged && fresh) {
         const d = await this.#request(`/repos/${p.repo}/pulls/${number}`, false);

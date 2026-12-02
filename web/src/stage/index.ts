@@ -426,7 +426,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   /** Rule 33: demons by project id; rule 35: deeds per agent key. */
   const bosses = new Map<string, Boss>();
   /** Rule 40: the quest board: open PRs (newest first, at most 4); a merged one is struck off and removed after QUEST_STRIKE_SECONDS. */
-  let quests: { project: string; number: number; title: string; commits: number; seal: "green" | "red" | "running" | "none"; struckAt?: number }[] = [];
+  let quests: { project: string; number: number; title: string; commits: number; seal: "green" | "red" | "running" | "none"; struckAt?: number; closedAt?: number }[] = [];
   /** Rule 41: the viewer apprentices by place. */
   const apprentices = new Map<number, { color: string; bornAt: number; gesture?: { kind: "sword" | "coin"; at: number; toX: number; toY: number } }>();
   const deedsOf = new Map<string, number>();
@@ -1648,7 +1648,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   }
 
   function questOf(project: string, number: number | undefined): (typeof quests)[number] | undefined {
-    return number === undefined ? undefined : quests.find((q) => q.project === project && q.number === number && q.struckAt === undefined);
+    return number === undefined ? undefined : quests.find((q) => q.project === project && q.number === number && q.struckAt === undefined && q.closedAt === undefined);
   }
 
   /** Rule 41: replaces the set of apprentices; new places appear with a puff, places that went are gone. */
@@ -1674,7 +1674,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
 
   /** Rule 37: ends the played result, drops runs that never got one. */
   function stepRitual(): void {
-    quests = quests.filter((q) => q.struckAt === undefined || t - q.struckAt < QUEST_STRIKE_SECONDS);
+    quests = quests.filter((q) => (q.struckAt === undefined || t - q.struckAt < QUEST_STRIKE_SECONDS) && (q.closedAt === undefined || t - q.closedAt < QUEST_STRIKE_SECONDS));
     for (const a of apprentices.values()) if (a.gesture && t - a.gesture.at >= GESTURE_SECONDS[a.gesture.kind]) delete a.gesture;
     if (finishing && t - finishing.at >= (finishing.state === "win" ? WIN_SECONDS : finishing.state === "lose" ? LOSE_SECONDS : CANCEL_SECONDS)) finishing = null;
     for (const [id, r] of runs) if (t - r.startedAt > RITUAL_EXPIRE) runs.delete(id);
@@ -2086,6 +2086,12 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         // rule 40: a new slip on the board, at the front; the oldest drops off when there are more than four
         quests = [{ project: e.project, number: e.number, title: questTitle(e.title, e.number), commits: 1, seal: "none" as const }, ...quests.filter((q) => !(q.project === e.project && q.number === e.number))].slice(0, QUESTS_MAX);
         break;
+      case "pr.closed": {
+        // rule 40: closed without a merge: the slip leaves quietly (no gold, no check, no cheer)
+        const q = questOf(e.project, e.number);
+        if (q) q.closedAt = t;
+        break;
+      }
       case "quest.commits": {
         const q = questOf(e.project, e.number);
         if (q) q.commits = e.commits;
@@ -2340,7 +2346,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
       ? []
       : quests
           .filter((q) => shared || q.project === project)
-          .map((q) => ({ title: q.title, notches: Math.min(8, q.commits), seal: q.seal, ...(q.struckAt !== undefined ? { struck: t - q.struckAt } : {}) }));
+          .map((q) => ({ title: q.title, notches: Math.min(8, q.commits), seal: q.seal, ...(q.struckAt !== undefined ? { struck: t - q.struckAt } : {}), ...(q.closedAt !== undefined ? { closed: t - q.closedAt } : {}) }));
     // rule 41: the apprentices at the edge of the hall
     const apprenticeViews: ApprenticeView[] = blocked()
       ? []
