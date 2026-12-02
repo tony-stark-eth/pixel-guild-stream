@@ -5,7 +5,7 @@ import * as c from "./commands.ts";
 import * as live from "./live.ts";
 
 const USAGE = `usage: ccstream [--config <file>] <command>
-commands: sessions | show <id> | hide <id> | status | stats [hours] | pause | closing | resume | panic | compose | check
+commands: sessions | show <id> | hide <id> | status | stats [hours] | clip [kind] | pause | closing | resume | panic | compose | check
           run | tail [--from-start] [--json] [--delay <s>] | record <file> [--from-start]
           replay <file> [--speed <n>] [--max-gap <s>] [--delay <s>]`;
 
@@ -72,6 +72,12 @@ export function main(argv: string[]): number | Promise<number> {
       case "status":
         console.log(c.statusText(l.stateDir));
         return 0;
+      case "clip": {
+        const kind = arg ?? "manual";
+        if (!/^[a-z0-9-]{1,24}$/.test(kind)) throw new Error("clip kind: lowercase letters, digits, dashes");
+        console.log(c.clipNow(l, kind));
+        return 0;
+      }
       case "stats": {
         const hours = arg === undefined ? 24 : Number(arg);
         if (!Number.isInteger(hours) || hours < 1 || hours > 24 * 90) throw new Error("stats needs a number of hours (1..2160)");

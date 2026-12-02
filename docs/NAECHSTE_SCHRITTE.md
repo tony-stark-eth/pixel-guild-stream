@@ -325,3 +325,17 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - Danach: Hochkant-Clips (9:16, 20–30 s) für TikTok von Bosskampf, Merge, Chronik.
   Dann Anime-Mockups als Artifact (nur Entwürfe).
 - Nachts: 1 Zuschauer, 2 im Chat, 24 Follower; Chat-Aktivität war nicht protokolliert.
+
+## Stand 2026-12-02, 07:35 (PR Hochkant-Clips)
+
+- Statistik live (PR #21). Erste Zeile 08:00, `node src/cli/main.ts stats`.
+- Ausfall ca. 07:18–07:22: ein Clip-Puffer (zweites ffmpeg) in der Box, Xvfb wurde gekillt,
+  dann Neustart-Schleife wegen alter X99-Sperre. Box neu erstellt mit
+  `BOX_NETWORK=host SCENE_URL='http://127.0.0.1:4781/index.html?ws=ws://127.0.0.1:4780&scale=2' bash stream/run.sh`.
+  Regel: nie Zusatzprozesse in der Box.
+- Clips v2: Ringpuffer über `-f tee` des bestehenden Encoders nach `/dev/shm/ccstream-clipbuf`,
+  Schnitt auf dem Host (`stream/clip.sh`), Layout 9:16 mit Zoom oben. Wirkt erst nach
+  Image-Neubau und Box-Neuerstellung: beim nächsten ohnehin nötigen Neustart einspielen
+  (`docker build -t ccstream-box -f stream/Dockerfile .`, dann Befehl oben). Bis dahin ist
+  `clip.sh` harmlos (keine Segmente, Exit 3).
+- Anime-Mockups: https://claude.ai/artifact/THPf84qivELYs1DNuqgCT6 (A Cel-Shading empfohlen), Kevin entscheidet.

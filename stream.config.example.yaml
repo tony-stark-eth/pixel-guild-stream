@@ -82,3 +82,12 @@ chat:
   stats:
     enabled: true
     viewer_poll_minutes: 5
+
+# Vertical 9:16 clips (TikTok) of the boss kill, a merged PR and the closing chronicle.
+# Needs a box started by stream/run.sh with the clip ring buffer (tee output). Files land in recordings/clips/,
+# the newest 60 are kept. At most one clip per 120 s. Manual cut: ccstream clip [kind].
+clips:
+  enabled: false
+  before_s: 6
+  after_s: 20
+  kinds: [boss, pr, closing]
