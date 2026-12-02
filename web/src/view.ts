@@ -152,6 +152,10 @@ export const EFFECT_SECONDS: Record<EffectView["kind"], number> = {
   nightshift: 8,
 };
 
+/** Rule 43: how often the explainer card shows (seconds between two), and how long it stays. */
+export const EXPLAIN_EVERY = 240;
+export const EXPLAIN_SECONDS = 12;
+
 /** Rule 42: more changed lines than this make a merged PR a legendary find. */
 export const LEGENDARY_LINES = 1000;
 /** Rule 42: how many green CI runs in a row make a streak, and how long its banner hangs (seconds). */
@@ -361,6 +365,8 @@ export interface HudView {
   crowd: number;
   /** Shared hall (rule 26): every project, in team order. Absent in a single-project hall. */
   roster?: RosterEntry[];
+  /** Rule 43: the "What am I watching?" card: which of the texts (see strings.explain), seconds since it appeared, and how long it stays. Absent when none shows. */
+  explain?: { variant: number; age: number; seconds: number };
   /** Rule 38: the daily raid bar under the goal box ("<label> 2/5 merges"). Absent when the raid is off. */
   raid?: { label: string; done: number; goal: number };
 }

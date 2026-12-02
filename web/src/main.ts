@@ -16,6 +16,7 @@
  *   run              with at: keep running from there
  *   sound=off        no audio at all
  *   voice=0          no herald announcements (rule 39); everything else sounds as before
+ *   explain=0        no "What am I watching?" card (rule 43)
  *   music=<0..1>     music volume, 0 switches it off
  *   sfx=<0..1>       volume of fire, work and event sounds
  *   (rule 34) the camera zoom renders the world at an integer multiple of the output
@@ -105,7 +106,7 @@ async function main(): Promise<void> {
   const remember = params.get("remember") === "1" || (!params.has("at") && params.get("source") !== "demo");
   const memories = remember ? readMemories() : [];
   const tour = params.get("mode") === "tour";
-  const stage = createDirector({ seed, ...(tour ? { mode: "tour" as const } : {}), ...(memories.length > 0 ? { memories } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}) });
+  const stage = createDirector({ seed, ...(tour ? { mode: "tour" as const } : {}), ...(memories.length > 0 ? { memories } : {}), ...(project ? { project } : {}), ...(pace !== undefined && pace > 0 ? { pace } : {}), ...(params.get("explain") === "0" ? { explain: false } : {}) });
   const demo = params.get("source") === "demo";
   const source: EventSource = demo ? demoSource(seed) : wsSource(params.get("ws") ?? "ws://127.0.0.1:4780");
 

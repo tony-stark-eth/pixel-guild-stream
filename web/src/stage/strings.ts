@@ -115,6 +115,35 @@ export const strings = {
   /** Result cards (rules 20, 21). The recap reuses `counters` for its labels. */
   card: { merged: "Quest complete", failed: "Trial failed", recap: "The story so far", chronicle: "Chronicle of the day", loot: "Bug demon slain", raid: "Daily raid complete" },
   /** Rule 33: ticker lines for the demon (the label comes from the config) and the pop over a viewer's blow. */
+  /** Rule 43: the explainer card: a title and three lines with an icon each, in three variants that take turns. Fixed texts. */
+  explain: {
+    variants: [
+      {
+        title: "What am I watching?",
+        lines: [
+          { icon: "agent", text: "Every figure is a real AI coding agent" },
+          { icon: "hammer", text: "They are building real software right now" },
+          { icon: "ritual", text: "Pushes become rituals. !bet green or !bet red" },
+        ],
+      },
+      {
+        title: "Where the work happens",
+        lines: [
+          { icon: "book", text: "Library: reading code. Forge: writing code" },
+          { icon: "flask", text: "Alchemy: running commands. Training: tests" },
+          { icon: "bird", text: "Ravens: web lookups. Quests: orders" },
+        ],
+      },
+      {
+        title: "Join the guild",
+        lines: [
+          { icon: "star", text: "!cheer makes the guild cheer" },
+          { icon: "bolt", text: "!attack strikes the bug demon" },
+          { icon: "coin", text: "!bet green or !bet red on the next CI run" },
+        ],
+      },
+    ],
+  },
   /** Rule 42: rare events (fixed templates; the label comes from the config). */
   legendary: (label: string): string => `A legendary find · ${label}`,
   streak: (count: number, label: string): string => `${count} green runs in a row · ${label}`,

@@ -22,6 +22,8 @@ export interface StageOptions {
   seed?: number;
   /** What an earlier stage remembered, so a page reload does not reset the hall. */
   memory?: StageMemory;
+  /** Rule 43: the "What am I watching?" card. Default true; `explain=0` in the URL (and the clips) turn it off. */
+  explain?: boolean;
 }
 
 /**
@@ -81,6 +83,8 @@ export interface DirectorOptions {
   seed?: number;
   /** What earlier halls remembered; each stage takes the entry of its project. */
   memories?: StageMemory[];
+  /** Rule 43: the explainer card (default true). */
+  explain?: boolean;
 }
 
 export interface Director {

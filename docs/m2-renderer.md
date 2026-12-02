@@ -866,3 +866,25 @@ Pollers), mit festen Texten.
   der Renderer im Container eine andere Zeitzone haben kann.
 - **Demo** (`seed=16`, feste Zeiten): legendärer Fund bei 120 s (`?...&at=124`), Serie bei 342 s
   (`&project=poe2&at=345`), Nachtschicht bei 380 s (`&project=demo&at=384`).
+
+## Regel 43: Die Erklärkarte "What am I watching?"
+
+Ein neuer Zuschauer soll in zehn Sekunden verstehen, was er sieht: echte KI-Agenten bauen gerade echte Software.
+
+- **Karte:** eine Pergamentkarte im HUD (oben in der Mitte, x 205 bis 455, y 52; Pixelschrift 16 px, dunkle
+  Tinte mit hellem Rand, Titel in Dunkelgold, je Zeile ein kleines Pixel-Icon). Sie liegt frei vom Questbrett
+  (links), vom Raid-Balken, vom Ticker und von den Zählern. Feste englische Texte in `strings.explain`, kein freier
+  Text. Sie gleitet kurz ein und blendet aus (0,5 s), `HudView.explain {variant, age, seconds}`.
+- **Drei Varianten, die abwechseln** (0, 1, 2, 0, ...): (0) "What am I watching?": jede Figur ist ein echter
+  KI-Coding-Agent / sie bauen gerade echte Software / Pushes werden zu Ritualen, `!bet green` oder `!bet red`;
+  (1) "Where the work happens": Library = Code lesen, Forge = Code schreiben, Alchemy = Befehle ausführen,
+  Training = Tests, Ravens = Web-Abfragen, Quests = Aufträge (so wie `STATION_FOR_TOOL` und die Schilder in
+  `STATIONS` es festlegen); (2) "Join the guild": `!cheer`, `!attack`, `!bet green` oder `!bet red`.
+- **Takt:** 12 s sichtbar (`EXPLAIN_SECONDS`), danach frühestens nach 4 Minuten seit dem Beginn der letzten
+  (`EXPLAIN_EVERY` = 240 s). Sofort, nämlich 3 s nach dem ersten Live-Snapshot einer Seite, und 8 s nach jedem
+  `gate.resumed` (Streamstart nach einer Pause, nach den Toren); ein bloßer Reconnect oder Deploy löst sie nicht aus.
+- **Ruhe:** nie während eines Rituals oder seines Ausgangs, eines Dämons (Regel 33), der Truhe (Regel 42), einer
+  Ergebniskarte oder einer Pause. Ist sie fällig, wartet sie, bis die Halle ruhig ist; beginnt währenddessen etwas
+  davon, verschwindet sie sofort und kommt nach 20 s wieder in Frage.
+- **Schalter:** `explain=0` in der URL (`DirectorOptions.explain` / `StageOptions.explain`); die Clips (`web/src/clip.ts`)
+  geben `explain: false` und zeichnen ohnehin kein HUD.

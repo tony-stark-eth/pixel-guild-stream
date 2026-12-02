@@ -251,3 +251,10 @@ eine **Serie** (5 grüne CI-Läufe in Folge in einem Projekt: Ruhm-Banner für 2
 (erster Commit nach 23:00 oder vor 05:00 Ortszeit des Hosts, höchstens einmal pro Nacht: eine Eule landet auf
 dem Fensterbrett, der Mond geht größer auf). Nur öffentliche Projekte, feste Texte. Neue Sprachdateien
 entstehen mit `npm run voice:render` (vorhandene werden übersprungen).
+
+### Erklärkarte
+
+Alle vier Minuten (und gleich nach dem Start) zeigt der Stream 12 Sekunden lang eine Karte "What am I watching?" mit
+festen Texten in drei abwechselnden Varianten: was man sieht, wo welche Arbeit stattfindet (Library, Forge,
+Alchemy ...), und welche Chat-Befehle es gibt. Sie erscheint nie während Ritual, Dämon, Truhe oder Ergebniskarte.
+`explain=0` in der Renderer-URL schaltet sie ab (Regel 43).

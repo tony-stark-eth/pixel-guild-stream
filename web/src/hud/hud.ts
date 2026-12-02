@@ -195,6 +195,91 @@ function drawRaid(ctx: Ctx, raid: NonNullable<HudView["raid"]>, s: number, y: nu
   if (done) box(ctx, s, bx + ((Math.floor(t * 6) * 9) % bw), y + 13, 3, 3.6, "#fffbe0"); // a glint runs along the full bar
 }
 
+// ── "What am I watching?" card (rule 43) ───────────────────────────────────
+
+type ExplainIcon = "agent" | "hammer" | "ritual" | "book" | "flask" | "bird" | "star" | "bolt" | "coin" | "question";
+
+/** A small pixel icon in a 12 by 12 cell, drawn with boxes (logical pixels). */
+function explainIcon(ctx: Ctx, s: number, icon: ExplainIcon, x: number, y: number): void {
+  const b = (dx: number, dy: number, w: number, h: number, c: string): void => box(ctx, s, x + dx, y + dy, w, h, c);
+  const ink = "#1a1030";
+  switch (icon) {
+    case "agent": // a wizard's hat over a face
+      b(5, 0, 2, 2, ink); b(4, 1, 4, 3, "#4a3aa8"); b(3, 3, 6, 2, "#4a3aa8"); b(1, 5, 10, 2, "#2a1c78"); b(1, 5, 10, 1, "#f0c040");
+      b(3, 7, 6, 4, "#f0c8a8"); b(4, 8, 1, 2, ink); b(7, 8, 1, 2, ink); b(3, 7, 6, 1, ink);
+      break;
+    case "hammer":
+      b(1, 1, 6, 4, "#8a8a98"); b(1, 1, 6, 1, "#c8c8d8"); b(7, 2, 1, 2, "#6a6a78"); b(4, 5, 2, 7, "#8a5a2c"); b(4, 5, 1, 7, "#b07a3c");
+      break;
+    case "ritual": // a rune circle with a spark
+      b(2, 5, 8, 1, "#c09a40"); b(1, 6, 10, 2, "#f0c040"); b(2, 8, 8, 1, "#c09a40"); b(5, 2, 2, 8, "#ffe9a0"); b(3, 4, 6, 1, "#ffe9a0");
+      break;
+    case "book":
+      b(1, 2, 10, 8, ink); b(2, 3, 4, 6, "#c0392b"); b(6, 3, 4, 6, "#a02a20"); b(5, 3, 2, 6, "#f0c040"); b(3, 4, 2, 1, "#f4e0b0"); b(7, 4, 2, 1, "#f4e0b0");
+      break;
+    case "flask":
+      b(5, 0, 2, 4, "#c8e8f0"); b(3, 4, 6, 1, "#c8e8f0"); b(2, 5, 8, 6, "#3fbf5a"); b(2, 5, 8, 1, "#a8f8b8"); b(3, 7, 2, 2, "#e0ffe8");
+      break;
+    case "bird": // a raven
+      b(3, 3, 7, 5, ink); b(8, 2, 3, 3, ink); b(11, 3, 1, 1, "#f0c040"); b(9, 3, 1, 1, "#ffffff"); b(1, 6, 3, 2, ink); b(4, 8, 1, 3, "#f0c040"); b(7, 8, 1, 3, "#f0c040");
+      break;
+    case "star":
+      b(5, 0, 2, 12, "#ffd84a"); b(0, 5, 12, 2, "#ffd84a"); b(3, 3, 6, 6, "#ffd84a"); b(5, 4, 2, 4, "#fff4b8");
+      break;
+    case "bolt":
+      b(6, 0, 4, 2, "#9ad8ff"); b(5, 2, 4, 2, "#9ad8ff"); b(3, 4, 6, 2, "#ffffff"); b(4, 6, 4, 2, "#9ad8ff"); b(3, 8, 3, 2, "#9ad8ff"); b(2, 10, 2, 2, "#9ad8ff");
+      break;
+    case "coin":
+      b(2, 1, 8, 10, ink); b(1, 3, 10, 6, ink); b(3, 2, 6, 8, "#f0c040"); b(2, 4, 8, 4, "#f0c040"); b(4, 3, 2, 3, "#fff2b0"); b(5, 5, 2, 3, "#c98a10");
+      break;
+    case "question":
+      b(3, 0, 6, 2, "#6a3fe0"); b(8, 2, 2, 3, "#6a3fe0"); b(5, 5, 4, 2, "#6a3fe0"); b(5, 7, 2, 2, "#6a3fe0"); b(5, 10, 2, 2, "#6a3fe0");
+      break;
+  }
+}
+
+/**
+ * The explainer card: a title and three lines with an icon each, in the HUD's parchment, fixed texts
+ * (strings.explain). It sits at the top centre of the hall, clear of the quest board, the raid bar and the ticker.
+ */
+function drawExplain(ctx: Ctx, ex: NonNullable<HudView["explain"]>, s: number): void {
+  const v = strings.explain.variants[ex.variant % strings.explain.variants.length];
+  if (!v) return;
+  const fade = Math.min(1, ex.age / 0.5, (ex.seconds - ex.age) / 0.5);
+  if (fade <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+  ctx.font = `700 ${fpx(16, s)}px ${FONT_PIXEL}`;
+  const widest = Math.max(...v.lines.map((l) => ctx.measureText(l.text).width / s));
+  const w = Math.min(340, Math.max(250, Math.ceil(widest) + 46));
+  const lineH = 15;
+  const h = 18 + v.lines.length * lineH + 6;
+  const x = Math.round(330 - w / 2);
+  const y = 52 + Math.round((1 - Math.min(1, ex.age / 0.5)) * -6); // slides down a little as it appears
+  parchment(ctx, s, x, y, w, h, 5);
+  box(ctx, s, x + 3, y + 3, w - 6, 0.8, "#c98a10");
+  box(ctx, s, x + 3, y + h - 3.8, w - 6, 0.8, "#c98a10");
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  // title: the question mark seal, the title in dark gold
+  explainIcon(ctx, s, "question", x + 8, y + 5);
+  ctx.font = `700 ${fpx(16, s)}px ${FONT_PIXEL}`;
+  ctx.fillStyle = "rgba(255, 244, 210, 0.9)";
+  ctx.fillText(v.title, (x + 24) * s + 1, (y + 14) * s + 1);
+  ctx.fillStyle = "#5a3600";
+  ctx.fillText(v.title, (x + 24) * s, (y + 14) * s);
+  box(ctx, s, x + 8, y + 17.5, w - 16, 0.6, C.parchmentDark);
+  v.lines.forEach((l, i) => {
+    const ly = y + 20 + i * lineH;
+    explainIcon(ctx, s, l.icon as ExplainIcon, x + 9, ly + 1);
+    ctx.fillStyle = "rgba(255, 244, 210, 0.9)";
+    ctx.fillText(fitText(ctx, l.text, (w - 36) * s), (x + 26) * s + 1, (ly + 10) * s + 1);
+    ctx.fillStyle = "#2a1c10";
+    ctx.fillText(fitText(ctx, l.text, (w - 36) * s), (x + 26) * s, (ly + 10) * s);
+  });
+  ctx.restore();
+}
+
 // ── status seal ─────────────────────────────────────────────────────────────
 
 /** Returns the left edge of the status tail. */
@@ -509,6 +594,7 @@ export const drawHud: DrawHud = (ctx, hud, t, scale) => {
   const shared = hud.roster !== undefined && hud.roster.length > 0;
   const titleRight = drawTitle(ctx, hud, t, scale, shared ? 250 : 330);
   if (hud.raid) drawRaid(ctx, hud.raid, scale, 4 + (hud.goals[0] ? 31 : 21) + 3, t);
+  if (hud.explain && !resting) drawExplain(ctx, hud.explain, scale);
   const statusLeft = drawStatus(ctx, hud.status, hud.delaySeconds, t, scale);
   if (shared) drawRoster(ctx, hud, scale, titleRight, statusLeft);
   drawTicker(ctx, hud, scale);

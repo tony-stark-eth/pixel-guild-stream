@@ -278,7 +278,7 @@ function setup(): void {
   let speeds: number[] = [];
 
   const fresh = (s: ClipSpec): ReturnType<typeof createReplay> => {
-    const r = createReplay(s, createDirector({ seed: s.seed }));
+    const r = createReplay(s, createDirector({ seed: s.seed, explain: false }));
     r.preroll();
     return r;
   };
