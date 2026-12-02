@@ -363,3 +363,8 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
 - 07:23 S4 live (PR #27 Questbrett/Lehrlinge, #28 Fix: Snapshot nach erster Abfrage, Türen nur nach echter Pause).
   Brett zeigt live poe2#133 und news#268; news#283 fehlte (prüfen: Scanner verworfen?). Siegel blass.
   Offen: pr.closed-Ereignis (geschlossene PRs bleiben bis zum nächsten Snapshot). Danach S5 gerenderte Clips.
+- 09:30 Spannungsplan komplett live: #29 Siegel/pr.closed, #30 seltene Ereignisse (Regel 42), #31 Ritual nach Lauf + `shown`
+  im Verlauf, #32 S5 Clips (`ccstream clip --list|--at`, nur Host, nice). Probe-Clip an Kevin, wartet auf Veto.
+  Nächstes: Anime-Look als Probe im Renderer hinter `?style=anime` (eine Figur zuerst, Memory mockups-in-renderer).
+  Später: Clip-Automatik (Kandidaten täglich rendern); Hochladen zu TikTok nur nach Kevins OK.
+- 09:35 Anime-Look endgültig verworfen (Kevin: "sieht scheiße aus"), Probe #33 zurückgenommen. Pixel-Stil bleibt.
