@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { allowEvent, findCandidates, formatCandidates, planClip, readHistory } from "../../src/clip/plan.ts";
 import type { StreamEvent } from "../../src/events.ts";
+import { integratedOf, loudnessChain } from "../../src/clip/render.ts";
 
 const T0 = Date.parse("2026-12-02T07:00:00Z");
 const s = (sec: number): number => T0 + sec * 1000;
@@ -109,5 +110,14 @@ describe("planClip", () => {
   it("allowEvent keeps events without a project and drops other projects", () => {
     expect(allowEvent({ type: "viewer.cheered", ts: 1 }, allowed)).not.toBeNull();
     expect(allowEvent({ type: "session.started", ts: 1, project: "secret", session: "s2" }, allowed)).toBeNull();
+  });
+});
+
+describe("loudness", () => {
+  it("reads the integrated loudness of the ebur128 summary and builds the chain", () => {
+    const stderr = "[Parsed_ebur128_0 @ 0x1] t: 1 M: -20 S: -20 I: -19.0 LUFS\n  Integrated loudness:\n    I:         -18.0 LUFS\n    Threshold: -28.4 LUFS\n";
+    expect(integratedOf(stderr)).toBe(-18);
+    expect(() => integratedOf("nothing")).toThrow(/integrated/);
+    expect(loudnessChain(4)).toBe("volume=4.00dB,aresample=192000,alimiter=limit=0.7:attack=1:release=60:level=disabled,aresample=48000");
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StreamEvent } from "../../src/events.ts";
-import { clampCrop, clipFrames, clipTexts, clipTimeOf, createClipCamera, createReplay, focusView, ritualStatus } from "../../web/src/clip/timeline.ts";
+import { CIRCLE_SIDE, OUTCOME_SIDE, RITUAL_CENTRE, clampCrop, clipFrames, clipTexts, clipTimeOf, createClipCamera, createReplay, focusView, ritualStatus } from "../../web/src/clip/timeline.ts";
 import { createDirector } from "../../web/src/stage/director.ts";
 import type { FrameView } from "../../web/src/view.ts";
 
@@ -76,15 +76,27 @@ describe("clip camera and texts", () => {
     expect(clampCrop({ x: 640, y: 360, side: 200 })).toEqual({ x: 540, y: 212, side: 200 });
   });
 
-  it("leans in on the result of the ritual and eases back", () => {
-    const cam = createClipCamera(350);
-    const base = { ritual: undefined, camera: undefined } as unknown as FrameView;
-    const rest = cam.step(base, 1 / 30);
-    expect(rest.side).toBe(312);
-    const win = { ...base, ritual: { x: 350, y: 271, state: "win", age: 0.5 } } as unknown as FrameView;
-    let c = rest;
-    for (let i = 0; i < 60; i++) c = cam.step(win, 1 / 30);
-    expect(c.side).toBeLessThan(260);
+  it("stays on the rune circle in a ritual clip, also before it lights up, and pulls back only around the outcome", () => {
+    const cam = createClipCamera({ kind: "ritual", outcomeAt: 20 });
+    const empty = { ritual: undefined, camera: { x: 580, y: 220, zoom: 1.5 } } as unknown as FrameView;
+    const first = cam.step(empty, 1 / 30, 0);
+    expect(first.side).toBe(CIRCLE_SIDE);
+    expect(first.x).toBe(RITUAL_CENTRE.x);
+    let c = first;
+    for (let i = 1; i < 30 * 19; i++) c = cam.step(empty, 1 / 30, i / 30);
+    expect(c.side).toBeCloseTo(CIRCLE_SIDE, 5);
+    for (let i = 0; i < 60; i++) c = cam.step(empty, 1 / 30, 20 + i / 30);
+    expect(c.side).toBeGreaterThan(OUTCOME_SIDE - 15);
+    for (let i = 0; i < 150; i++) c = cam.step(empty, 1 / 30, 25 + i / 30);
+    expect(c.side).toBeLessThan(CIRCLE_SIDE + 5);
+  });
+
+  it("follows the stage's camera in a moment clip and rests on the whole height", () => {
+    const cam = createClipCamera({ kind: "moment", outcomeAt: null, focusX: 320 });
+    expect(cam.step({ camera: undefined } as unknown as FrameView, 1 / 30, 0).side).toBe(312);
+    let c = cam.step({ camera: { x: 580, y: 220, zoom: 1.5 } } as unknown as FrameView, 1 / 30, 0.03);
+    for (let i = 0; i < 90; i++) c = cam.step({ camera: { x: 580, y: 220, zoom: 1.5 } } as unknown as FrameView, 1 / 30, i / 30);
+    expect(c.side).toBeCloseTo(208, 0);
   });
 
   it("has fixed lines per kind and the label only from the config", () => {

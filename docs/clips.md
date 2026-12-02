@@ -28,19 +28,24 @@ ccstream clip --at <ISO> --before 20 --after 40 --out /pfad/clip.mp4
   Zeilen (`web/src/clip/timeline.ts`) plus das Label aus der Config. Keine Zuschauernamen.
 - **Seite** (`web/src/clip.ts`, Einstieg wie `web/tools/shot.sh` als `file://`-Bundle): oben Titelband
   (Projekt, fester Haken, z. B. "Will the spell hold?"), Mitte die Halle als Quadrat (Boden bis
-  Oberkante des HUD, 3,46 Gerätepixel je Logikpixel, nächster Nachbar), Kamera folgt der Stage
-  (Regel 34) und lehnt sich bei Start und Ausgang des Rituals heran; unten der Stand
+  Oberkante des HUD, nächster Nachbar). Kamera im Ritual- und Dämon-Clip durchgehend auf dem
+  Runenkreis (Ausschnitt 156 px, der Ring füllt rund 60 % der Breite, Waage und Sanduhr daneben),
+  auch vor dem Start und im Zeitraffer; nur zum Ausgang (−0,1 bis +4,5 s) zieht sie auf 260 px auf,
+  beim Dämonensieg folgt sie dort der Stage-Kamera (Regel 34). Raid und sonstige Momente: ganze
+  Höhe (312 px), folgt der Stage-Kamera. Unten der Stand
   ("Trials 3 / 7") und nach dem Ausgang das Ergebnis. HUD und Ticker fehlen. Im Ritual-Clip nur
   CI-Karten (failed, loot), damit weder eine Merge-Karte noch ihr Herold den Moment stiehlt.
 - **Ton:** zweiter, stiller Durchlauf in einem `OfflineAudioContext` (Betten, Ereignisse, Musik,
   Herold-mp3 aus `web/public/voice`, im Speicher übergeben). Im Zeitraffer Geräusche auf 0,3.
+  Danach auf −14 LUFS: Verstärkung, Limiter bei 4-facher Überabtastung auf −3,1 dBFS (Reserve für
+  AAC), bis zu fünf Korrekturläufe (`loudnorm` verfehlte das Ziel wegen der Fanfaren-Spitzen).
 - **Treiber** (`src/clip/render.ts`, `chrome.ts`): `google-chrome --headless=new
   --remote-debugging-pipe` (kein Port), Bilder als PNG über die Pipe in `ffmpeg` (crf 18,
   AAC 160k). Build, Chrome und ffmpeg unter `nice -n 15`, Temporäres unter
   `~/.cache/claude-tmp/cc-session-visualize-stream/clip-*`. Nichts davon berührt die Box.
 
-Probe 2026-12-02: Ritual News Aggregator (430 s, grün), 40 s, 21,5 MB, rund 75 s Rechenzeit,
-−18 LUFS, Spitze −0,8 dBFS.
+Probe 2026-12-02: Ritual News Aggregator (430 s, grün), 40 s, 22,4 MB, rund 75 s Rechenzeit,
+−14,1 LUFS, True Peak −1,4 dBTP (gemessen am fertigen mp4).
 
 ## Offen
 
@@ -50,4 +55,4 @@ Probe 2026-12-02: Ritual News Aggregator (430 s, grün), 40 s, 21,5 MB, rund 75 
 - Bildschirmzeit nur geschätzt; besser wäre ein Feld im Verlauf (Format-Änderung).
 - Der Live-Renderer hat ein Gedächtnis (localStorage: Zähler, Ränge, lebende Dämonen); der Clip
   kennt nur Snapshot und Verlauf.
-- Lautheit für TikTok eher −14 LUFS; Upload bleibt manuell.
+- Upload bleibt manuell.

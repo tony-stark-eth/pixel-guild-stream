@@ -66,7 +66,6 @@ function paintWorld(ctx: Ctx, view: FrameView): void {
   ctx.clearRect(0, 0, W, H);
   drawHallBack(ctx, view.hall, view.t);
   if (view.ritual) drawRitualBack(ctx, view.ritual, view.t);
-  if (view.hall.quests) drawQuestBoard(ctx, view.hall.quests, view.t);
   const bodies: { y: number; draw: () => void }[] = [
     ...view.actors.map((a) => ({ y: a.y, draw: () => drawFigure(ctx, a) })),
     ...view.critters.map((c) => ({ y: c.y, draw: () => drawCritter(ctx, c) })),
@@ -76,6 +75,7 @@ function paintWorld(ctx: Ctx, view: FrameView): void {
   for (const b of bodies.sort((p, q) => p.y - q.y)) b.draw();
   drawHallFront(ctx, view.hall, view.t);
   if (view.ritual) drawRitualFront(ctx, view.ritual, view.t);
+  if (view.hall.quests) drawQuestBoard(ctx, view.hall.quests, view.t);
   drawEffects(ctx, view.effects, view.hall, view.t);
 }
 
@@ -196,13 +196,15 @@ function createPainter(texts: ClipTexts, outcomeAt: number | null): Painter {
       }
       if (speed > 1) {
         octx.save();
-        octx.font = pixel(40);
+        octx.font = pixel(30);
         octx.textAlign = "right";
         octx.textBaseline = "top";
+        const label = `▶▶ ×${speed}`;
+        const w = octx.measureText(label).width + 28;
         octx.fillStyle = "rgba(0,0,0,0.55)";
-        octx.fillRect(OUT_W - 230, TOP + 24, 206, 64);
+        octx.fillRect(OUT_W - 24 - w, TOP + 20, w, 46);
         octx.fillStyle = GOLD;
-        octx.fillText(`▶▶ ×${speed}`, OUT_W - 44, TOP + 36);
+        octx.fillText(label, OUT_W - 38, TOP + 29);
         octx.restore();
       }
 
@@ -288,8 +290,7 @@ function setup(): void {
       replay = fresh(s);
       seconds = replay.frames / FPS;
       outcomeAt = s.outcome !== undefined ? clipTimeOf(s.segments, s.outcome) : null;
-      const focus = s.kind === "raid" ? 560 : s.kind === "moment" ? 320 : 350;
-      camera = createClipCamera(focus);
+      camera = createClipCamera({ kind: s.kind, outcomeAt, focusX: s.kind === "raid" ? 560 : 320 });
       painter = createPainter(clipTexts(s.kind, s.ok, s.label), outcomeAt);
       speeds = clipFrames(s.segments).map((f) => f.speed);
       frame = 0;
@@ -326,7 +327,7 @@ function setup(): void {
       if (!next || !spec) return null;
       const view = focusView(next, spec.kind);
       const t = frame / FPS;
-      const crop = camera.step(view, 1 / FPS);
+      const crop = camera.step(view, 1 / FPS, t);
       painter.paint(view, crop, t, seconds, speeds[frame] ?? 1);
       frame++;
       return painter.canvas.toDataURL("image/png");

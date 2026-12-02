@@ -33,14 +33,49 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const VOICE_DIR = path.join(ROOT, "web/public/voice");
 const FPS = 30;
 
-function run(cmd: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<void> {
+/** Runs a command; resolves with its stderr. */
+function run(cmd: string, args: string[], env: NodeJS.ProcessEnv = process.env): Promise<string> {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { cwd: ROOT, env, stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
     p.stderr.on("data", (d: Buffer) => (err += d.toString()));
     p.on("error", reject);
-    p.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`${path.basename(cmd)} failed (${code}): ${err.trim().slice(-500)}`))));
+    p.on("exit", (code) => (code === 0 ? resolve(err) : reject(new Error(`${path.basename(cmd)} failed (${code}): ${err.trim().slice(-500)}`))));
   });
+}
+
+/**
+ * Short-video loudness: −14 LUFS integrated, true peak at most −1 dBTP after AAC. A gain, then a
+ * limiter at 4× oversampling (close to true peak) set to −3.1 dBFS, which leaves room for the AAC
+ * overshoot (about 1.5 dB measured). ffmpeg's loudnorm misses the target here (fanfare peaks).
+ */
+export const LOUDNESS = { I: -14, LIMIT: 0.7, TOLERANCE: 0.2 } as const;
+
+export function loudnessChain(gainDb: number): string {
+  return `volume=${gainDb.toFixed(2)}dB,aresample=192000,alimiter=limit=${LOUDNESS.LIMIT}:attack=1:release=60:level=disabled,aresample=48000`;
+}
+
+/** Integrated loudness from the summary of ffmpeg's ebur128 filter. */
+export function integratedOf(stderr: string): number {
+  const all = [...stderr.matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)];
+  const v = Number(all.at(-1)?.[1]);
+  if (!Number.isFinite(v)) throw new Error("ebur128: no integrated loudness");
+  return v;
+}
+
+async function normalise(ffmpeg: string, nice: number, input: string, output: string): Promise<number> {
+  const ff = (args: string[]): Promise<string> => run("nice", ["-n", String(nice), ffmpeg, "-hide_banner", "-nostats", ...args]);
+  const measure = async (file: string): Promise<number> => integratedOf(await ff(["-i", file, "-af", "ebur128", "-f", "null", "-"]));
+  let gain = LOUDNESS.I - (await measure(input));
+  let got = NaN;
+  // The limiter takes more off the louder it gets, so correct a few times, a little more than the error.
+  for (let pass = 0; pass < 5; pass++) {
+    await ff(["-y", "-i", input, "-af", loudnessChain(gain), output]);
+    got = await measure(output);
+    if (Math.abs(got - LOUDNESS.I) <= LOUDNESS.TOLERANCE) break;
+    gain += (LOUDNESS.I - got) * 1.5;
+  }
+  return got;
 }
 
 function voiceFiles(): Record<string, string> {
@@ -91,6 +126,8 @@ export async function renderClip(plan: ClipPlan, o: RenderOptions): Promise<Rend
     log(`${frames} frames (${(frames / FPS).toFixed(1)} s); rendering the sound`);
     const b64 = await page.evaluate<string>("ccclip.audio()");
     fs.writeFileSync(wav, Buffer.from(b64, "base64"));
+    const loud = path.join(o.tmp, "sound-14.wav");
+    log(`sound at ${(await normalise(o.ffmpeg ?? "ffmpeg", nice, wav, loud)).toFixed(1)} LUFS`);
     const outcome = await page.evaluate<number | null>("ccclip.outcomeSeconds()");
     const keep = stillFrame(frames, outcome);
 
@@ -99,7 +136,7 @@ export async function renderClip(plan: ClipPlan, o: RenderOptions): Promise<Rend
       [
         "-n", String(nice), o.ffmpeg ?? "ffmpeg", "-y", "-loglevel", "error",
         "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "png", "-i", "-",
-        "-i", wav,
+        "-i", loud,
         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS),
         "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
         "-shortest", "-movflags", "+faststart", o.out,

@@ -105,28 +105,51 @@ export function clampCrop(c: Crop): Crop {
   return { side, x: Math.min(HALL_W - h, Math.max(h, c.x)), y: Math.min(HALL_H - h, Math.max(h, c.y)) };
 }
 
+/** Rule 37: the rune circle (stage RITUAL_AT); its ring is 92 px wide. */
+export const RITUAL_CENTRE = { x: 350, y: 271 } as const;
+/** Ritual clips: the ring fills about 60 % of the panel, scale and sand-glass beside it. */
+export const CIRCLE_SIDE = 156;
+/** Ritual clips: the short pull back at the outcome (pillar of light, cheering, a leaping demon). */
+export const OUTCOME_SIDE = 260;
+const OUTCOME_HOLD = 4.5;
+
+export interface ClipCameraOptions {
+  kind: ClipKindName;
+  /** Seconds into the clip of the outcome, if any. */
+  outcomeAt: number | null;
+  /** Raid and moment clips: where the camera rests. */
+  focusX?: number;
+}
+
 /**
- * The clip camera: a square on the hall that follows the stage's own camera (rule 34) and leans in
- * on the ritual when it starts and when it ends. Eases with a fixed rate per frame, so it is pure.
+ * The clip camera: a square on the hall, eased with a fixed rate per frame, so it is pure.
+ * Ritual and demon clips stay on the rune circle the whole time (also before it lights up and in
+ * the time-lapse) and pull back only around the outcome; a slain demon is followed there by the
+ * stage's camera (rule 34). Raid and moment clips rest on the whole height and follow the stage.
  */
-export function createClipCamera(focusX: number): { step(view: FrameView, dt: number): Crop } {
-  const rest = (): Crop => clampCrop({ x: focusX, y: HALL_H / 2, side: BASE_SIDE });
-  let cur = rest();
+export function createClipCamera(o: ClipCameraOptions): { step(view: FrameView, dt: number, t: number): Crop } {
+  const ritual = o.kind === "ritual" || o.kind === "demon";
+  let cur: Crop = { x: 0, y: 0, side: BASE_SIDE };
   let first = true;
+  const targetOf = (view: FrameView, t: number): Crop => {
+    if (ritual) {
+      const atOutcome = o.outcomeAt !== null && t >= o.outcomeAt - 0.1 && t < o.outcomeAt + OUTCOME_HOLD;
+      if (!atOutcome) return { x: RITUAL_CENTRE.x, y: RITUAL_CENTRE.y - 36, side: CIRCLE_SIDE };
+      if (o.kind === "demon" && view.camera) return { x: view.camera.x, y: view.camera.y, side: BASE_SIDE / Math.max(1, view.camera.zoom) };
+      return { x: RITUAL_CENTRE.x, y: RITUAL_CENTRE.y - 90, side: OUTCOME_SIDE };
+    }
+    if (view.camera) return { x: view.camera.x, y: view.camera.y, side: BASE_SIDE / Math.max(1, view.camera.zoom) };
+    return { x: o.focusX ?? HALL_W / 2, y: HALL_H / 2, side: BASE_SIDE };
+  };
   return {
-    step(view, dt) {
-      let target = rest();
-      const r = view.ritual;
-      if (view.camera) target = { x: view.camera.x, y: view.camera.y, side: BASE_SIDE / Math.max(1, view.camera.zoom) };
-      else if (r && (r.state === "win" || r.state === "lose") && r.age < 4) target = { x: r.x, y: r.y - 40, side: 240 };
-      else if (r && r.state === "run" && r.age < 3) target = { x: r.x, y: r.y - 40, side: 280 };
-      target = clampCrop(target);
+    step(view, dt, t) {
+      const target = clampCrop(targetOf(view, t));
       if (first) {
         first = false;
         cur = target;
         return cur;
       }
-      const k = 1 - Math.exp(-dt * 3.2);
+      const k = 1 - Math.exp(-dt * 3.5);
       cur = clampCrop({ x: cur.x + (target.x - cur.x) * k, y: cur.y + (target.y - cur.y) * k, side: cur.side + (target.side - cur.side) * k });
       return cur;
     },
