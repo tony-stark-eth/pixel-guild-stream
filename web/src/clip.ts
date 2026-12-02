@@ -21,7 +21,7 @@ import { drawRitualBack, drawRitualFront } from "./hall/ritual.ts";
 import { drawQuestBoard } from "./hall/quests.ts";
 import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawCard } from "./hud/cards.ts";
-import { FONT_PIXEL, FONT_SERIF, fontsReady } from "./hud/fonts.ts";
+import { FONT_PIXEL, FONT_SERIF, fontsReady, noLigatures } from "./hud/fonts.ts";
 import { drawOverlays } from "./hud/overlays.ts";
 import { drawQuestTitles } from "./hud/quests.ts";
 import { H, W } from "./layout.ts";
@@ -59,7 +59,7 @@ const BAD = "#ff7a66";
 function ctx2d(c: HTMLCanvasElement): Ctx {
   const ctx = c.getContext("2d");
   if (!ctx) throw new Error("no 2d context");
-  return ctx;
+  return noLigatures(ctx); // no "fi" ligature: the pixel font draws it wrong
 }
 
 function paintWorld(ctx: Ctx, view: FrameView): void {

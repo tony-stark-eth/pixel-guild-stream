@@ -31,7 +31,7 @@ import { drawRitualBack, drawRitualFront } from "./hall/ritual.ts";
 import { drawQuestBoard } from "./hall/quests.ts";
 import { drawQuestTitles } from "./hud/quests.ts";
 import { drawApprentice } from "./art/apprentice.ts";
-import { fontsReady } from "./hud/fonts.ts";
+import { fontsReady, noLigatures } from "./hud/fonts.ts";
 import { drawBossBars, drawDamagePops } from "./hud/boss.ts";
 import { drawHud } from "./hud/hud.ts";
 import { drawOverlays } from "./hud/overlays.ts";
@@ -595,7 +595,7 @@ function build(name: string, age: number): FrameView {
 function ctx2d(canvas: HTMLCanvasElement): Ctx {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no 2d context");
-  return ctx;
+  return noLigatures(ctx); // no "fi" ligature: the pixel font draws it wrong
 }
 
 async function main(): Promise<void> {
