@@ -1,4 +1,5 @@
 /** Commands that run the pipeline: run, tail, record, replay. */
+import { Clipper } from "../clips/clipper.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -64,6 +65,8 @@ export async function runRun(loaded: LoadedConfig, opts: LiveOptions): Promise<n
   });
   const server = new StreamServer({ host: loaded.config.listen.host, port: loaded.config.listen.port, snapshot: () => app.snapshot() });
   const counts = new Map<string, number>();
+  const clips = loaded.config.clips;
+  if (clips.enabled) app.onEvent(new Clipper({ kinds: clips.kinds, beforeS: clips.before_s, afterS: clips.after_s }).handle);
   app.onEvent((e) => {
     counts.set(e.type, (counts.get(e.type) ?? 0) + 1);
     server.send(e);

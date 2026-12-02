@@ -43,6 +43,8 @@ on_term() {
 }
 trap on_term TERM INT
 
+# a restart of the same container keeps /tmp: a stale lock from a killed Xvfb would make it loop
+rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
 Xvfb :99 -screen 0 ${W}x${H}x24 -nolisten tcp -nocursor >/dev/null 2>&1 & PIDS+=($!)
 pulseaudio --daemonize=no --exit-idle-time=-1 --log-level=error -n \
   --load="module-native-protocol-unix" \
@@ -68,14 +70,32 @@ ENC=(-c:v libx264 -preset veryfast -b:v 4500k -maxrate 4500k -bufsize 9000k -pix
      -g $((FPS*2)) -keyint_min $((FPS*2)) -sc_threshold 0 -af "volume=${AUDIO_GAIN_DB}dB,alimiter=limit=0.89:level=0" -c:a aac -b:a 160k -ar 48000 -ac 2)
 IN=(-thread_queue_size 512 -f x11grab -draw_mouse 0 -framerate $FPS -video_size ${W}x${H} -i :99.0+0,0 -thread_queue_size 512 -f pulse -i box.monitor)
 
+# Clip ring buffer: the same encoder also writes 6 s matroska segments (16, wrapping) to CLIPBUF_DIR,
+# a host tmpfs dir mounted by run.sh. onfail=ignore: a problem with that dir never stops the real output.
+# 6 s because the segment muxer cuts at keyframes and the GOP is 2 s.
+CLIP=""
+if [ -n "${CLIPBUF_DIR:-}" ] && [ -d "$CLIPBUF_DIR" ] && [ -w "$CLIPBUF_DIR" ]; then
+  CLIP="[f=segment:segment_time=6:segment_wrap=16:segment_format=matroska:reset_timestamps=1:onfail=ignore]${CLIPBUF_DIR}/seg%02d.mkv"
+fi
+
 if [ -n "${RTMP_URL:-}" ]; then
-  echo "entrypoint: streaming to RTMP (url masked)"
-  ffmpeg -hide_banner -loglevel warning "${IN[@]}" "${ENC[@]}" -f flv "$RTMP_URL" \
-    > >(mask >&2) 2>&1 &
+  echo "entrypoint: streaming to RTMP (url masked)${CLIP:+, clip buffer on}"
+  if [ -n "$CLIP" ]; then
+    ffmpeg -hide_banner -loglevel warning "${IN[@]}" -map 0:v -map 1:a "${ENC[@]}" -flags +global_header \
+      -f tee "[f=flv:onfail=abort]${RTMP_URL}|${CLIP}" > >(mask >&2) 2>&1 &
+  else
+    ffmpeg -hide_banner -loglevel warning "${IN[@]}" "${ENC[@]}" -f flv "$RTMP_URL" \
+      > >(mask >&2) 2>&1 &
+  fi
   FFPID=$!
 else
-  echo "entrypoint: recording ${DURATION}s to $OUTPUT"
-  ffmpeg -hide_banner -loglevel warning -y "${IN[@]}" -t "$DURATION" "${ENC[@]}" -movflags +faststart "$OUTPUT" &
+  echo "entrypoint: recording ${DURATION}s to $OUTPUT${CLIP:+, clip buffer on}"
+  if [ -n "$CLIP" ]; then
+    ffmpeg -hide_banner -loglevel warning -y "${IN[@]}" -t "$DURATION" -map 0:v -map 1:a "${ENC[@]}" -flags +global_header \
+      -f tee "[f=mp4:movflags=+faststart]${OUTPUT}|${CLIP}" &
+  else
+    ffmpeg -hide_banner -loglevel warning -y "${IN[@]}" -t "$DURATION" "${ENC[@]}" -movflags +faststart "$OUTPUT" &
+  fi
   FFPID=$!
 fi
 

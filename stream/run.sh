@@ -10,6 +10,10 @@ extra=()
 for v in SCENE_PORT DEVTOOLS_PORT; do [ -n "${!v:-}" ] && extra+=(-e "$v=${!v}"); done
 [ -n "${SCENE_URL:-}" ] && extra+=(-e "SCENE_URL=$SCENE_URL")
 [ -n "${AUDIO_GAIN_DB:-}" ] && extra+=(-e "AUDIO_GAIN_DB=$AUDIO_GAIN_DB")
+# clip ring buffer on host tmpfs (see clip.sh); the box writes segments there through the encoder's tee output
+clipbuf="${CLIPBUF_DIR:-/dev/shm/ccstream-clipbuf}"
+mkdir -p "$clipbuf"
+extra+=(-v "$clipbuf:/clipbuf" -e CLIPBUF_DIR=/clipbuf)
 exec docker run -d --name ccstream-box --restart unless-stopped --memory 3500m --memory-swap 3500m \
   --user "$(id -u):$(id -g)" --env-file "$repo/.env" "${extra[@]}" \
   -v "$repo/web/dist:/scene:ro" ccstream-box

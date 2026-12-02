@@ -103,6 +103,18 @@ export const ChatConfig = z.strictObject({
 });
 export type ChatConfig = z.infer<typeof ChatConfig>;
 
+/** Vertical 9:16 clips of the boss kill, a merged PR and the closing chronicle. Needs the box's clip ring buffer (see stream/entrypoint.sh). */
+export const ClipsConfig = z.strictObject({
+  enabled: z.boolean().default(false),
+  /** Seconds before the moment. */
+  before_s: z.number().int().min(0).max(40).default(6),
+  /** Seconds after the moment; the cut waits this long. */
+  after_s: z.number().int().min(1).max(40).default(20),
+  kinds: z.array(z.enum(["boss", "pr", "closing"])).min(1).default(["boss", "pr", "closing"]),
+}).refine((c) => c.before_s + c.after_s <= 80, { message: "clips: before_s + after_s must be at most 80 (the buffer holds 90 s)", path: ["before_s"] });
+export type ClipsConfig = z.infer<typeof ClipsConfig>;
+const CLIPS_DEFAULT: ClipsConfig = { enabled: false, before_s: 6, after_s: 20, kinds: ["boss", "pr", "closing"] };
+
 export const StreamConfig = z.strictObject({
   projects: z.array(ProjectConfig).min(1).max(20),
   /** Path prefixes (after realpath) that are never streamed. Beats `projects`. */
@@ -137,6 +149,7 @@ export const StreamConfig = z.strictObject({
       poll_seconds: z.number().int().min(30).max(3600).default(60),
     })
     .default({ poll_seconds: 60 }),
+  clips: ClipsConfig.default(CLIPS_DEFAULT),
   chat: ChatConfig.default({
     enabled: false,
     events: ["pr.opened", "pr.merged", "ci.finished", "session.exhausted"],
