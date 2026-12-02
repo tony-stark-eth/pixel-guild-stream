@@ -688,7 +688,11 @@ Anlass: Jeder Push soll spannend sein, solange die CI läuft: Ausgang offen, Gr�
   unbekannt: sechs, eine pulsiert), hell, wenn der Job fertig ist (`done` von `total`). Der Lead
   des Projekts geht in die Kreismitte und meditiert (Errand-Leg, 30 s). Eine Sanduhr rechts davon
   zeigt die vergangene Zeit (240 s bis leer).
-- **Waage:** Links neben dem Kreis (etwa 1,5 mal so groß wie zuerst) stehen zwei Schalen mit Münzstapeln (grün links, rot rechts, bis
+- **Freihalten:** Waage und Sanduhr stehen im vorderen Streifen des Bodens (Waage links vor dem Kreis, Sanduhr
+  rechts), unter den Plätzen der Gildenmeister, auf einem weichen dunklen Fleck, damit sie sich gegen alles
+  dahinter abheben. Solange ein Ritual läuft, ruht dort niemand: Ruhepunkte in diesen Zonen (`RITUAL_ZONES`)
+  und im Kreis sind gesperrt, wer dort ruhte, weicht beim Start auf den nächsten freien Punkt aus.
+- **Waage:** Links vor dem Kreis (etwa 1,5 mal so groß wie zuerst) stehen zwei Schalen mit Münzstapeln (grün links, rot rechts, bis
   zu fünf Münzen) und kleinen Ziffern (die Zahlen aus `bet.tally`); der Balken neigt sich zur
   schwereren Seite. Wetten, die vor `ci.started` eintreffen, zählen mit.
 - **Paarung nach Lauf:** `ci.started`, `ci.progress`, `ci.finished` und `ci.cancelled` tragen optional `run`
@@ -752,8 +756,9 @@ Ein Ziel pro Tag und Stream: `goal_merges` zusammengeführte PRs seit `starts` (
   Fensters, setzt zu `starts` zurück, schreibt `<state_dir>/raid.json` (0600). Reload und Warmstart
   behalten die Zahl. Das Snapshot trägt `raid {done, goal, label}` (optional); zum Fensterwechsel geht
   ein frisches Snapshot an alle Clients.
-- **Leiste:** schmale Pergamentleiste unter dem Zielkasten oben links, "<label> 2/5 merges" mit
-  Fortschrittsbalken (voll: Gold, ein Glanzpunkt läuft). Der Director (über allen Hallen) hält die Zahl:
+- **Leiste:** Pergamentleiste unter dem Zielkasten oben links, "<label> 2/5 merges" in größerer Schrift (16 px
+  Pixelschrift, dunkle Tinte mit hellem Rand) mit kräftigem Fortschrittsbalken (voll: Gold, ein Glanzpunkt läuft;
+  fertig: goldener Rahmen, leuchtende Platte und ein grünes Häkchen-Siegel rechts). Der Director (über allen Hallen) hält die Zahl:
   Snapshot setzt sie, jedes `pr.merged` danach zählt eins.
 - **Ziel erreicht** (nur beim Übergang durch ein Ereignis, nicht bei einem schon vollen Snapshot): Karte
   "Daily raid complete / 5 of 5 merges" (7 s), eine Fanfare; im Chat einmal "🏰 Daily raid complete!".

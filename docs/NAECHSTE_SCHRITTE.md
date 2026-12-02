@@ -368,3 +368,5 @@ lebendig). Als Nächstes M3 (Live-Betrieb).
   Nächstes: Anime-Look als Probe im Renderer hinter `?style=anime` (eine Figur zuerst, Memory mockups-in-renderer).
   Später: Clip-Automatik (Kandidaten täglich rendern); Hochladen zu TikTok nur nach Kevins OK.
 - 09:35 Anime-Look endgültig verworfen (Kevin: "sieht scheiße aus"), Probe #33 zurückgenommen. Pixel-Stil bleibt.
+- 09:40 Kevin: Clips vorerst NICHT automatisch rendern; nur auf Zuruf mit `ccstream clip --at`.
+  Nächstes: Feinschliff (Raid-Balken-Text zu klein, Ritual-Waage wird von Figuren verdeckt).

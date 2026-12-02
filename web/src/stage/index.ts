@@ -127,6 +127,12 @@ const NO_HIT = 99;
 /** Rule 37: the ritual circle lies on the hearth rug in the centre of the hall; a run that never ends is dropped after this. */
 const RITUAL_AT: Point = { x: 350, y: 271 };
 const RITUAL_HOLD = 30;
+/** Rule 37: where the props of the ritual stand: the scale at the front left of the circle, the circle, the sand-glass at the front right. Nobody rests here. */
+const RITUAL_ZONES = [
+  { x0: 214, x1: 290, y0: 276, y1: 312 },
+  { x0: 300, x1: 400, y0: 250, y1: 294 },
+  { x0: 398, x1: 432, y0: 274, y1: 310 },
+] as const;
 const RITUAL_EXPIRE = 1800;
 const LEAP_SECONDS = 0.7;
 const LEAP_HEIGHT = 30;
@@ -700,7 +706,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     for (let j = 0; j < REST.length; j++) {
       const i = (start + j) % REST.length;
       const k = `rest:${i}`;
-      if (!claims.has(k) && !bossClears(REST[i] as Point)) {
+      if (!claims.has(k) && !bossClears(REST[i] as Point) && !ritualBlocks(REST[i] as Point)) {
         claims.set(k, a.key);
         const p = REST[i] as Point;
         return makeLeg({ kind: "idle", station: "table", x: p.x, y: p.y, rest: i, hold: Infinity, seek: true });
@@ -1131,6 +1137,15 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
     if (next && rateOk(next.prio)) startCam(next.focus, next.from, next.prio);
   }
 
+  /**
+   * Rule 37: while a ritual runs, nobody rests where its props stand (the scale, the sand-glass and the circle),
+   * so they stay in the clear. Figures that are resting there step aside to the next free spot.
+   */
+  function ritualBlocks(p: Point): boolean {
+    if (runs.size === 0 && !finishing) return false;
+    return RITUAL_ZONES.some((z) => p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1);
+  }
+
   /** Rule 33: ground in front of a demon's place stays free of resting figures. */
   function bossClears(p: Point): boolean {
     if (p.y <= 268) return false;
@@ -1142,7 +1157,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
   function clearForBoss(): void {
     for (const a of actors.values()) {
       const l = a.legs[0];
-      if (a.leaving || !l || l.kind !== "idle" || l.rest < 0 || !bossClears(REST[l.rest] as Point)) continue;
+      if (a.leaving || !l || l.kind !== "idle" || l.rest < 0 || !(bossClears(REST[l.rest] as Point) || ritualBlocks(REST[l.rest] as Point))) continue;
       release(a);
       a.legs = [restLeg(a)];
       a.settled = true;
@@ -2143,6 +2158,7 @@ export const createStage: CreateStage = (options: StageOptions = {}): Stage => {
         const key = runKey(e.project, e.run);
         runs.delete(key);
         runs.set(key, { project: e.project, startedAt: t, total: e.total ?? 0, done: 0 });
+        clearForBoss(); // figures resting at the props of the circle step aside (rule 37)
         pushTicker(e.ts, strings.ritualBegins(bossLabel(e.project)), "plain", e.project);
         summon(e.project);
         break;
