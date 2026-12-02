@@ -250,6 +250,30 @@ describe("rule 37: the run id in the contract", () => {
   });
 });
 
+describe("rule 37: the props stay in the clear", () => {
+  const ZONES = [
+    { x0: 214, x1: 290, y0: 276, y1: 312 }, // scale
+    { x0: 300, x1: 400, y0: 250, y1: 294 }, // circle
+    { x0: 398, x1: 432, y0: 274, y1: 310 }, // sand-glass
+  ];
+  const inZone = (x: number, y: number): boolean => ZONES.some((z) => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1);
+
+  it("figures resting in the hall do not stand at the scale, the circle or the sand-glass while a ritual runs", () => {
+    const st = mk();
+    for (let i = 1; i <= 12; i++) {
+      st.apply({ type: "agent.spawned", ts: T0, project: P, session: S, agent: `sonnet-${i}`, model: "sonnet", kind: "general", depth: 1 } as StreamEvent);
+    }
+    run(st, 30);
+    st.apply(started({ total: 3 }));
+    run(st, 20);
+    const lead = "s1/lead";
+    for (const a of st.view().actors) {
+      if (a.id === lead || a.alpha < 1 || a.pose === "walk" || a.pose === "carry") continue;
+      expect(inZone(a.x, a.y), `${a.id} at ${a.x},${a.y} (${a.pose})`).toBe(false);
+    }
+  });
+});
+
 describe("rule 37: music and demo", () => {
   it("the conductor raises tension with finished jobs while the ritual runs, and not otherwise", () => {
     const st = mk();

@@ -149,20 +149,50 @@ function drawTitle(ctx: Ctx, hud: HudView, t: number, s: number, maxW = 330): nu
 /** A slim plate under the goal box: "<label> 2/5 merges" and a progress bar. */
 function drawRaid(ctx: Ctx, raid: NonNullable<HudView["raid"]>, s: number, y: number, t: number): void {
   const x = 8;
-  const w = 168;
   const done = raid.done >= raid.goal;
-  parchment(ctx, s, x, y, w, 15, 2);
+  const text = `${raid.label} ${raid.done}/${raid.goal} ${strings.raid.merges}`;
+  ctx.font = `700 ${fpx(16, s)}px ${FONT_PIXEL}`;
+  const tw = Math.ceil(ctx.measureText(text).width / s);
+  // wide enough for the text, the check mark of a finished raid and a little air; at least as wide as before
+  const w = Math.max(168, tw + 14 + (done ? 14 : 0));
+  const h = 19;
+  parchment(ctx, s, x, y, w, h, 2);
+  if (done) {
+    // a finished raid: a gold frame, a shining plate behind the text and a check mark seal
+    box(ctx, s, x + 1, y + 1, w - 2, 0.8, C.gold);
+    box(ctx, s, x + 1, y + h - 1.8, w - 2, 0.8, C.gold);
+    box(ctx, s, x + 3, y + 2.6, w - 6, 9.4, "rgba(255, 224, 120, 0.5)");
+  }
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.font = `700 ${fpx(12, s)}px ${FONT_PIXEL}`;
-  ctx.fillStyle = done ? "#7a4e08" : C.text;
-  ctx.fillText(fitText(ctx, `${raid.label} ${raid.done}/${raid.goal} ${strings.raid.merges}`, (w - 14) * s), (x + 7) * s, (y + 8.5) * s);
+  ctx.font = `700 ${fpx(16, s)}px ${FONT_PIXEL}`;
+  const tx = (x + 7) * s;
+  const ty = (y + 10.6) * s;
+  // a thin light edge under dark ink keeps the text readable on the parchment and in the compressed stream
+  ctx.fillStyle = "rgba(255, 244, 210, 0.9)";
+  ctx.fillText(fitText(ctx, text, (w - 14 - (done ? 14 : 0)) * s), tx + 1, ty + 1);
+  ctx.fillStyle = done ? "#5a3600" : "#2a1c10";
+  ctx.fillText(fitText(ctx, text, (w - 14 - (done ? 14 : 0)) * s), tx, ty);
+  if (done) {
+    // the check mark seal at the right end
+    const cx = x + w - 9;
+    const cy = y + 6.8;
+    box(ctx, s, cx - 4.5, cy - 4.5, 9, 9, "#1a1030");
+    box(ctx, s, cx - 3.7, cy - 3.7, 7.4, 7.4, "#3fbf5a");
+    box(ctx, s, cx - 2.6, cy + 0.2, 1.6, 1.6, "#ffffff");
+    box(ctx, s, cx - 1.2, cy + 1.2, 1.6, 1.6, "#ffffff");
+    box(ctx, s, cx + 0.2, cy - 0.4, 1.6, 1.6, "#ffffff");
+    box(ctx, s, cx + 1.4, cy - 1.8, 1.6, 1.6, "#ffffff");
+    box(ctx, s, cx + 2.4, cy - 3, 0.8, 0.8, "#ffffff");
+  }
   const bx = x + 7;
   const bw = w - 14;
-  box(ctx, s, bx, y + 10.5, bw, 2.5, C.parchmentDark);
+  box(ctx, s, bx - 0.5, y + 12.5, bw + 1, 4.6, "#1a1030");
+  box(ctx, s, bx, y + 13, bw, 3.6, C.parchmentDark);
   const fill = Math.round(bw * Math.min(1, raid.done / Math.max(1, raid.goal)));
-  box(ctx, s, bx, y + 10.5, fill, 2.5, done ? C.gold : C.red);
-  if (done) box(ctx, s, bx + ((Math.floor(t * 6) * 9) % bw), y + 10.5, 2, 2.5, "#fff2b0"); // a glint runs along the full bar
+  box(ctx, s, bx, y + 13, fill, 3.6, done ? C.gold : C.red);
+  box(ctx, s, bx, y + 13, fill, 1, done ? "#fff2b0" : "#e0705a");
+  if (done) box(ctx, s, bx + ((Math.floor(t * 6) * 9) % bw), y + 13, 3, 3.6, "#fffbe0"); // a glint runs along the full bar
 }
 
 // ── status seal ─────────────────────────────────────────────────────────────

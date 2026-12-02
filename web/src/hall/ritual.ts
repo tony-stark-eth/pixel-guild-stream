@@ -176,8 +176,20 @@ export function drawRitualFront(ctx: Ctx, r: RitualView, t: number): void {
     ctx.restore();
     ctx.save();
     ctx.globalAlpha = vis;
-    drawScale(ctx, r.x - RX - 34, r.y + 14, r.green, r.red);
-    drawGlass(ctx, r.x + RX + 16, r.y - 8, r.elapsed);
+    // a soft dark pool under each prop, so that it reads against whatever stands behind it
+    ctx.save();
+    ctx.globalAlpha = vis * 0.4;
+    ctx.fillStyle = "#0a0610";
+    for (const [px0, py0, rx, ry] of [[r.x - 100, r.y + 34, 30, 8], [r.x + 70, r.y + 29, 9, 4]] as const) {
+      for (let dy = -ry; dy <= ry; dy++) {
+        const half = Math.round(rx * Math.sqrt(1 - (dy / ry) ** 2));
+        ctx.fillRect(Math.round(px0 - half), Math.round(py0 + dy), half * 2, 1);
+      }
+    }
+    ctx.restore();
+    // the props stand in the front strip of the floor, below the places where the guild masters stand
+    drawScale(ctx, r.x - 100, r.y + 33, r.green, r.red);
+    drawGlass(ctx, r.x + 70, r.y + 20, r.elapsed);
     // other runs waiting
     for (let i = 0; i < Math.min(5, r.queued); i++) {
       const mx = r.x - 12 + i * 6;

@@ -266,7 +266,7 @@ export const APPRENTICE_AT: readonly Point[] = [
 export const STREAK_BANNER = { x: 372, y: 36, w: 32, h: 60 } as const;
 
 /** Rule 40: the quest board on the wall, left of the banner (logical pixels). */
-export const QUEST_BOARD = { x: 34, y: 56, w: 150, h: 40 } as const;
+export const QUEST_BOARD = { x: 34, y: 58, w: 150, h: 40 } as const;
 
 export const BOSS_SPOTS: readonly Point[] = [
   { x: 320, y: 302 },
