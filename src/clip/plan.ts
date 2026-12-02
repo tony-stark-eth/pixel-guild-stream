@@ -13,7 +13,8 @@
  * a project with a public repo can be the subject of a clip. No text from any event is added:
  * hooks and outcomes are fixed lines, the label comes from the config.
  */
-import { StreamEvent } from "../events.ts";
+import type { StreamEvent } from "../events.ts";
+import { parseHistoryLine } from "../history/history.ts";
 
 export type ClipKind = "ritual" | "demon" | "raid" | "moment";
 
@@ -26,6 +27,10 @@ export interface HistoryLine {
 /** Events that were sent at once, not held back by the gate. */
 const DIRECT = new Set<string>(["snapshot", "viewer.cheered", "viewer.attacked", "viewer.bet", "viewers.present", "gate.paused", "gate.resumed"]);
 const DEFAULT_DELAY_MS = 30_000;
+/** Rule 37 (web/src/view.ts WIN_SECONDS, LOSE_SECONDS, CANCEL_SECONDS): how long a result plays on the circle. */
+const WIN_MS = 2400;
+const LOSE_MS = 1500;
+const CANCEL_MS = 1200;
 
 export function readHistory(text: string): HistoryLine[] {
   const out: HistoryLine[] = [];
@@ -33,17 +38,12 @@ export function readHistory(text: string): HistoryLine[] {
   let last = 0;
   for (const raw of text.split("\n")) {
     if (raw.trim() === "") continue;
-    let json: unknown;
-    try {
-      json = JSON.parse(raw);
-    } catch {
-      continue;
-    }
-    const parsed = StreamEvent.safeParse(json);
-    if (!parsed.success) continue;
-    const event = parsed.data;
+    const line = parseHistoryLine(raw);
+    if (!line) continue;
+    const { event } = line;
     if (event.type === "snapshot" && event.delay !== undefined) delay = event.delay * 1000;
-    const screen = event.ts + (DIRECT.has(event.type) ? 0 : delay);
+    // Lines since PR #31 carry the screen time; older ones get the estimate.
+    const screen = line.shown ?? event.ts + (DIRECT.has(event.type) ? 0 : delay);
     last = Math.max(last, screen);
     out.push({ event, at: last });
   }
@@ -67,7 +67,11 @@ export interface Candidate {
  */
 export function findCandidates(lines: readonly HistoryLine[]): Candidate[] {
   const out: Candidate[] = [];
+  // As the stage (rule 37): runs by `project#run` (by project in lines without a run id), the first
+  // started one is the circle, and while a result plays no other result is shown.
   const runs = new Map<string, { at: number; branch: string | undefined }>();
+  const keyOf = (project: string, run: number | undefined): string => (run === undefined ? project : `${project}#${run}`);
+  let playingUntil = -Infinity;
   const demons = new Set<string>();
   let raid: { done: number; goal: number } | null = null;
   for (const { event: e, at } of lines) {
@@ -75,23 +79,32 @@ export function findCandidates(lines: readonly HistoryLine[]): Candidate[] {
       case "snapshot":
         raid = e.raid ? { done: e.raid.done, goal: e.raid.goal } : null;
         break;
-      case "ci.started":
-        runs.delete(e.project);
-        runs.set(e.project, { at, branch: e.branch });
+      case "ci.started": {
+        const key = keyOf(e.project, e.run);
+        runs.delete(key);
+        runs.set(key, { at, branch: e.branch });
         break;
-      case "ci.cancelled":
-        runs.delete(e.project);
+      }
+      case "ci.cancelled": {
+        const key = keyOf(e.project, e.run);
+        if (runs.has(key) && [...runs.keys()][0] === key && at >= playingUntil) playingUntil = at + CANCEL_MS;
+        runs.delete(key);
         break;
+      }
       case "ci.finished": {
-        const run = runs.get(e.project);
-        // The stage pairs runs by project; a result of another branch would end the circle with the wrong count.
-        const same = run !== undefined && (run.branch === undefined || e.branch === undefined || run.branch === e.branch);
-        const shown = same && [...runs.keys()].at(-1) === e.project;
-        runs.delete(e.project);
+        const key = keyOf(e.project, e.run);
+        const run = runs.get(key);
+        // Without a run id the stage pairs by project: a result of another branch would end the circle with the wrong count.
+        const same = run !== undefined && (e.run !== undefined || run.branch === undefined || e.branch === undefined || run.branch === e.branch);
+        const shown = same && [...runs.keys()][0] === key && at >= playingUntil;
+        runs.delete(key);
         const slain = e.ok && demons.has(e.project);
         if (e.ok) demons.delete(e.project);
         else demons.add(e.project);
-        if (shown) out.push({ kind: slain ? "demon" : "ritual", at, project: e.project, start: run.at, ok: e.ok });
+        if (shown) {
+          playingUntil = at + (e.ok ? WIN_MS : LOSE_MS);
+          out.push({ kind: slain ? "demon" : "ritual", at, project: e.project, start: run.at, ok: e.ok });
+        }
         break;
       }
       case "pr.merged":

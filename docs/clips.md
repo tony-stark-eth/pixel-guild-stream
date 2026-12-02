@@ -11,12 +11,13 @@ ccstream clip --at <ISO> --before 20 --after 40 --out /pfad/clip.mp4
 
 ## Ablauf
 
-- **Plan** (`src/clip/plan.ts`, rein): liest `state/history/<Tag>.ndjson`. Der Verlauf hat keine
-  Bildschirmzeit; geschätzt wird sie als `ts` plus Gate-Verzögerung (Snapshot `delay`, sonst 30 s)
-  für Sitzungs- und GitHub-Ereignisse, `ts` für Snapshots und Zuschauer-Ereignisse, in
-  Dateireihenfolge nie rückwärts. `--at` und `--list` sprechen in dieser Bildschirmzeit (UTC).
-- **Kandidaten:** ein `ci.finished`, dessen Lauf gerade der Kreis war (neuester Lauf, gleicher
-  Branch wie `ci.started`), ein grüner Lauf, der einen Dämon besiegt, und das `pr.merged`, das den
+- **Plan** (`src/clip/plan.ts`, rein): liest `state/history/<Tag>.ndjson` über `parseHistoryLine`.
+  Bildschirmzeit ist `shown` (seit PR #31); ältere Zeilen schätzen sie als `ts` plus Gate-Verzögerung
+  (Snapshot `delay`, sonst 30 s) für Sitzungs- und GitHub-Ereignisse, `ts` für Snapshots und
+  Zuschauer-Ereignisse. In Dateireihenfolge nie rückwärts. `--at` und `--list` sprechen in dieser Bildschirmzeit (UTC).
+- **Kandidaten:** ein `ci.finished`, dessen Lauf gerade der Kreis war (wie die Stage: Läufe nach
+  `project#run`, der zuerst gestartete ist der Kreis, während ein Ergebnis spielt, zeigt sich kein
+  zweites; ohne `run` nach Projekt und nur bei gleichem Branch), ein grüner Lauf, der einen Dämon besiegt, und das `pr.merged`, das den
   Tagesraid voll macht. Liegt `--at` bis 15 s neben einem Kandidaten, wird er genommen.
 - **Schnitt:** Ritual und Dämon: 3 s vor dem Start bis 7 s danach in Echtzeit, dann Zeitraffer
   (ganzzahlig, höchstens rund 6 s, Anzeige "▶▶ ×N"), dann 12 s vor bis 12 s nach dem Ausgang.
@@ -49,10 +50,8 @@ Probe 2026-12-02: Ritual News Aggregator (430 s, grün), 40 s, 22,4 MB, rund 75 
 
 ## Offen
 
-- Die Stage paart CI-Läufe nach Projekt, nicht nach Lauf: ein Ergebnis eines anderen Branches
-  beendet den Kreis, `ci.progress` anderer Workflows ändert die Runenzahl (Probe: 0/2 springt auf 6/8).
-  `--list` lässt Fälle mit fremdem Branch aus.
-- Bildschirmzeit nur geschätzt; besser wäre ein Feld im Verlauf (Format-Änderung).
+- Verlauf vor PR #31 hat kein `run`: dort paart auch der Clip nach Projekt, `ci.progress` anderer
+  Workflows ändert die Runenzahl (Probe: 0/2 springt auf 6/8). Neue Läufe tragen `run`.
 - Der Live-Renderer hat ein Gedächtnis (localStorage: Zähler, Ränge, lebende Dämonen); der Clip
   kennt nur Snapshot und Verlauf.
 - Upload bleibt manuell.

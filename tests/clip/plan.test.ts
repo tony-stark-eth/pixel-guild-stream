@@ -33,6 +33,12 @@ describe("readHistory", () => {
     );
     expect(lines.map((l) => (l.at - T0) / 1000)).toEqual([0, 31, 31, 32]);
   });
+
+  it("takes the recorded screen time (`shown`) where a line has it", () => {
+    const withShown = JSON.stringify({ type: "session.started", ts: s(1), project: "news", session: "s1", shown: s(45) });
+    const lines = readHistory(text([snapshot(0)]) + withShown + "\n" + JSON.stringify({ type: "session.idle", ts: s(2), project: "news", session: "s1", shown: s(40) }) + "\n");
+    expect(lines.map((l) => (l.at - T0) / 1000)).toEqual([0, 45, 45]);
+  });
 });
 
 describe("findCandidates", () => {
@@ -49,14 +55,34 @@ describe("findCandidates", () => {
     ]);
   });
 
-  it("skips a result of another branch (the stage would end the circle with the wrong count) and a run that is not the newest", () => {
+  it("without run ids skips a result of another branch and a run that is not the first", () => {
     const other: StreamEvent[] = [
-      { type: "ci.started", ts: s(10), project: "news", branch: "a" },
-      { type: "ci.started", ts: s(11), project: "tcg", branch: "main" },
+      { type: "ci.started", ts: s(10), project: "tcg", branch: "main" },
+      { type: "ci.started", ts: s(11), project: "news", branch: "a" },
       { type: "ci.finished", ts: s(20), project: "news", ok: true, branch: "a" },
-      ...ritual(30, 40, true, "a", "b"),
+      { type: "ci.finished", ts: s(25), project: "tcg", ok: true, branch: "other" },
     ];
     expect(findCandidates(readHistory(text([snapshot(0), ...other])))).toEqual([]);
+  });
+
+  it("pairs by run id: another run of the same project neither ends nor hides the circle", () => {
+    const runs: StreamEvent[] = [
+      { type: "ci.started", ts: s(10), project: "news", run: 1, branch: "a" },
+      { type: "ci.started", ts: s(12), project: "news", run: 2, branch: "main" },
+      { type: "ci.finished", ts: s(30), project: "news", run: 2, ok: true, branch: "main" },
+      { type: "ci.finished", ts: s(40), project: "news", run: 1, ok: false, branch: "a" },
+    ];
+    expect(findCandidates(readHistory(text([snapshot(0), ...runs]))).map((c) => [c.ok, (c.at - T0) / 1000, ((c.start ?? 0) - T0) / 1000])).toEqual([[false, 70, 40]]);
+  });
+
+  it("shows no second result while the first still plays", () => {
+    const two: StreamEvent[] = [
+      { type: "ci.started", ts: s(10), project: "news", run: 1 },
+      { type: "ci.started", ts: s(11), project: "tcg", run: 2 },
+      { type: "ci.finished", ts: s(30), project: "news", run: 1, ok: true },
+      { type: "ci.finished", ts: s(31), project: "tcg", run: 2, ok: true },
+    ];
+    expect(findCandidates(readHistory(text([snapshot(0), ...two]))).map((c) => c.project)).toEqual(["news"]);
   });
 
   it("finds the merge that completes the daily raid, once", () => {
